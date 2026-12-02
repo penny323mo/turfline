@@ -77,6 +77,42 @@
 .horse-compare p { margin: 6px 0; }
 .form-bet { margin-top: 5px; width: 100%; }
 .form-bet:disabled { opacity: 0.6; }
+.carry-panel {
+  margin: 8px 16px 12px;
+  padding: 12px;
+  border: 1px solid #4d6041;
+  border-radius: 5px;
+  background: #202b1e;
+}
+.carry-panel h3 { margin: 0 0 4px; color: var(--green); font-size: 15px; }
+.carry-panel p { color: #d3e0cc; font-size: 13px; line-height: 1.45; }
+#carry-controls { display: grid; grid-template-columns: minmax(0, 2fr) minmax(62px, 1fr); gap: 6px; margin-top: 8px; }
+#carry-controls :is(#carry-quote,#carry-confirm), #carry-controls label:has(+ label[hidden]) { grid-column: 1 / -1; }
+#carry-controls label { display: grid; gap: 4px; min-width: 0; color: #cbd8c5; font-size: 12px; }
+#carry-controls :is(select,input) { min-width: 0; width: 100%; min-height: 42px; padding: 5px; }
+#carry-ticket button, .photo-board button {
+  min-height: 44px;
+  padding: 5px 9px;
+  border: 1px solid #5b704f;
+  border-radius: 4px;
+  background: #233321;
+  color: var(--green);
+  font: inherit;
+}
+#carry-ticket :is(#carry-cancel,#carry-cash) { margin-top: 6px; }
+:is(#carry-ticket,.photo-board) button:disabled { opacity: 0.6; }
+:is(#carry-ticket,.photo-board) button:not(:disabled):is(:hover,:focus-visible) { background: #35472a; }
+.photo-game .intro p { color: #cbd8c5; margin-top: 6px; }
+.photo-game .top-inner > a:last-child { margin-left: auto; }
+.photo-board { max-width: 820px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.photo-stage { aspect-ratio: 1.8; min-height: 220px; }
+.photo-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 10px 12px 3px; }
+.photo-controls input { width: 100%; accent-color: var(--green); }
+.photo-controls output { grid-column: 1 / -1; justify-self: center; color: #cbd8c5; font-size: 12px; }
+.photo-answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px 12px; }
+.photo-answers button { border-inline-start: 4px solid var(--silk); color: var(--white); }
+.photo-answers button[data-winner="true"] { background: #3d502b; color: var(--green); opacity: 1; }
+.photo-result { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 3px 12px 12px; }
 .challenge-card { display: grid; gap: 11px; padding: 17px; }
 .challenge-card h2 { font-size: 19px; }
 .challenge-card p { color: #cbd8c5; font-size: 13px; line-height: 1.5; }
@@ -1308,7 +1344,7 @@
 }
 .stage[data-shot="pack"] canvas, #race-map { cursor: crosshair; }
 .stage canvas[hidden], .stage[data-shot="radar"] #tracking-mark,
-.stage:not([data-shot="duel"]) #rival-mark { display: none; }
+.stage:not(.photo-stage):not([data-shot="duel"]) #rival-mark { display: none; }
 #hoof-mark {
   position: absolute; transform: translate(-50%, -50%); width: 19px; height: 19px;
   border: 2px solid #edff8b; border-radius: 50%; box-shadow: 0 0 0 1px #172516b3;

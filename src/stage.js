@@ -233,6 +233,7 @@ export async function startStage(canvas, state, refresh) {
   function place(dt) {
     const t = state.time;
     const crossing = state.finishReview;
+    const photoPair = state.photoPair;
     const race = state.courseFrame?.();
     const start = race?.start ?? 0;
     const parade = !!state.parade;
@@ -263,6 +264,7 @@ export async function startStage(canvas, state, refresh) {
       const pt = parade ? paradePoint(i, paradeTime) : runner?.line ? linePose(runner, i, d, race.speeds[i]) :
         onRaceCourse ? coursePoint(d, lane + sway, oval) : { x: lane + sway, z: d, heading: 0 };
       const frame = runnerFrames[i];
+      if (photoPair) frame.visible = photoPair.includes(i);
       const lean = pt.lean ?? (onRaceCourse ? bendLean(d, race ? race.speeds[i] : 15.7, lane, oval) : 0);
       field[i].angle = pt.heading;
       field[i].lean = lean;
@@ -332,10 +334,10 @@ export async function startStage(canvas, state, refresh) {
       if (crossing) {
         const a = runnerPositions[state.selected].x, b = runnerPositions[crossing.other].x;
         const spread = Math.abs(a-b), centre = (a+b)/2-spread*0.15;
-        const back = Math.max(10, 7+spread, 11/camera.aspect);
+        const back = Math.max(10, 7+spread, 11/camera.aspect) + (photoPair ? 2.5 : 0);
         look.set(centre,0.85,1200);
         eye.set(centre-back,0.85+back*0.55,1200);
-        fov = 38;
+        fov = photoPair ? 41 : 38;
       } else {
         eye.set(-17 * screenWidthBias, 8.2 * screenWidthBias, 1200);
         look.set(0, 1.2, 1200);
@@ -400,6 +402,9 @@ export async function startStage(canvas, state, refresh) {
       fov = 17.4;
     }
     scene.fog.density = fogDensity;
+    const wet = !!state.wet;
+    scenery.land.setWet(wet);
+    sun.intensity = wet ? 1.82 : 2.48;
     scenery.land.update(parade ? ringCentre.z : venue ? venue.target[2] : z,
       race?.t ?? 0, !groupShot, parade ? ringCentre : null, start);
     const a = cut ? 1 : 1 - Math.exp(-15 * Math.max(dt, 1 / 60));
@@ -438,15 +443,20 @@ export async function startStage(canvas, state, refresh) {
     scenery.cull?.(camera,fogDensity,gl.drawingBufferHeight);
     const ayan = actors === loadedActors.get(makeAyanHorse);
     if (ayan) adjustDetail?.(camera,gl.drawingBufferHeight);
+    if (finishGuide) {
+      finishGuide.hidden = !crossing;
+      if (crossing) {
+        const lineX = nosePoint.set(0,1.2,LENGTH).project(camera).x;
+        finishGuide.style.left = (lineX+1)*50 + "%";
+      }
+    }
     if (finishNose) {
-      finishNose.hidden = finishGuide.hidden = !crossing;
+      finishNose.hidden = !crossing;
       if (crossing) {
         runnerFrames[state.selected].updateMatrixWorld(true);
         actors[state.selected].nosePosition(nosePoint).project(camera);
         finishNose.style.left = (nosePoint.x+1)*50 + "%";
         finishNose.style.top = (1-nosePoint.y)*50 + "%";
-        const lineX = nosePoint.set(0,1.2,LENGTH).project(camera).x;
-        finishGuide.style.left = (lineX+1)*50 + "%";
       }
     }
     if (hoofMark) {
@@ -466,7 +476,8 @@ export async function startStage(canvas, state, refresh) {
       view.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const [i,p] of runnerPositions.entries()) {
         mountedBounds.center.set(p.x, p.y + mountedViewBounds.height, p.z);
-        let visible = view.intersectsSphere(mountedBounds);
+        const inPhoto = !photoPair || photoPair.includes(i);
+        let visible = inPhoto && view.intersectsSphere(mountedBounds);
         if (visible && ayan) {
           const subject = actors[i].group;
           subject.updateWorldMatrix(true,false);
@@ -475,21 +486,25 @@ export async function startStage(canvas, state, refresh) {
         }
         runnerFrames[i].visible = visible;
         // The ground shadow can extend into frame while its horse is outside.
-        patches[i].visible = view.intersectsSphere(mountedBounds);
+        patches[i].visible = inPhoto && view.intersectsSphere(mountedBounds);
       }
     }
     sun.position.set(aim.x - 18, 36, aim.z + 20);
     sun.target.position.copy(aim);
     if (trackingMark) {
-      trackingMark.hidden = Boolean(venue) || !!crossing || shot === "track" || shot === "rider";
-      if (!trackingMark.hidden) placeMarker(trackingMark, state.selected);
+      trackingMark.hidden = !photoPair && (Boolean(venue) || !!crossing || shot === "track" || shot === "rider");
+      if (!trackingMark.hidden) {
+        if (photoPair) trackingMark.textContent = String(horses[state.selected].number).padStart(2, "0");
+        placeMarker(trackingMark, state.selected);
+      }
     }
     if (rivalMark) {
-      rivalMark.hidden = rival === undefined;
+      const marked = photoPair?.[1] ?? rival;
+      rivalMark.hidden = marked === undefined;
       if (!rivalMark.hidden) {
-        const bib = String(horses[rival].number).padStart(2, "0");
+        const bib = String(horses[marked].number).padStart(2, "0");
         if (rivalMark.textContent !== bib) rivalMark.textContent = bib;
-        placeMarker(rivalMark, rival);
+        placeMarker(rivalMark, marked);
       }
     }
     cut = false;

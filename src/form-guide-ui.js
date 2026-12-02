@@ -3,6 +3,7 @@ import { horses } from "./data.js";
 import { conditionLabel, sameTripForm } from "./race-form.js";
 import { odds, styles } from "./race.js";
 import { distanceLabel } from "./race-distance.js";
+import { surfaceOf } from "./turf-surface.js";
 
 const sign = gain => gain > 0 ? "追前 " + gain + " 位" : gain < 0 ? "跌後 " + -gain + " 位" : "守住名次";
 
@@ -34,7 +35,7 @@ export function mountFormGuide(panel, readGame, first, onSelect) {
         conditionLabel(race.condition?.[runner]) + '</dd></div><div><dt>跑法／檔位</dt><dd>' + styles[runner] +
         '／' + horse.number + ' 檔</dd></div><div><dt>獨贏賠率</dt><dd>' + odds(race, "win", [runner]).toFixed(1) +
         '×</dd></div></dl><h3>' + distanceLabel(courseLength(race)) + ' 近績</h3>' + (past.length ?
-          '<ul>' + past.map(entry => '<li><b>第 ' + entry.rank + ' 名 · ' + courseOval(entry).name + '</b><small>' +
+          '<ul>' + past.map(entry => '<li><b>第 ' + entry.rank + ' 名 · ' + courseOval(entry).name + ' · ' + surfaceOf(entry).name + '</b><small>' +
             (Number.isFinite(entry.last400) ? '末 400 米 ' + entry.last400.toFixed(2) + ' 秒 · ' + sign(entry.gained) : '第 ' + entry.number + ' 場') +
             '</small></li>').join("") + '</ul>' : '<p>暫無同程賽果。</p>');
     });

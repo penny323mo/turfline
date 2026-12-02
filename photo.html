@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#101310" />
+    <title>Turfline ｜ 攝影判決</title>
+    <link rel="icon" type="image/svg+xml" href="./turfline.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/game.css" />
+  </head>
+  <body class="arcade photo-game">
+    <header class="topbar">
+      <div class="top-inner">
+        <a href="./" class="brand" aria-label="Turfline 首頁"><img src="./turfline.svg" alt="" /><strong>TURFLINE<span>.</span></strong></a>
+        <a href="./" class="nav-link">返回正賽</a>
+      </div>
+    </header>
+    <main>
+      <div class="intro"><div><h1>攝影判決</h1><p>逐格睇兩駒鼻尖，揀邊匹馬先過線。</p></div></div>
+      <section class="photo-board" aria-label="攝影判決短局">
+        <div class="stage photo-stage" id="photo-stage" aria-label="終點側鏡">
+          <canvas id="photo-scene" aria-label="兩匹馬接近終點線嘅側鏡"></canvas>
+          <canvas id="photo-map" aria-label="兩匹馬鼻尖同終點線位置圖" hidden></canvas>
+          <span id="finish-guide" hidden aria-hidden="true"></span>
+          <span id="tracking-mark" hidden aria-hidden="true"></span>
+          <span id="rival-mark" hidden aria-hidden="true"></span>
+          <p class="loading" id="photo-loading" role="status">載入終點側鏡…</p>
+        </div>
+        <div class="photo-controls" role="group" aria-label="逐格重播">
+          <button id="photo-back" type="button" disabled>上一格</button>
+          <input type="range" id="photo-frame" min="0" max="1" value="0" step="1" aria-label="逐格重播" disabled />
+          <button id="photo-forward" type="button" disabled>下一格</button>
+          <output id="photo-frame-label" for="photo-frame"></output>
+        </div>
+        <div class="photo-answers" id="photo-answers" role="group" aria-label="邊匹馬先過線"></div>
+        <div class="photo-result">
+          <p id="photo-verdict" role="status">揀一匹馬交判決。</p>
+          <button id="photo-next" type="button" disabled>再判一場</button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./src/photo-ui.js"></script>
+  </body>
+</html>

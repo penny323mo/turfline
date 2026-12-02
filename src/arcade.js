@@ -53,6 +53,9 @@ import { makeMatchCode, newMatch, nextMatch, readMatchResult, startMatch, validM
 import { mountFriendMatch } from "./match-ui.js";
 import { mountFormGuide } from "./form-guide-ui.js";
 import { copyGameLink } from "./share-link.js";
+import { activeCarry, canChooseCarry, carryLeg } from "./carry-ticket.js";
+import { describeCarry, mountCarry } from "./carry-ui.js";
+import { surfaceOf } from "./turf-surface.js";
 
 const $ = (id) => document.getElementById(id);
 const address = new URL(location.href);
@@ -64,6 +67,7 @@ const match = challenge ? null : matchValue === "new" ? makeMatchCode() : validM
 const budget = !challenge && !match && address.searchParams.get("mode") === "budget";
 const showMeetTools = !challenge && !match;
 const predictionUnit = challenge || budget || match ? "分" : "枚";
+const renderCarry = !challenge && !budget && !match ? mountCarry($("carry-ticket"), act) : null;
 let renderMatch;
 if (challenge) {
   if (challengeValue === "daily") {
@@ -178,6 +182,7 @@ const cameraState = {
   },
   speed: 1,
   get oval() { return courseOval(game.race); },
+  get wet() { return surfaceOf(game.race).id === "wet"; },
   get parade() { return game.race.phase === "open"; },
   get paradeTime() { return Date.now() / 1000; },
   get staticPose() {
@@ -568,6 +573,8 @@ function display() {
   $("meet-name").textContent = r.name;
   $("meet-number").textContent = "R" + pad(r.number);
   $("meet-distance").textContent = distanceLabel(courseLength(r));
+  $("ground-label").textContent = surfaceOf(r).name;
+  $("ground-hint").hidden = surfaceOf(r).id !== "wet";
   $("meet-day-label").textContent = oval.name + (challenge ? " · " + challenge : budget || match ? "" : " · 第 " + format(day) + " 個賽日");
   $("meet-round-label").textContent = "第 " + round + "／" + racesPerMeet + " 場";
   const pace = racePace(r);
@@ -588,6 +595,8 @@ function display() {
   const lastTicket = r.tickets.at(-1);
   $("start").textContent = challenge ? "開始挑戰　▶" : lastTicket ? "封盤開跑　▶" : "不投注開跑　▶";
   if (!challenge && !lastTicket && cardPick != null) $("start").textContent = "跟拍心水馬開跑　▶";
+  if (!lastTicket && carryLeg(game)) $("start").textContent = "跟拍過關馬開跑　▶";
+  if (!lastTicket && canChooseCarry(game) && game.carry.status === "offer") $("start").textContent = "兌現過關回報並開跑　▶";
   $("ticket-start").hidden = !opened || !lastTicket;
   $("ticket-start").disabled = !ready || busy;
   if (opened && twoRunnerMarket(lastTicket?.market)) {
@@ -607,7 +616,8 @@ function display() {
       : "賽事進行中";
   $("live-status").textContent = replay ? "REPLAY" : opened ? "PADDOCK" : done ? "RESULT" : "LIVE";
   $("subject-label").textContent = replay ? "RACE REPLAY" : opened ? "亮相圈" : "TRACKING";
-  $("refill").hidden = !(opened && !fixedWallet(game) && game.balance < 10 && !r.tickets.length);
+  $("refill").hidden = !(opened && !fixedWallet(game) && game.balance < 10 && !r.tickets.length && !activeCarry(game));
+  renderCarry?.(game, ready && !busy);
   $("field-tag").textContent = opened
     ? "6 匹出賽"
     : replay ? "重播排名" : done
@@ -696,6 +706,7 @@ async function act(change, message = "", guard = game.race.number) {
   const attempt = game.budgetAttempt;
   busy = true;
   quote();
+  renderCarry?.(game, false);
   $("start").disabled = true;
   $("ticket-start").disabled = true;
   try {
@@ -892,6 +903,7 @@ async function startWatching(ticket) {
   if (!started) return;
   if (twoRunnerMarket(ticket?.market)) followPair(ticket);
   else if (ticket) updateCamera(ticket.picks[0], cameraState.cam === "pack" ? "track" : cameraState.cam);
+  else if (carryLeg(game)) updateCamera(carryLeg(game).runner);
   else if (!game.race.tickets.length && game.meetPicks?.[game.race.number] != null)
     updateCamera(game.meetPicks[game.race.number], cameraState.cam, null);
   $("stage").focus({ preventScroll: true });
@@ -1261,7 +1273,8 @@ $("rules-button").onclick = () =>
     "<ul><li><b>賽前落注</b><span>起始有 1,000 枚虛擬代幣。可以先睇本場步速，再選馬同注碼。每注由 10 枚起，以 10 枚為單位。同場可落多張注單，開跑前可取消。</span></li>" +
     "<li><b>四種玩法</b><span>獨贏揀頭馬，位置揀頭兩名其中一匹，連贏揀頭兩匹而不分先後，二重彩要順序揀中第一名同第二名。派彩按落注時顯示嘅賠率計算，包含本金。</span></li>" +
     "<li><b>封盤及觀賽</b><span>確認投注後可撳注單下方嘅跟拍掣開跑。純觀賽可撳「不投注開跑」。點走位列馬號揀焦點。按 1 至 3 切換跟拍、俯視或長鏡，4 睇全場並可點馬，5 開自動導播，8 用雙駒跟拍睇焦點馬同對手。可選 2× 轉播。</span></li>" +
-    "<li><b>賽程與心水卡</b><span>六場有 1,000、1,200 同 1,400 米，途程會影響各駒賠率。心水卡可預排本賽日未開跑嘅場次，每匹馬只可用一次。</span></li>" +
+    "<li><b>賽程與心水卡</b><span>六場有 1,000、1,200 同 1,400 米，途程同地況都會影響賠率。心水卡可預排本賽日未開跑嘅場次，每匹馬只可用一次。</span></li>" +
+    "<li><b>兩關過關券</b><span>連續兩場揀位置。首關中咗可以兌現，亦可以帶住回報續攻，兩關都中嘅派彩加 10%。第二場直接開跑會自動兌現未續攻嘅回報。</span></li>" +
     "<li><b>分段競猜</b><span>每場可以免費估一次。跑過頭 100 米後，揀一匹暫排第 3 至 6 位嘅馬，估佢會唔會喺入直路時追入前二。亦可以留到入直路揀頭馬，最後 200 米截止。</span></li>" +
     "<li><b>六場限額挑戰</b><span>獨立用 " + BUDGET_START + " 枚代幣跑六場，完場餘額達 " + BUDGET_GOAL + " 枚就過關。途中可以跳過投注，無代幣補充，競猜以分數另計。</span></li>" +
     "<li><b>派彩及存檔</b><span>全場衝線後一次過結算，保存最近 20 場。本機瀏覽器記錄進度。代幣只供遊戲使用。餘額不足 10 枚且無未結算注項時可免費補充。</span></li></ul>" +
@@ -1278,7 +1291,7 @@ $("history-button").onclick = () =>
               pad(r.number) +
               "　" +
               r.name +
-              "　" + courseOval(r).name + " " + distanceLabel(courseLength(r)) +
+              "　" + courseOval(r).name + " " + distanceLabel(courseLength(r)) + " · " + surfaceOf(r).name +
               "　·　派彩 " +
               format(r.paid) +
               "</summary><p>" +
@@ -1290,6 +1303,7 @@ $("history-button").onclick = () =>
               " 枚</p>" +
               (r.latePick ? "<p>" + (r.latePick.kind === "bend" ? "彎位競猜" : "尾段預測") +
                 " · " + describeLatePick(r.latePick, predictionUnit) + "</p>" : "") +
+              (r.carry ? "<p>過關券 · " + describeCarry(r.carry) + "</p>" : "") +
               r.tickets
                 .map(
                   (t) =>

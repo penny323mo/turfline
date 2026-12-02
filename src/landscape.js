@@ -590,7 +590,14 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
     align(secondGrass, 64 + 128 * Math.round((playerZ - 64) / 128));
   }
   update();
-  return { group, update,
+  let wet = false;
+  function setWet(value) {
+    if (wet === value) return;
+    wet = value;
+    floor.material.color.set(wet ? (oval === bayOval ? '#b0c3b8' : '#b8c8b7') : oval === bayOval ? '#d9e8e5' : '#ffffff');
+    track.material.color.set(wet ? '#afc0b5' : '#ffffff');
+  }
+  return { group, update, setWet,
     prepareVisibility: () => courseVisibility(group,[grass,secondGrass],new Set([floor,track,...mountains.children])),
     ready: Promise.all([grassReady, addOaks(treeGroups), addVenue(group, gateFrame, oval),
     loadVenueFile('starting-stalls').then(({ scene }) => { setGates = attachStartingStalls(gateFrame, scene); })]) };

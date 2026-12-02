@@ -5,8 +5,8 @@ export async function openGameSave(key = "player", initial = newGame) {
   let db;
   try {
     db = await new Promise((resolve, reject) => {
-      // Older tabs would judge a new venue using the original bend markers.
-      const request = indexedDB.open("turfline-arcade", 5);
+      // Older tabs cannot settle the two-leg ticket or render a wet plan.
+      const request = indexedDB.open("turfline-arcade", 6);
       request.onupgradeneeded = event => {
         if (event.oldVersion === 0) request.result.createObjectStore("save");
       };

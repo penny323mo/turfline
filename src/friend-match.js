@@ -17,7 +17,7 @@ function matchRandom(code, round, salt) {
 const fieldRandom = (code, round) => matchRandom(code, round, 0xd6c74291);
 export function newMatch(code) {
   if (!validMatch(code)) throw Error("對戰連結無效。");
-  return { ...newGame(fieldRandom(code, 1)), matchCode: code, balance: MATCH_START };
+  return { ...newGame(fieldRandom(code, 1), 1, undefined, { surface: "good" }), matchCode: code, balance: MATCH_START };
 }
 export function startMatch(game, now = Date.now()) {
   start(game, now, matchRandom(game.matchCode, game.race.number, 0x9bced35a));

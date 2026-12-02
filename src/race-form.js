@@ -9,6 +9,7 @@ export function sameTripForm(history, race, runner) {
     .slice(0, 3).map(result => ({
       number: result.number,
       venue: result.venue,
+      ...(result.surface && { surface: result.surface }),
       rank: result.order.indexOf(runner) + 1,
       ...result.sectionals?.[runner],
     }));

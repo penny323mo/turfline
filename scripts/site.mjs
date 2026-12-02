@@ -13,12 +13,13 @@ const portArg = args.indexOf("--port");
 const port =
   portArg === -1 ? (preview ? 4174 : 4173) : Number(args[portArg + 1]);
 const output = path.join(root, dev ? ".dev-site" : "dist");
-const pages = ["index.html", "studio.html"];
+const pages = ["index.html", "studio.html", "photo.html"];
 const options = {
   absWorkingDir: root,
   entryPoints: [
     "src/arcade.js",
     "src/main.js",
+    "src/photo-ui.js",
     "src/style.css",
     "src/game.css",
   ],
@@ -129,6 +130,6 @@ if (preview) {
     const { metafile } = await esbuild.build(options);
     await html(metafile);
     await writeFile(path.join(output, ".nojekyll"), "");
-    console.log("Built both Turfline pages and local assets in dist/");
+    console.log("Built Turfline pages and local assets in dist/");
   }
 }

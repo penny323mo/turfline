@@ -6,6 +6,8 @@ import { paceForRace, racePace } from "./race-pace.js";
 import { distanceWeights, metresForRace } from "./race-distance.js";
 import { bendPickDeadline, bendPickOpen, bendPickRewards, bendPickStart, latePickEnd, latePickOpen, latePickRewards } from "./late-pick.js";
 import { conditionFrom, conditionWeight } from "./race-form.js";
+import { chooseSurface, surfaceOf, turfProgress } from "./turf-surface.js";
+import { activeCarry, sealCarry, settleCarry } from "./carry-ticket.js";
 export { LENGTH } from "./course.js";
 export const RUN_OUT_SECONDS = 8;
 export const GATES = 3;
@@ -32,15 +34,17 @@ const bayWeights = [1.16, 1.08, 0.94, 1.08, 0.89, 0.92];
 function uniform() {
   return (crypto.getRandomValues(new Uint32Array(1))[0] + 0.5) / 4294967296;
 }
-function raceCard(number, rng, metres = metresForRace(number), { classic = false, condition, venue = venueForRace(number) } = {}) {
+function raceCard(number, rng, metres = metresForRace(number), { classic = false, condition,
+  venue = venueForRace(number), surface } = {}) {
   const pace = paceForRace(meetRound(number), meetNumber(number));
   const form = racePace({ pace });
   const aptitude = distanceWeights({ metres });
   const samples = strengths.map(() => rng());
   const dayForm = classic ? undefined : condition ?? conditionFrom(samples);
   const bay = !classic && venue === "bay";
+  const ground = surfaceOf({ surface: classic ? "good" : surface ?? chooseSurface(samples) });
   const weights = strengths.map((base, i) => base * form.weight[i] * aptitude[i] * (0.7 + 0.65 * samples[i]) *
-    conditionWeight(dayForm?.[i]) * (bay ? bayWeights[i] : 1));
+    conditionWeight(dayForm?.[i]) * (bay ? bayWeights[i] : 1) * ground.weight[i]);
   const total = weights.reduce((a, b) => a + b, 0);
   return {
     number,
@@ -48,6 +52,7 @@ function raceCard(number, rng, metres = metresForRace(number), { classic = false
     metres,
     ...(bay && { venue }),
     ...(dayForm && { condition: dayForm }),
+    ...(ground.id === "wet" && { surface: ground.id }),
     pace,
     probabilities: weights.map((w) => w / total),
     phase: "open",
@@ -113,14 +118,17 @@ export const returns = (stake, price) =>
 function requireOpen(race) {
   if (race.phase !== "open") throw Error("今場已經封盤。");
 }
+export function requireStake(game, stake) {
+  if (!Number.isSafeInteger(stake) || stake < 10 || stake % 10)
+    throw Error("注碼須為 10 的正整數倍。");
+  if (stake > game.balance) throw Error("代幣餘額不足。");
+}
 export function wager(game, { market, picks, stake, id }) {
   const race = game.race;
   if (race.tickets.some((t) => t.id === id)) return;
   requireOpen(race);
   const price = odds(race, market, picks);
-  if (!Number.isSafeInteger(stake) || stake < 10 || stake % 10)
-    throw Error("注碼須為 10 的正整數倍。");
-  if (stake > game.balance) throw Error("代幣餘額不足。");
+  requireStake(game, stake);
   if (race.tickets.length >= 100) throw Error("每場最多 100 張注單。");
   race.tickets.push({ id, market, picks: [...picks], stake, price });
   game.balance -= stake;
@@ -136,7 +144,7 @@ function drawPlan(race, rng, variedFinish) {
   const remaining = race.probabilities.map((p, i) => ({ p, i }));
   const pace = racePace(race);
   const metres = courseLength(race);
-  let finish = (67 + rng() * 3) * (metres / LENGTH);
+  let finish = (67 + rng() * 3) * (metres / LENGTH) * surfaceOf(race).timeFactor;
   const plan = new Array(6);
   const order = [];
   while (remaining.length) {
@@ -149,6 +157,7 @@ function drawPlan(race, rng, variedFinish) {
       finish,
       metres,
       ...(race.venue && { venue: race.venue }),
+      ...(race.surface && { surface: race.surface }),
       early:
         [0.016, 0.006, -0.012, 0.010, -0.016, 0.002][i] + pace.early[i] + (rng() - 0.5) * 0.012,
       surge: pace.surge[i] + (rng() - 0.5) * 0.021,
@@ -190,6 +199,7 @@ function varyFinish(plan, order, rng) {
 }
 export function start(game, now = Date.now(), rng = uniform) {
   requireOpen(game.race);
+  sealCarry(game);
   const race = game.race;
   race.plan = drawPlan(race, rng, !game.dailyChallenge);
   const lines = planRacingLines(race.plan, distance, runOutEnd(race));
@@ -211,9 +221,9 @@ export function runOutEnd(race) {
   return Math.max(...race.plan.map(h => h.finish)) + RUN_OUT_SECONDS;
 }
 // Integral of a smooth deceleration from the runner's exact line speed to zero.
-const startNormalisation = 1 - 0.023 * (1 - Math.exp(-1 / 0.023));
 function lineSpeed(h) {
-  return courseLength(h) * (1 - Math.exp(-1 / 0.023)) / (h.finish * startNormalisation);
+  const ground = surfaceOf(h);
+  return courseLength(h) * ground.lineFactor / (h.finish * ground.normalisation);
 }
 // Runners finishing with a stronger surge ease off later. The bounded term
 // has zero slope at either end and keeps every deceleration monotonic.
@@ -244,15 +254,15 @@ export function distance(h, t) {
     return LENGTH + lineSpeed(h) * RUN_OUT_SECONDS * (coasting + pullUpBias(h) * easing);
   }
   const u = t / h.finish;
-  const acceleration = 0.023 * (1 - Math.exp(-u / 0.023));
-  const start = (u - acceleration) / startNormalisation;
+  const ground = surfaceOf(h);
+  const acceleration = ground.ramp * (1 - Math.exp(-u / ground.ramp));
+  const start = (u - acceleration) / ground.normalisation;
   const wave = Math.sin(Math.PI * u);
   const stretch = (h.stretch ?? 0) * stretchWeight(u);
-  return (
-    courseStart(h) + courseLength(h) *
+  const position = courseStart(h) + courseLength(h) *
     (start +
-      wave * wave * ((h.paceBias ?? 0) + h.early * (1 - u) + h.surge * Math.sin(2 * Math.PI * u))) + stretch
-  );
+      wave * wave * ((h.paceBias ?? 0) + h.early * (1 - u) + h.surge * Math.sin(2 * Math.PI * u)));
+  return turfProgress(h, position, ground) + stretch;
 }
 export function leaderTimeAt(plan, marker) {
   // Find when the first nose reaches the marker, even if the lead changes.
@@ -336,6 +346,7 @@ export function settle(game, now = Date.now()) {
     totals.stake += ticket.stake;
     totals.paid += ticket.paid;
   }
+  const carry = settleCarry(game, order, totals);
   r.settlement = { order, ...totals };
   r.phase = "settled";
   const pick = r.latePick;
@@ -352,6 +363,7 @@ export function settle(game, now = Date.now()) {
     name: r.name,
     metres: courseLength(r),
     ...(r.venue && { venue: r.venue }),
+    ...(r.surface && { surface: r.surface }),
     order,
     stake: totals.stake,
     paid: totals.paid,
@@ -361,6 +373,7 @@ export function settle(game, now = Date.now()) {
       gained: before.indexOf(i) - order.indexOf(i),
     })),
     tickets: structuredClone(r.tickets),
+    ...(carry && { carry }),
     ...(r.latePick && { latePick: { ...r.latePick } }),
   });
   game.history = game.history.slice(0, 20);
@@ -372,7 +385,7 @@ export function next(game, rng = uniform) {
   if (matchComplete(game)) throw Error("三場對戰已完成。");
   const number = game.race.number + 1;
   const condition = meetRound(number) === 1 ? undefined : game.race.condition;
-  game.race = raceCard(number, rng, undefined, { condition });
+  game.race = raceCard(number, rng, undefined, { condition, surface: game.matchCode ? "good" : undefined });
 }
 export function refill(game) {
   if (game.matchCode) throw Error("好友對戰唔可以補充代幣。");
@@ -380,7 +393,7 @@ export function refill(game) {
   if (
     game.balance >= 10 ||
     game.race.phase !== "open" ||
-    game.race.tickets.length
+    game.race.tickets.length || activeCarry(game)
   )
     throw Error("現時仍可使用已有代幣或注單。");
   game.balance += STARTING_FUNDS;

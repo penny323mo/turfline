@@ -46,6 +46,7 @@
             <span class="dash"></span><span id="meet-day-label">翠谷馬場 · 第 1 個賽日</span>
             <span class="race-index" id="meet-number">R01</span>
             <span class="trip-length" id="meet-distance">1,200 米</span>
+            <span class="trip-length" id="ground-label">好地</span>
           </div>
           <h1>
             <span id="meet-name">翠谷短途盃</span
@@ -63,6 +64,7 @@
         </a>
         <a class="challenge-link" id="budget-link" href="?mode=budget"><span>六場限額挑戰</span><i data-icon="arrow"></i></a>
         <a class="challenge-link" id="match-link" href="?match=new"><span>三場好友對戰</span><i data-icon="arrow"></i></a>
+        <a class="challenge-link" href="./photo.html">攝影判決</a>
         <button type="button" class="challenge-link" id="player-card-button" aria-haspopup="dialog" hidden>六場心水卡</button>
       </div>
       <section id="budget-panel" class="budget-panel" aria-labelledby="budget-title" hidden>
@@ -233,6 +235,7 @@
               <p id="pace-hint"></p>
               <p id="trip-hint" hidden></p>
               <p id="venue-hint" hidden>銀灣 · 90 米彎道 · 320 米終點直路 · 內檔同前置馬較有利</p>
+              <p id="ground-hint" hidden>濕地出閘同入彎較慢，2、4、5 號較合濕地。</p>
               <button type="button" id="compare-horses" aria-haspopup="dialog">馬房情報 · 比較兩駒</button>
             </div>
             <div class="market-tabs" id="market-tabs">
@@ -296,6 +299,18 @@
               領取 1,000 枚遊戲代幣
             </button>
           </form>
+          <section id="carry-ticket" class="carry-panel" aria-labelledby="carry-title" hidden>
+            <h3 id="carry-title">兩關過關券</h3>
+            <p id="carry-status" role="status"></p>
+            <div id="carry-controls" hidden>
+              <label>揀位置馬<select id="carry-runner"></select></label>
+              <label>注碼<input id="carry-stake" type="number" min="10" step="10" value="20" inputmode="numeric" /></label>
+              <p id="carry-quote"></p>
+              <button type="button" id="carry-confirm">開第一關過關券</button>
+            </div>
+            <button type="button" id="carry-cancel" hidden>取消過關券</button>
+            <button type="button" id="carry-cash" hidden>兌現</button>
+          </section>
           <div id="closed" class="closed" hidden></div>
           <div id="message" role="status" aria-live="polite"></div>
           <button type="button" class="start-btn" id="ticket-start" hidden></button>

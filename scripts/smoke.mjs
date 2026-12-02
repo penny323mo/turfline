@@ -569,9 +569,22 @@ try {
   await page.locator('[data-model-key="ranch"]').click();
   await page.waitForSelector('#stage[data-model="ranch"]', { timeout: 40000 });
   assert.equal(await page.locator("#hero-bib").innerText(), "01");
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type === "webgl2" ? null : get.call(this, type, ...args);
+    };
+  });
+  await page.goto(new URL("photo.html?case=12345", base).href);
+  await page.locator('#photo-stage[data-render="2d"]').waitFor();
+  await page.locator("#photo-forward").click();
+  await page.locator("#photo-frame-label").filter({ hasText: /第 2／/ }).waitFor();
+  assert.equal(await page.locator("[data-winner]").count(), 0);
+  await page.locator("#photo-answers button").first().click();
+  await page.locator("#photo-verdict").filter({ hasText: /先過線，快 0\.\d{3} 秒/ }).waitFor();
   assert.deepEqual(faults, []);
   console.log(
-    "PASS: 3D, concurrent bets, official settlement, independent finish replay, freeze at winning time, fullscreen playback, race-card odds, form, cross-tab next race, mobile and model studio.",
+    "PASS: 3D, concurrent bets, official settlement, independent finish replay, freeze at winning time, fullscreen playback, race-card odds, form, cross-tab next race, mobile, model studio and photo judgement.",
     JSON.stringify({
       order: order.map((i) => i + 1),
       stake: 90,
