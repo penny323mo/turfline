@@ -1,4 +1,4 @@
-import { newGame, start } from "./race.js";
+import { LENGTH, newGame, start } from "./race.js";
 import { raceMoments } from "./race-moments.js";
 
 export function localChallengeDay(now = Date.now()) {
@@ -27,13 +27,16 @@ function randomFor(day, salt) {
 
 export function newChallenge(day) {
   const rng = randomFor(day, 0xd143ed39);
-  const game = newGame(rng, 1 + Math.floor(rng() * 6));
+  const game = newGame(rng, 1 + Math.floor(rng() * 6), LENGTH);
+  game.dailyChallenge = true;
   game.race.name = "每日直路挑戰";
   game.balance = 0;
   return game;
 }
 
 export function startChallenge(game, day, now = Date.now()) {
+  // Saves created before the finish update also use the original daily plan.
+  game.dailyChallenge = true;
   start(game, now, randomFor(day, 0xf475dd27));
   game.race.elapsed = raceMoments(game.race)[1].time - 2;
   game.race.anchor = now;

@@ -1,13 +1,16 @@
-import { LENGTH } from "./course.js";
+import { bendExit, courseLength, courseStart, LENGTH } from "./course.js";
 import { planLeadChanges } from "./gallop-lead.js";
 import { planRacingLines } from "./traffic.js";
-import { meetNumber, meetRound } from "./meet.js";
+import { meetNumber, meetRound, racesPerMeet } from "./meet.js";
 import { paceForRace, racePace } from "./race-pace.js";
-import { latePickOpen, latePickRewards } from "./late-pick.js";
+import { distanceWeights, metresForRace } from "./race-distance.js";
+import { bendPickEnd, bendPickOpen, bendPickRewards, bendPickStart, latePickEnd, latePickOpen, latePickRewards } from "./late-pick.js";
 export { LENGTH } from "./course.js";
 export const RUN_OUT_SECONDS = 8;
 export const GATES = 3;
 export const STARTING_FUNDS = 1000;
+export const BUDGET_START = 300;
+export const BUDGET_GOAL = 360;
 export const markets = { win: "獨贏", place: "位置", pair: "連贏", exacta: "二重彩" };
 export const twoRunnerMarket = market => market === "pair" || market === "exacta";
 export const styles = ["領放", "跟前", "後上", "前置", "留後", "跟前"];
@@ -24,14 +27,16 @@ const strengths = [1.45, 1.19, 1.05, 0.92, 0.8, 0.7];
 function uniform() {
   return (crypto.getRandomValues(new Uint32Array(1))[0] + 0.5) / 4294967296;
 }
-function raceCard(number, rng) {
+function raceCard(number, rng, metres = metresForRace(number)) {
   const pace = paceForRace(meetRound(number), meetNumber(number));
   const form = racePace({ pace });
-  const weights = strengths.map((base, i) => base * form.weight[i] * (0.7 + 0.65 * rng()));
+  const aptitude = distanceWeights({ metres });
+  const weights = strengths.map((base, i) => base * form.weight[i] * aptitude[i] * (0.7 + 0.65 * rng()));
   const total = weights.reduce((a, b) => a + b, 0);
   return {
     number,
     name: names[meetRound(number) - 1],
+    metres,
     pace,
     probabilities: weights.map((w) => w / total),
     phase: "open",
@@ -43,13 +48,27 @@ function raceCard(number, rng) {
     settlement: null,
   };
 }
-export function newGame(rng = uniform, raceNumber = 1) {
+export function newGame(rng = uniform, raceNumber = 1, metres) {
   return {
     version: 1,
     balance: STARTING_FUNDS,
-    race: raceCard(raceNumber, rng),
+    race: raceCard(raceNumber, rng, metres),
     history: [],
   };
+}
+export function newBudgetGame(rng = uniform) {
+  return { ...newGame(rng), budgetAttempt: 1, balance: BUDGET_START };
+}
+export function budgetComplete(game) {
+  return !!game.budgetAttempt && game.race.number === racesPerMeet && game.race.phase === "settled";
+}
+export function restartBudget(game, rng = uniform) {
+  if (!budgetComplete(game)) throw Error("完成六場先可以再挑戰。");
+  game.budgetAttempt++;
+  game.balance = BUDGET_START;
+  game.race = raceCard(1, rng);
+  game.history = [];
+  delete game.meetPicks;
 }
 export function odds(race, market, picks) {
   if (
@@ -97,19 +116,23 @@ export function cancel(game, id) {
   if (index < 0) return;
   game.balance += game.race.tickets.splice(index, 1)[0].stake;
 }
-function drawPlan(race, rng) {
+function drawPlan(race, rng, variedFinish) {
   // Sequential weighted sampling gives the same order probabilities used in the odds board.
   const remaining = race.probabilities.map((p, i) => ({ p, i }));
   const pace = racePace(race);
-  let finish = 67 + rng() * 3;
+  const metres = courseLength(race);
+  let finish = (67 + rng() * 3) * (metres / LENGTH);
   const plan = new Array(6);
+  const order = [];
   while (remaining.length) {
     let mark = rng() * remaining.reduce((acc, h) => acc + h.p, 0);
     let index = remaining.findIndex((h) => (mark -= h.p) < 0);
     if (index === -1) index = remaining.length - 1;
     const { i } = remaining.splice(index, 1)[0];
+    order.push(i);
     plan[i] = {
       finish,
+      metres,
       early:
         [0.016, 0.006, -0.012, 0.010, -0.016, 0.002][i] + pace.early[i] + (rng() - 0.5) * 0.012,
       surge: pace.surge[i] + (rng() - 0.5) * 0.021,
@@ -117,12 +140,42 @@ function drawPlan(race, rng) {
     };
     finish += 0.09 + rng() * 0.43;
   }
+  if (variedFinish) varyFinish(plan, order, rng);
   return plan;
+}
+// Adjust the run-in after the weighted draw. The order and the posted odds
+// stay coupled, and the change in stride speed eases to zero at the post.
+function stretchWeight(fraction) {
+  const u = (fraction - 0.62) / 0.38;
+  return u > 0 ? 16 * (u * (1 - u)) ** 2 : 0;
+}
+const finishes = [
+  { margin: [0.035, 0.13], at200: [0.45, 1.35] },
+  { margin: [0.12, 0.30], at200: [2, 5], chase: true },
+  { margin: [0.60, 1.15], at200: [6, 10.5] },
+];
+const sampleRange = ([min, max], rng) => min + (max - min) * rng();
+function varyFinish(plan, order, rng) {
+  const pattern = finishes[Math.floor(rng() * finishes.length)];
+  const [winner, second, ...pack] = order.map(i => plan[i]);
+  const gap = sampleRange(pattern.margin, rng);
+  const shift = winner.finish + gap - second.finish;
+  for (const horse of [second, ...pack]) horse.finish += shift;
+
+  const marker = LENGTH - latePickEnd;
+  const time = leaderTimeAt(plan, marker);
+  const [first, chasing] = pattern.chase ? [second, winner] : [winner, second];
+  const separation = sampleRange(pattern.at200, rng);
+  const packOffset = Math.max(0, Math.max(...pack.map(h => distance(h, time))) - (marker - separation - 0.8));
+  const targets = [[first, marker], [chasing, marker - separation],
+    ...pack.map(h => [h, distance(h, time) - packOffset])];
+  for (const [horse, target] of targets)
+    horse.stretch = (target - distance(horse, time)) / stretchWeight(time / horse.finish);
 }
 export function start(game, now = Date.now(), rng = uniform) {
   requireOpen(game.race);
   const race = game.race;
-  race.plan = drawPlan(race, rng);
+  race.plan = drawPlan(race, rng, !game.dailyChallenge);
   const lines = planRacingLines(race.plan, distance, runOutEnd(race));
   race.plan.forEach((h, i) => {
     h.line = lines[i];
@@ -144,7 +197,7 @@ export function runOutEnd(race) {
 // Integral of a smooth deceleration from the runner's exact line speed to zero.
 const startNormalisation = 1 - 0.023 * (1 - Math.exp(-1 / 0.023));
 function lineSpeed(h) {
-  return LENGTH * (1 - Math.exp(-1 / 0.023)) / (h.finish * startNormalisation);
+  return courseLength(h) * (1 - Math.exp(-1 / 0.023)) / (h.finish * startNormalisation);
 }
 // Runners finishing with a stronger surge ease off later. The bounded term
 // has zero slope at either end and keeps every deceleration monotonic.
@@ -164,9 +217,9 @@ export function changeSpeed(game, speed, now = Date.now()) {
   }
   r.speed = speed;
 }
-// Endpoints at t=0 and t=finish are exact. The pace adjustments disappear at the line.
+// Return the position on the course centreline. The common finish stays at LENGTH.
 export function distance(h, t) {
-  if (t <= 0) return 0;
+  if (t <= 0) return courseStart(h);
   if (t >= h.finish) {
     const u = Math.min(1, (t - h.finish) / RUN_OUT_SECONDS);
     if (u === 1) return stopDistance(h);
@@ -178,11 +231,24 @@ export function distance(h, t) {
   const acceleration = 0.023 * (1 - Math.exp(-u / 0.023));
   const start = (u - acceleration) / startNormalisation;
   const wave = Math.sin(Math.PI * u);
+  const stretch = (h.stretch ?? 0) * stretchWeight(u);
   return (
-    LENGTH *
+    courseStart(h) + courseLength(h) *
     (start +
-      wave * wave * ((h.paceBias ?? 0) + h.early * (1 - u) + h.surge * Math.sin(2 * Math.PI * u)))
+      wave * wave * ((h.paceBias ?? 0) + h.early * (1 - u) + h.surge * Math.sin(2 * Math.PI * u))) + stretch
   );
+}
+export function leaderTimeAt(plan, marker) {
+  // Find when the first nose reaches the marker, even if the lead changes.
+  let lo = 0, hi = Math.min(...plan.map(horse => horse.finish));
+  if (marker < LENGTH) {
+    while (hi - lo > 0.00001) {
+      const t = (lo + hi) / 2;
+      if (plan.some(horse => distance(horse, t) >= marker)) hi = t;
+      else lo = t;
+    }
+  }
+  return hi;
 }
 export function snapshot(race, now = Date.now()) {
   return snapshotAt(race, elapsed(race, now));
@@ -206,16 +272,30 @@ export function snapshotAt(race, t) {
   };
 }
 export function lockLatePick(game, runner, quotedReward, now = Date.now()) {
+  lockPrediction(game, runner, quotedReward, now, false);
+}
+export function lockBendPick(game, runner, quotedReward, now = Date.now()) {
+  lockPrediction(game, runner, quotedReward, now, true);
+}
+function lockPrediction(game, runner, quotedReward, now, bend) {
   const r = game.race;
   if (r.latePick) throw Error("每場只可預測一次。");
-  if (r.phase !== "running") throw Error("尾段預測只喺賽事進行時開放。");
+  if (r.phase !== "running") throw Error("競猜只喺賽事進行時開放。");
+  if (bend && game.dailyChallenge) throw Error("每日直路挑戰喺入直路後揀頭馬。");
   const frame = snapshot(r, now);
-  if (!latePickOpen(r, frame)) throw Error("尾段預測只喺入直路至最後 200 米前開放。");
+  if (bend && !bendPickOpen(r, frame))
+    throw Error("彎位競猜喺頭馬跑過 " + bendPickStart + " 米後開放，最後 " + bendPickEnd + " 米時截止。");
+  if (!bend && !latePickOpen(r, frame)) throw Error("尾段預測只喺入直路至最後 200 米前開放。");
   const rank = frame.order.indexOf(runner);
   if (rank < 0) throw Error("請揀一匹有效嘅馬。");
-  const reward = latePickRewards[rank];
+  const reward = (bend ? bendPickRewards : latePickRewards)[rank];
+  if (!reward) throw Error("彎位競猜只可揀暫排第 3 至 6 位嘅馬。");
   if (reward !== quotedReward) throw Error("走位已變，請按最新獎勵再揀。");
-  r.latePick = { runner, rank: rank + 1, reward, raceTime: frame.t };
+  r.latePick = { runner, rank: rank + 1, reward, raceTime: frame.t, ...(bend && { kind: "bend" }) };
+}
+export function bendPickRank(race) {
+  const pick = race.latePick;
+  return pick.checkpointRank ?? snapshotAt(race, leaderTimeAt(race.plan, bendExit)).order.indexOf(pick.runner) + 1;
 }
 export function settle(game, now = Date.now()) {
   const r = game.race;
@@ -242,11 +322,17 @@ export function settle(game, now = Date.now()) {
   }
   r.settlement = { order, ...totals };
   r.phase = "settled";
-  if (r.latePick) r.latePick.paid = r.latePick.runner === order[0] ? r.latePick.reward : 0;
-  game.balance += totals.paid + (r.latePick?.paid ?? 0);
+  const pick = r.latePick;
+  if (pick) {
+    if (pick.kind === "bend") pick.checkpointRank = bendPickRank(r);
+    const won = pick.kind === "bend" ? pick.checkpointRank <= 2 : pick.runner === order[0];
+    pick.paid = won ? pick.reward : 0;
+  }
+  game.balance += totals.paid + (game.budgetAttempt ? 0 : pick?.paid ?? 0);
   game.history.unshift({
     number: r.number,
     name: r.name,
+    metres: courseLength(r),
     order,
     stake: totals.stake,
     paid: totals.paid,
@@ -259,9 +345,11 @@ export function settle(game, now = Date.now()) {
 }
 export function next(game, rng = uniform) {
   if (game.race.phase !== "settled") throw Error("請等待今場賽事完成。");
+  if (budgetComplete(game)) throw Error("限額挑戰已完成，可以開新一局。");
   game.race = raceCard(game.race.number + 1, rng);
 }
 export function refill(game) {
+  if (game.budgetAttempt) throw Error("限額挑戰唔可以補充代幣。");
   if (
     game.balance >= 10 ||
     game.race.phase !== "open" ||

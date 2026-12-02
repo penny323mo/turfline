@@ -1,9 +1,9 @@
-import { bendEntry, bendExit } from "./course.js";
+import { bendEntry, bendExit, courseStart } from "./course.js";
 import { laneX } from "./data.js";
 import { sweep } from "./racing-line.js";
 
 const tracks = [-9, -7.5, -6, -4, -2, 0, 2, 4, 6, 8];
-const stations = [22, 102, 182, 262, 342, 422, 502, 582, 662, 742, 822, 902, 982, 1062, 1142, 1400];
+const courseStations = [22, 102, 182, 262, 342, 422, 502, 582, 662, 742, 822, 902, 982, 1062, 1142, 1400];
 const step = 0.25;
 
 function edgeCost(a, b, start, end, traffic) {
@@ -30,6 +30,11 @@ function edgeCost(a, b, start, end, traffic) {
 // current paths reserved. The original gate lanes form a feasible starting
 // solution. Only replace one path at a time so every accepted field is safe.
 export function planRacingLines(plan, distanceAt, endTime) {
+  // Keep the gate lanes through the first 22 metres of every trip.
+  const first = courseStart(plan[0]) + 22;
+  const stations = [first];
+  for (let mark = first + 80; mark < courseStations[0]; mark += 80) stations.push(mark);
+  stations.push(...courseStations.filter(mark => mark > first));
   const times = Array.from({ length: Math.ceil(endTime / step) + 1 }, (_, i) => i * step);
   const ds = plan.map(h => times.map(t => distanceAt(h, t)));
   const xs = plan.map((_, i) => times.map(() => laneX(i)));

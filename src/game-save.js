@@ -5,9 +5,9 @@ export async function openGameSave(key = "player", initial = newGame) {
   let db;
   try {
     db = await new Promise((resolve, reject) => {
-      // Older tabs settle every two-runner ticket as an unordered pair.
-      // Close their v1 connections before either tab can write an exacta.
-      const request = indexedDB.open("turfline-arcade", 2);
+      // Older tabs do not understand the bend pick or the shaped finish.
+      // Their connections must close before they can update these races.
+      const request = indexedDB.open("turfline-arcade", 4);
       request.onupgradeneeded = event => {
         if (event.oldVersion === 0) request.result.createObjectStore("save");
       };

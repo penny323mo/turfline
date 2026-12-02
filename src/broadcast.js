@@ -27,15 +27,20 @@ export function saveView(horse, cam, ticket) {
 }
 
 // Cuts are determined by where the chosen horse is now, including on a seek.
-export function cameraShot(mode, distance, hasRace = true) {
+export function cameraShot(mode, distance, hasRace = true, start = 0) {
   if (mode === "duel" && !hasRace) return "pack";
   if (mode !== "auto") return mode;
-  if (distance < 110) return "track";
+  if (distance - start < 110) return "track";
   if (distance < 400) return "pack";
   if (distance < 650) return "tele";
   if (distance < 860) return "aerial";
   if (distance < LENGTH - 180) return "pack";
   return "track";
+}
+
+export function raceShot(mode, frame, runner) {
+  if (mode === "auto" && frame?.finishDuel && frame.order.slice(0, 2).includes(runner)) return "duel";
+  return cameraShot(mode, frame?.ds[runner] ?? 0, !!frame, frame?.start);
 }
 
 export function chaseRival(order, rank) {

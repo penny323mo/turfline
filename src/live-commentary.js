@@ -9,7 +9,8 @@ const calls = [
   leader => "開閘！" + leader + "喺前面搶位。",
   leader => "入彎，" + leader + "帶住馬群。",
   leader => "轉入直路，" + leader + "帶頭。",
-  leader => "最後二百米！" + leader + "暫時領先。",
+  (leader, second, gap) => "最後二百米！" + leader + (gap <= 1.5 ? "同" + second + "幾乎並排！"
+    : "領先" + second + " " + gap.toFixed(1) + " 米。"),
   (leader, second, gap) => "最後一百米！" + leader + (gap <= 2.5
     ? "同" + second + "爭先！" : "領先" + second + " " + gap.toFixed(1) + " 米。"),
   leader => leader + "率先衝線！",

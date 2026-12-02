@@ -68,6 +68,60 @@ async function ticket(p, market, first, second) {
   await prepare(p, market, first, second);
   await p.locator("#confirm").click();
 }
+async function exerciseBudget(p, startTime, playerBalance) {
+  await p.locator("#budget-link").click();
+  await ready(p);
+  await waitText(p, "#balance", "300");
+  await p.locator("#budget-status").filter({ hasText: "第 1／6 場 · 餘額 300 枚／目標 360 枚" }).waitFor();
+  await p.locator('[data-stake="10"]').click();
+  await p.locator("#confirm").click();
+  await waitText(p, "#balance", "290");
+  await p.locator("[data-cancel]").click();
+  await waitText(p, "#balance", "300");
+  assert.equal(await p.locator("#refill").isHidden(), true);
+  assert(await p.evaluate(() => document.documentElement.scrollWidth === innerWidth));
+  for (let round = 1; round <= 6; round++) {
+    const at = startTime + (round - 1) * 110000;
+    await context.clock.setFixedTime(at);
+    await waitText(p, "#meet-number", "R0" + round);
+    await p.locator("#start").click();
+    await waitText(p, "#phase", "賽事進行中");
+    if (round === 1) {
+      await context.clock.setFixedTime(at + 15000);
+      await waitText(p, "#late-pick-title", "彎位競猜");
+      const options = p.locator('#late-options button[data-kind="bend"]:enabled');
+      await options.first().waitFor();
+      assert.equal(await options.count(), 4);
+      await options.first().click();
+      await p.locator("#late-status").filter({ hasText: /估中得 \d+ 分/ }).waitFor();
+      await context.clock.setFixedTime(at + 53000);
+      await p.locator("#late-status").filter({ hasText: /入直路第 [1-6] 位/ }).waitFor();
+      assert(await p.locator("#late-options").isHidden());
+    }
+    await context.clock.setFixedTime(at + 100000);
+    await waitText(p, "#phase", "賽事完成");
+    await waitText(p, "#balance", "300");
+    if (round === 1) {
+      await p.locator("#review-pick").click();
+      await waitText(p, "#phase", "揀馬回看");
+      await p.locator("#replay-pick-note").filter({ hasText: /入直路第 [1-6] 位/ }).waitFor();
+      assert(await p.locator("#replay-line").isHidden());
+      await p.locator("#replay-exit").click();
+    }
+    if (round < 6) await p.locator("#next").click();
+  }
+  await p.locator("#budget-status").filter({ hasText: "挑戰未達標" }).waitFor();
+  await p.locator('#budget-verdict[data-goal="miss"]').filter({ hasText: "最終餘額 300 枚" }).waitFor();
+  await p.locator("#next").filter({ hasText: "再挑戰一次" }).click();
+  await waitText(p, "#meet-number", "R01");
+  await p.locator("#budget-status").filter({ hasText: "競猜 0 分" }).waitFor();
+  await p.locator("#budget-link").filter({ hasText: "返回正賽" }).click();
+  await ready(p);
+  await waitText(p, "#meet-number", "R02");
+  await waitText(p, "#balance", playerBalance);
+  assert(await p.locator("#budget-panel").isHidden());
+  console.log("Six-race budget restart, bend pick and separate main wallet verified.");
+}
 try {
   if (!realtime) await context.clock.setFixedTime(now);
   await page.goto(base);
@@ -113,6 +167,13 @@ try {
   await peer.locator("#player-card-button").click();
   await peer.locator(".card-runners button").nth(4).click();
   await waitText(peer, ".card-feedback", "第 1 場心水 · 紫夜追影");
+  assert.deepEqual(await peer.locator(".card-distance").allTextContents(),
+    ["1,200 米", "1,000 米", "1,400 米", "1,000 米", "1,200 米", "1,400 米"]);
+  await peer.locator('[data-meet-round="2"]').click();
+  await peer.locator(".card-runners button").first().click();
+  await waitText(peer, ".card-feedback", "已預排第 2 場 · 赤焰流星");
+  await peer.locator('[data-meet-round="1"]').click();
+  assert(await peer.locator(".card-runners button").first().isDisabled());
   await peer.locator("#close").click();
   await waitText(page, "#start", "跟拍心水馬開跑　▶");
   console.log("Both race tabs loaded; second renderer:", dual ? "3d" : "2d");
@@ -178,6 +239,8 @@ try {
     await page.locator("#stage").scrollIntoViewIfNeeded();
     await waitText(page, "#cam-label", "導播　/　FIELD WIDE");
     await page.locator("#live-caption").filter({ hasText: "開閘" }).waitFor();
+    await waitText(page, "#late-pick-title", "彎位競猜");
+    assert.equal(await page.locator('#late-options button[data-kind="bend"]:enabled').count(), 4);
     await context.clock.setFixedTime(now + 18000);
     await waitText(page, "#cam-label", "導播　/　TELEPHOTO");
     await page.locator("#live-chase").filter({ hasText: /第 [1-6] 位/ }).waitFor();
@@ -238,7 +301,8 @@ try {
   assert.equal(await page.locator("#field-body tr").count(), 6);
   let lateReward = 0;
   if (!realtime) {
-    assert(await page.locator("#late-options").isHidden());
+    await context.clock.setFixedTime(now + 22000);
+    await page.locator("#late-options").waitFor({ state: "hidden" });
     await context.clock.setFixedTime(now + 28000);
     const prediction = page.locator("#late-options button").nth(3);
     // A reloaded race can reach the window before the scene has finished loading.
@@ -394,8 +458,11 @@ try {
   await waitText(page, "#ticket-count", "0 張");
   await waitText(peer, "#meet-number", "R02");
   await waitText(peer, "#meet-round-label", "第 2／6 場");
+  await waitText(peer, "#meet-distance", "1,000 米");
+  await waitText(page, "#start", "跟拍心水馬開跑　▶");
   await peer.locator("#player-card-button").click();
   assert(await peer.locator(".card-runners button").nth(4).isDisabled());
+  assert.equal(await peer.locator(".card-runners button").first().getAttribute("aria-pressed"), "true");
   await peer.locator("#close").click();
   await waitText(page, "#pace-name", "快步速");
   assert(await page.locator("#late-pick").isHidden());
@@ -480,6 +547,7 @@ try {
     await waitText(page, "#meet-number", "R02");
     await waitText(page, "#ticket-count", "0 張");
     assert(await page.locator("#challenge-card").isHidden());
+    await exerciseBudget(page, challengeStart + 90000, expected);
   }
   await page.locator('nav a[href*="studio.html"]').click();
   await page.waitForSelector("#stage[data-ready=true]", {

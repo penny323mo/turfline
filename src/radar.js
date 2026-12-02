@@ -1,4 +1,4 @@
-import { coursePoint, LENGTH } from "./course.js";
+import { coursePoint, courseStart, LENGTH } from "./course.js";
 import { paradePoint, ringCentre, ringRadius } from "./parade.js";
 import { horses } from "./data.js";
 import { linePose } from "./racing-line.js";
@@ -81,7 +81,8 @@ export function createRadar(canvas, onPick) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.fillStyle = "#173b32";
     ctx.fillRect(0, 0, w, h);
-    const ds = distances ?? horses.map(() => 0);
+    const start = courseStart(plan?.[0] ?? {});
+    const ds = distances ?? horses.map(() => start);
     radius = Math.max(9, Math.min(14, Math.min(w,h) * 0.038));
     const stage = canvas.parentElement, rect = canvas.getBoundingClientRect();
     let top = radius + 4, bottom = h - radius - 4;
@@ -116,7 +117,7 @@ export function createRadar(canvas, onPick) {
         drawPath([inner[i],inner[i+1],outer[i+1],outer[i]],null,0,"#4a7154");
       drawPath(inner, "#e1ebd4", 2);
       drawPath(outer, "#bdcdb7", 1.5);
-      for (const d of [0, LENGTH]) if (d >= from && d <= to) {
+      for (const d of [start, LENGTH]) if (d >= from && d <= to) {
         ctx.setLineDash([4, 3]);
         drawPath([at(d,-11), at(d,11)], "#f2f0cf", 2);
         ctx.setLineDash([]);
@@ -144,7 +145,7 @@ export function createRadar(canvas, onPick) {
     labels = spreadLabels(dots, radius, w, top, bottom);
     for (const [i,d] of ds.entries()) {
       const trail = [];
-      for (let n = Math.max(0,d-18); n < d; n += 1.5) trail.push(runnerPoint(i,n));
+      for (let n = Math.max(start,d-18); n < d; n += 1.5) trail.push(runnerPoint(i,n));
       trail.push(dots[i]);
       drawPath(trail, horses[i].color, i === selected || i === partner ? 4 : 2);
       drawPath([dots[i], labels[i]], "#dee8d6", 1);

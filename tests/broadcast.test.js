@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PerspectiveCamera, Vector3 } from "three";
-import { cameraShot, chaseRival, fieldCamera, tracksideSide } from "../src/broadcast.js";
+import { cameraShot, chaseRival, fieldCamera, raceShot, tracksideSide } from "../src/broadcast.js";
 import { linePose } from "../src/racing-line.js";
 import { newGame, start, snapshotAt } from "../src/race.js";
 import { coursePoint } from "../src/course.js";
@@ -21,6 +21,15 @@ test("duel coverage follows the next racing position and looks back from the lea
   assert.equal(chaseRival(leading, leading.indexOf(4)), 1);
   assert.equal(chaseRival(leading, leading.indexOf(2)), 5);
   assert.equal(cameraShot("duel", 0, false), "pack");
+});
+
+test("the director shows the final duel only while following one of the two contenders", () => {
+  const frame = { ds: [1022, 1026, 1019, 1028, 1014, 1010], order: [3, 1, 0, 2, 4, 5], start: 0, finishDuel: true };
+  assert.equal(raceShot("auto", frame, 1), "duel");
+  assert.equal(raceShot("auto", frame, 3), "duel");
+  assert.equal(raceShot("auto", frame, 0), "track");
+  assert.equal(raceShot("aerial", frame, 3), "aerial");
+  assert.equal(raceShot("auto", { ...frame, finishDuel: false }, 3), "track");
 });
 
 test("whole-field perspective fits all six mounted silhouettes on desktop, portrait and old race plans", () => {

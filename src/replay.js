@@ -15,7 +15,8 @@ export function finishReplay(race, clock = () => performance.now() / 1000, scope
     to = Math.min(to, moment.time + 2);
   } else if (scope === "finish" || scope === "pick") {
     from = Math.max(0, scope === "pick" ? pickTime - 3 : winnerTime - 4.5);
-    to = Math.max(...race.plan.map((runner) => runner.finish)) + 0.65;
+    to = scope === "pick" && race.latePick.kind === "bend" ? raceMoments(race)[1].time + 2
+      : Math.max(...race.plan.map((runner) => runner.finish)) + 0.65;
   } else if (scope === "pullup") from = winnerTime;
   let cursor = scope === "pick" ? pickTime : from, anchor = clock(), moving = scope !== "pick", rate = 0.5;
   const contacts = new Map();

@@ -41,6 +41,33 @@ test("the player's day net includes prediction rewards and earlier unselected ra
   assert.equal(card.rounds[0].net, null);
 });
 
+test("advance picks reserve horses across open rounds and survive advancing the saved card", () => {
+  const rng = () => 0.43;
+  let game = newGame(rng);
+  selectMeetRunner(game, 0);
+  selectMeetRunner(game, 4, 3);
+  assert.throws(() => selectMeetRunner(game, 4, 2), /已用過/);
+  assert.throws(() => selectMeetRunner(game, 1, 7), /本賽日/);
+  assert.equal(playerCard(game, 1).points, 0);
+  start(game, 0, rng);
+  assert.throws(() => selectMeetRunner(game, null, 1), /已封盤/);
+  selectMeetRunner(game, 1, 2);
+  selectMeetRunner(game, null, 3);
+  selectMeetRunner(game, 4, 3);
+  assert.equal(playerCard(game, 1).rounds[0].runner, 0);
+  settle(game, 100000);
+  next(game, rng);
+  game = structuredClone(game);
+  assert.deepEqual(game.meetPicks, { 1: 0, 2: 1, 3: 4 });
+  assert.throws(() => selectMeetRunner(game, 2, 1), /未開跑/);
+  start(game, 0, rng);
+  settle(game, 100000);
+  next(game, rng);
+  assert.equal(game.meetPicks[game.race.number], 4);
+  assert.equal(playerCard(game, 1).rounds[2].points, 0);
+  assert.equal(game.balance, 1000);
+});
+
 test("a legacy race history scores the current and recent complete six-race days", () => {
   const history = Array.from({ length: 20 }, (_, i) => result(22 - i));
   const original = structuredClone(history);

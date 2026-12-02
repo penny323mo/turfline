@@ -1,3 +1,5 @@
+import { courseLength } from "./course.js";
+
 export const racesPerMeet = 6;
 export const pointsByRank = [10, 6, 4, 3, 2, 1];
 
@@ -10,8 +12,9 @@ export function playerCard(game, day) {
     const result = game.history.find(race => race.number === number);
     const runner = game.meetPicks?.[number];
     const rank = result && runner != null ? result.order.indexOf(runner) + 1 : 0;
-    const net = result ? result.paid - result.stake + (result.latePick?.paid ?? 0) : null;
-    return { number, runner, rank, points: pointsByRank[rank - 1] ?? 0, net };
+    const net = result ? result.paid - result.stake + (game.budgetAttempt ? 0 : result.latePick?.paid ?? 0) : null;
+    return { number, runner, rank, points: pointsByRank[rank - 1] ?? 0, net,
+      metres: result ? courseLength(result) : undefined };
   });
   return {
     rounds,
@@ -20,9 +23,17 @@ export function playerCard(game, day) {
   };
 }
 
-export function selectMeetRunner(game, runner) {
-  const { number, phase } = game.race;
-  if (phase !== "open") throw Error("今場已封盤，心水已鎖定。");
+export function canSelectMeetRound(race, number) {
+  return Number.isInteger(number) && meetNumber(number) === meetNumber(race.number) &&
+    (number > race.number || (number === race.number && race.phase === "open"));
+}
+
+export function selectMeetRunner(game, runner, number = game.race.number) {
+  const current = game.race.number;
+  if (!canSelectMeetRound(game.race, number)) {
+    if (number === current) throw Error("今場已封盤，心水已鎖定。");
+    throw Error("只可以預排本賽日未開跑嘅場次。");
+  }
   if (runner !== null && (!Number.isInteger(runner) || runner < 0 || runner >= pointsByRank.length))
     throw Error("請揀一匹出賽馬。");
   const day = meetNumber(number);
@@ -31,7 +42,7 @@ export function selectMeetRunner(game, runner) {
     Number(key) !== number && meetNumber(Number(key)) === day && value === runner))
     throw Error("呢匹馬今個賽日已用過。");
   for (const key of Object.keys(picks))
-    if (Number(key) !== number && !game.history.some(race => race.number === Number(key))) delete picks[key];
+    if (Number(key) < current && !game.history.some(race => race.number === Number(key))) delete picks[key];
   if (runner === null) delete picks[number];
   else picks[number] = runner;
 }

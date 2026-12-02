@@ -1,4 +1,4 @@
-import { bendEntry, bendExit, bendLean, coursePoint, laneTravel, raceOval } from "./course.js";
+import { bendEntry, bendExit, bendLean, coursePoint, courseStart, laneTravel, raceOval } from "./course.js";
 import { laneX } from "./data.js";
 
 // Each saved pair is [official course metres, lateral metres]. Zero first
@@ -52,16 +52,20 @@ function pathLength(points, a, b) {
 // Integrate once per saved route. Seeking, animation and audio all sample
 // the same odometer, including the diagonal distance of a passing move.
 export function racingDistance(runner, index, d) {
-  if (!runner.line) return laneTravel(d, laneX(index));
+  const start = courseStart(runner);
+  if (!runner.line) return laneTravel(d, laneX(index)) - start;
+  if (d <= start) return d - start;
   const points = runner.line;
   let prefix = lengths.get(points);
   if (!prefix) {
     const end = Math.ceil(Math.max(bendExit, points.at(-1)[0]));
-    prefix = new Float64Array(end + 1);
-    for (let n = 0; n < end; n++) prefix[n + 1] = prefix[n] + pathLength(points, n, n + 1);
+    prefix = new Float64Array(end - start + 1);
+    for (let n = start; n < end; n++) {
+      prefix[n - start + 1] = prefix[n - start] + pathLength(points, n, n + 1);
+    }
     lengths.set(points, prefix);
   }
-  const whole = Math.min(Math.max(0, Math.floor(d)), prefix.length - 1);
-  if (whole === prefix.length - 1) return prefix[whole] + (d - whole);
-  return prefix[whole] + pathLength(points, whole, d);
+  const end = start + prefix.length - 1;
+  const whole = Math.min(Math.floor(d), end);
+  return prefix[whole - start] + (whole === end ? d - whole : pathLength(points, whole, d));
 }

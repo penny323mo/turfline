@@ -5,6 +5,10 @@ export const studioOval = { near: -30, far: 1230, radius: 60 };
 export const bendExit = raceOval.near;
 export const bendEntry = bendExit - Math.PI * raceOval.radius;
 
+// All trips share the same winning post. Existing cards and plans start at zero.
+export const courseLength = entry => entry.metres ?? LENGTH;
+export const courseStart = entry => LENGTH - courseLength(entry);
+
 // Official race distance follows the centreline. Positive offsets are on
 // the outside of the right-hand bend and travel farther around it.
 export function coursePoint(distance, offset = 0) {

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createLandscape } from "./landscape.js";
 import { loadAyanHorse, makeAyanHorse } from "./horse-ayan.js";
 import { horses, duration, laneX } from "./data.js";
-import { cameraShot, chaseRival, fieldCamera, tracksideSide } from "./broadcast.js";
+import { raceShot, chaseRival, fieldCamera, tracksideSide } from "./broadcast.js";
 import { portraitPredictionView } from "./prediction-view.js";
 import { bendLean, coursePoint, LENGTH } from "./course.js";
 import { linePose, racingDistance } from "./racing-line.js";
@@ -221,13 +221,14 @@ export async function startStage(canvas, state, refresh) {
     const t = state.time;
     const crossing = state.finishReview;
     const race = state.courseFrame?.();
+    const start = race?.start ?? 0;
     const parade = !!state.parade;
     const paradeTime = parade ? state.paradeTime : 0;
     if (ring) ring.visible = parade;
     if (parade !== lastParade) cut = true;
     lastParade = parade;
     const z = race ? race.ds[state.selected] : 10 + t * (1190 / duration);
-    const shot = cameraShot(state.cam, race ? z : 0, !!race);
+    const shot = raceShot(state.cam, race, state.selected);
     const rival = shot === "duel"
       ? state.ticketPartner ?? chaseRival(race.order, race.order.indexOf(state.selected)) : undefined;
     const groupShot = shot === "pack" || shot === "duel";
@@ -328,7 +329,7 @@ export async function startStage(canvas, state, refresh) {
         fov = 36;
       }
     } else if (shot === "track") {
-      const side = race && z > 18 ? tracksideSide(race.plan, state.selected, race.t, screenWidthBias) : -1;
+      const side = race && z - start > 18 ? tracksideSide(race.plan, state.selected, race.t, screenWidthBias) : -1;
       if (side !== lastTrackSide) cut = true;
       lastTrackSide = side;
       const cameraWidth = 5.95 * screenWidthBias;
@@ -358,13 +359,13 @@ export async function startStage(canvas, state, refresh) {
         );
       look.copy(focus).add(new THREE.Vector3(-side * 0.2, 1.2, 0.38));
       if (race && z < 18) {
-        const gateView = 1 - THREE.MathUtils.smoothstep(z, 2, 18);
+        const gateView = 1 - THREE.MathUtils.smoothstep(z - start, 2, 18);
         eye.lerp(new THREE.Vector3(-10 * screenWidthBias, 3.7, 13), gateView);
         look.lerp(new THREE.Vector3(focus.x * 0.68, 1.5, -0.7), gateView);
         fov += 8 * gateView;
       }
     } else if (shot === "rider") {
-      const side = race && z > 18 ? tracksideSide(race.plan,state.selected,race.t,screenWidthBias) : -1;
+      const side = race && z - start > 18 ? tracksideSide(race.plan,state.selected,race.t,screenWidthBias) : -1;
       if (side !== lastTrackSide) cut = true;
       lastTrackSide = side;
       const width = Math.max(1,0.95/camera.aspect);
@@ -386,7 +387,8 @@ export async function startStage(canvas, state, refresh) {
       fov = 17.4;
     }
     scene.fog.density = fogDensity;
-    land.update(parade ? ringCentre.z : venue ? venue.target[2] : z, race?.t ?? 0, !groupShot, parade ? ringCentre : null);
+    land.update(parade ? ringCentre.z : venue ? venue.target[2] : z,
+      race?.t ?? 0, !groupShot, parade ? ringCentre : null, start);
     const a = cut ? 1 : 1 - Math.exp(-15 * Math.max(dt, 1 / 60));
     cameraEye.lerp(eye, a);
     cameraAim.lerp(look, a);

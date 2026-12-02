@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { challengeDay, localChallengeDay, newChallenge, startChallenge } from "../src/challenge.js";
 import { latePickOpen, latePickRewards } from "../src/late-pick.js";
-import { lockLatePick, settle, snapshot } from "../src/race.js";
+import { lockBendPick, lockLatePick, settle, snapshot } from "../src/race.js";
 import { raceMoments } from "../src/race-moments.js";
 
 test("today flips at midnight in Macau and a shared date stays pinned", () => {
@@ -18,13 +18,18 @@ test("today flips at midnight in Macau and a shared date stays pinned", () => {
 test("matching challenge dates lock the same field and start just before the decision window", () => {
   const date = "2026-11-27";
   const first = newChallenge(date), peer = newChallenge(date), tomorrow = newChallenge("2026-11-28");
+  delete peer.dailyChallenge;
   startChallenge(first, date, 1000);
   startChallenge(peer, date, 9500);
   startChallenge(tomorrow, "2026-11-28", 1000);
+  assert.equal(first.race.metres, 1200);
+  assert.equal(first.race.plan[0].metres, 1200);
+  assert.ok(first.race.plan.every(horse => horse.stretch === undefined));
   assert.deepEqual(first.race.plan, peer.race.plan);
   assert.notDeepEqual(first.race.plan, tomorrow.race.plan);
   assert.deepEqual(snapshot(first.race, 1000), snapshot(peer.race, 9500));
   assert.equal(latePickOpen(first.race, snapshot(first.race, 1000)), false);
+  assert.throws(() => lockBendPick(first, 0, 25, 1000), /每日直路挑戰/);
   const during = 4000;
   const frame = snapshot(first.race, during);
   const winner = raceMoments(first.race).at(-1).leader;

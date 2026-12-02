@@ -484,8 +484,10 @@ async function addVenue(group, gateFrame, oval) {
 export function createLandscape(onRaceCourse = false, software = false, paradeGroup = null) {
   const group = new THREE.Group(), floor = turf(), mountains = ridges();
   const oval = onRaceCourse ? raceOval : studioOval;
-  const chunks = Array.from({ length: onRaceCourse ? Math.round(raceOval.far / CHUNK) + 1 : 5 },
-    (_, i) => courseChunk(i, onRaceCourse));
+  const firstChunk = onRaceCourse ? -2 : 0;
+  const lastChunk = onRaceCourse ? Math.round(raceOval.far / CHUNK) : 4;
+  const chunks = Array.from({ length: lastChunk - firstChunk + 1 },
+    (_, i) => courseChunk(firstChunk + i, onRaceCourse));
   const treeGroups = [...chunks];
   if (paradeGroup) {
     const oakLocations = [];
@@ -509,8 +511,12 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   align(gateFrame, 0);
   const track = ovalTurf(oval);
   group.add(floor, mountains, grass, secondGrass, gateFrame, track, ...chunks.map(chunk => chunk.group));
-  let setGates;
-  function update(playerZ = 0, raceSeconds = 0, showBackdrop = true, backdropCentre = null) {
+  let setGates, lastStart = 0;
+  function update(playerZ = 0, raceSeconds = 0, showBackdrop = true, backdropCentre = null, start = 0) {
+    if (start !== lastStart) {
+      align(gateFrame, start);
+      lastStart = start;
+    }
     setGates?.(raceSeconds);
     mountains.visible = showBackdrop;
     if (backdropCentre) mountains.position.set(-backdropCentre.x,0,backdropCentre.z);

@@ -10,12 +10,12 @@
 .arcade nav button {
   font-family: inherit;
 }
+.game-modes { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 10px; }
 .challenge-link {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   min-height: 40px;
-  margin: -6px 0 10px;
   padding: 5px 10px;
   border: 1px solid #475739;
   border-radius: 5px;
@@ -25,6 +25,24 @@
   font-weight: 650;
 }
 .challenge-link:hover { background: #2f3e26; }
+.budget-panel {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-bottom: 10px;
+  padding: 9px 12px;
+  border: 1px solid #475739;
+  border-radius: 5px;
+  background: #20291d;
+  color: #cbd8c5;
+  font-size: 13px;
+}
+.budget-panel h2 { margin: 0 0 3px; color: var(--green); font-size: 15px; }
+#budget-status { color: var(--white); font-weight: 650; font-variant-numeric: tabular-nums; }
+#budget-verdict { margin-top: 10px; font-weight: 650; }
+:is(#budget-status, #budget-verdict)[data-goal="met"] { color: var(--green); }
 .challenge-card { display: grid; gap: 11px; padding: 17px; }
 .challenge-card h2 { font-size: 19px; }
 .challenge-card p { color: #cbd8c5; font-size: 13px; line-height: 1.5; }
@@ -56,6 +74,7 @@
   letter-spacing: 0.13em;
   color: #b1bdaa;
 }
+.trip-length { margin-left: 8px; color: var(--green); white-space: nowrap; }
 .intro .meet-entry {
   display: flex;
   flex: 0 0 auto;
@@ -112,11 +131,16 @@
 .card-result { margin-top: 4px; }
 .card-rounds, .card-runners { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .card-rounds { list-style: none; padding: 0; margin: 8px 0 12px; }
-.card-rounds li { margin: 0; padding: 5px; border: 1px solid #41513b; border-radius: 3px; }
+.card-rounds li { margin: 0; border: 1px solid #41513b; border-radius: 3px; }
 .card-rounds li[aria-current] { border-color: var(--green); }
+.card-rounds button { display: flex; flex-direction: column; align-items: flex-start;
+  width: 100%; min-height: 44px; height: 100%; padding: 5px; text-align: left; border-radius: 2px; }
+.card-rounds button[aria-pressed="true"] { background: #36432b; box-shadow: inset 0 0 0 1px var(--green); }
+.card-rounds button:disabled { opacity: 1; cursor: default; }
 .card-rounds small, .card-runners small { display: block; color: #bdcbb7; font-size: 10px; }
 .card-rounds b, .card-runners strong { font-size: 12px; }
 .card-selection p, .card-feedback { font-size: 12px; color: #d2decc; line-height: 1.5; }
+.card-target { margin: 6px 0 0; font-size: 13px; color: var(--green); }
 .card-runners { margin-top: 6px; }
 .card-runners button { min-height: 44px; padding: 4px; text-align: left; background: #182218;
   border: 1px solid #40503b; border-left: 3px solid var(--silk); border-radius: 3px; }
@@ -229,6 +253,7 @@
 }
 .pace-preview strong { color: var(--green); white-space: nowrap; }
 .pace-preview p { color: #d6dfd0; }
+.pace-preview #trip-hint { grid-column: 2; }
 .market-tabs,
 .chips {
   display: grid;
@@ -1196,6 +1221,7 @@
   text-align: left;
 }
 #late-options button:is(:hover, :focus-visible) { background: #36452c; }
+#late-options button:disabled { opacity: 0.6; background: #161f17; }
 .pick-horse { white-space: nowrap; font-size: 11px; }
 .pick-horse b {
   margin-right: 3px;
