@@ -1,6 +1,6 @@
 import { cameras, horses, riderCamera } from "./data.js";
 import { distance, LENGTH, RUN_OUT_SECONDS } from "./race.js";
-import { coursePoint } from "./course.js";
+import { courseOval, coursePoint, raceOval } from "./course.js";
 import { linePose } from "./racing-line.js";
 
 export const liveCameras = [...cameras,
@@ -27,20 +27,20 @@ export function saveView(horse, cam, ticket) {
 }
 
 // Cuts are determined by where the chosen horse is now, including on a seek.
-export function cameraShot(mode, distance, hasRace = true, start = 0) {
+export function cameraShot(mode, distance, hasRace = true, start = 0, oval = raceOval) {
   if (mode === "duel" && !hasRace) return "pack";
   if (mode !== "auto") return mode;
   if (distance - start < 110) return "track";
-  if (distance < 400) return "pack";
-  if (distance < 650) return "tele";
-  if (distance < 860) return "aerial";
+  if (distance < oval.bendEntry + 400 - raceOval.bendEntry) return "pack";
+  if (distance < oval.near - 70) return "tele";
+  if (distance < (oval === raceOval ? 860 : oval.near + 45)) return "aerial";
   if (distance < LENGTH - 180) return "pack";
   return "track";
 }
 
 export function raceShot(mode, frame, runner) {
   if (mode === "auto" && frame?.finishDuel && frame.order.slice(0, 2).includes(runner)) return "duel";
-  return cameraShot(mode, frame?.ds[runner] ?? 0, !!frame, frame?.start);
+  return cameraShot(mode, frame?.ds[runner] ?? 0, !!frame, frame?.start, frame?.oval);
 }
 
 export function chaseRival(order, rank) {
@@ -97,6 +97,7 @@ export function tracksideSide(plan, runner, t, screenBias) {
   const key = runner + "/" + bias;
   let shots = cache.get(key);
   if (!shots) {
+    const oval = courseOval(plan[runner]);
     const n = Math.ceil((Math.max(...plan.map(h => h.finish)) + RUN_OUT_SECONDS) / shotSeconds) + 1;
     let totals = [0, 0];
     const previous = [];
@@ -105,7 +106,7 @@ export function tracksideSide(plan, runner, t, screenBias) {
       for (let j = 0; j < 4; j++) {
         const time = shotSeconds * (k + (j + 0.5) / 4);
         const ds = plan.map(h => distance(h,time));
-        const base = coursePoint(ds[runner]), sin = Math.sin(base.heading), cos = Math.cos(base.heading);
+        const base = coursePoint(ds[runner], 0, oval), sin = Math.sin(base.heading), cos = Math.cos(base.heading);
         const focus = linePose(plan[runner],runner,ds[runner]);
         for (const [i, h] of plan.entries()) {
           if (i === runner || Math.abs(ds[i] - ds[runner]) > 5 * bias + 6) continue;

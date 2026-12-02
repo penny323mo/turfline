@@ -1,4 +1,4 @@
-import { bendEntry, bendExit, LENGTH } from "./course.js";
+import { courseOval, LENGTH } from "./course.js";
 import { horses } from "./data.js";
 import { markets, snapshotAt, twoRunnerMarket } from "./race.js";
 import { chaseRival } from "./broadcast.js";
@@ -97,7 +97,8 @@ export function createLiveCommentary(onFollow) {
       contender = undefined;
     }
     const d = frame.remaining;
-    const currentSection = d === 0 ? 5 : d <= 100 ? 4 : d <= 200 ? 3 : d <= LENGTH - bendExit ? 2 : d <= LENGTH - bendEntry ? 1 : 0;
+    const oval = courseOval(race);
+    const currentSection = d === 0 ? 5 : d <= 100 ? 4 : d <= 200 ? 3 : d <= oval.straight ? 2 : d <= LENGTH - oval.bendEntry ? 1 : 0;
     const first = frame.order[0];
     if (section !== currentSection) {
       section = currentSection;

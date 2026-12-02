@@ -62,11 +62,27 @@
           <i data-icon="flag"></i><span>每日直路挑戰</span><i data-icon="arrow"></i>
         </a>
         <a class="challenge-link" id="budget-link" href="?mode=budget"><span>六場限額挑戰</span><i data-icon="arrow"></i></a>
+        <a class="challenge-link" id="match-link" href="?match=new"><span>三場好友對戰</span><i data-icon="arrow"></i></a>
         <button type="button" class="challenge-link" id="player-card-button" aria-haspopup="dialog" hidden>六場心水卡</button>
       </div>
       <section id="budget-panel" class="budget-panel" aria-labelledby="budget-title" hidden>
         <div><h2 id="budget-title">六場限額挑戰</h2><p id="budget-rules"></p></div>
         <p id="budget-status" role="status"></p>
+      </section>
+      <section id="match-panel" class="budget-panel match-panel" aria-labelledby="match-title" hidden>
+        <div><h2 id="match-title">三場好友對戰</h2><p id="match-rules"></p><p id="match-programme"></p></div>
+        <p id="match-status" role="status"></p>
+        <div class="match-actions">
+          <button id="match-invite" type="button">複製對戰連結</button>
+          <button id="match-result" type="button" hidden>複製賽果連結</button>
+        </div>
+        <input id="match-url" type="url" readonly aria-label="好友對戰連結" hidden />
+        <p id="match-message" role="status"></p>
+        <table id="match-board" hidden>
+          <caption></caption>
+          <thead><tr><th scope="col">場</th><th scope="col">你 · 注碼 → 派彩</th><th scope="col" id="match-peer-label">對手 · 注碼 → 派彩</th></tr></thead>
+          <tbody></tbody>
+        </table>
       </section>
       <div class="game-grid">
         <section class="viewer-box" aria-label="3D 賽事轉播">
@@ -216,6 +232,8 @@
               <strong id="pace-name"></strong>
               <p id="pace-hint"></p>
               <p id="trip-hint" hidden></p>
+              <p id="venue-hint" hidden>銀灣 · 90 米彎道 · 320 米終點直路 · 內檔同前置馬較有利</p>
+              <button type="button" id="compare-horses" aria-haspopup="dialog">馬房情報 · 比較兩駒</button>
             </div>
             <div class="market-tabs" id="market-tabs">
               <button type="button" data-market="win" aria-pressed="true">

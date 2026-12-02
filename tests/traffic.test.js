@@ -2,14 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { newGame, start, distance, runOutEnd } from "../src/race.js";
 import { laneX } from "../src/data.js";
-import { coursePoint, laneTravel } from "../src/course.js";
+import { courseOval, coursePoint, laneTravel } from "../src/course.js";
 import { linePose, racingDistance } from "../src/racing-line.js";
 import { planRacingLines } from "../src/traffic.js";
 import { mapView } from "../src/radar.js";
 
-function raceFor(seed) {
+function raceFor(seed, round = 1) {
   const rng = () => (seed = (Math.imul(seed,1664525) + 1013904223) >>> 0) / 4294967296;
-  const game = newGame(rng);
+  const game = newGame(rng, round);
   start(game, 0, rng);
   return game.race;
 }
@@ -45,7 +45,7 @@ test("running lines repeat after saving, preserve gate and finish headings, and 
 test("sampled fields maintain room for the inclined bodies while crossing lanes at race pace", () => {
   let minSide = Infinity, nearby = 0;
   for (let seed = 0; seed < 64; seed++) {
-    const race = raceFor(43 + seed * 787), end = runOutEnd(race);
+    const race = raceFor(43 + seed * 787, [1, 2, 6][seed % 3]), end = runOutEnd(race);
     for (let n = 0; n <= end * 30; n++) {
       const t = n / 30, ds = race.plan.map(h => distance(h,t));
       const ps = race.plan.map((h,i) => {
@@ -78,14 +78,16 @@ test("sampled fields maintain room for the inclined bodies while crossing lanes 
 });
 
 test("turf map contains all moving horses within the unobstructed part of landscape and portrait screens", () => {
-  const race = raceFor(919);
-  for (let t=0; t<82; t+=0.3) {
-    const ds = race.plan.map(h=>distance(h,t));
-    for (const [w,h] of [[850,400],[390,844],[360,210]]) {
-      const view = mapView(ds,w,h);
-      for (const [i,d] of ds.entries()) {
-        const {x,y} = view.project(linePose(race.plan[i],i,d));
-        assert.ok(x>w*.04 && x<w*.96 && y>h*.17 && y<h*.81);
+  for (const round of [1, 2, 6]) {
+    const race = raceFor(919, round);
+    for (let t=0; t<runOutEnd(race); t+=0.3) {
+      const ds = race.plan.map(h=>distance(h,t));
+      for (const [w,h] of [[850,400],[390,844],[360,210]]) {
+        const view = mapView(ds,w,h,undefined,undefined,courseOval(race));
+        for (const [i,d] of ds.entries()) {
+          const {x,y} = view.project(linePose(race.plan[i],i,d));
+          assert.ok(x>w*.04 && x<w*.96 && y>h*.17 && y<h*.81);
+        }
       }
     }
   }

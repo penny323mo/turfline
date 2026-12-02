@@ -1,5 +1,5 @@
 import { horses } from "./data.js";
-import { courseLength } from "./course.js";
+import { courseLength, courseOval, venueForRace } from "./course.js";
 import { canSelectMeetRound, meetRound, playerCard, racesPerMeet } from "./meet.js";
 import { odds, styles } from "./race.js";
 import { paceForRace, racePace } from "./race-pace.js";
@@ -55,6 +55,7 @@ export function mountMeetCard(panel, onChoose) {
       const current = entry.number === race.number;
       const pace = racePace(current ? race : { pace: paceForRace(index + 1, day) }).name;
       const metres = current ? courseLength(race) : entry.metres ?? metresForRace(entry.number);
+      const course = courseOval(current ? race : { venue: entry.net === null ? venueForRace(entry.number) : entry.venue });
       const suited = entry.net === null ? suitedRunners({ metres }).map(i => horses[i].number) : [];
       const pick = entry.runner != null ? '<b>' + horses[entry.runner].name + '</b>' : '';
       const detail = entry.net !== null ? (entry.rank ? "第" + entry.rank + "名 · " + entry.points + "分" : "未選 · 0 分") :
@@ -65,7 +66,7 @@ export function mountMeetCard(panel, onChoose) {
       button.disabled = !canSelectMeetRound(race, entry.number);
       button.setAttribute("aria-pressed", String(entry.number === target));
       button.innerHTML = '<small>第 ' + (index + 1) + ' 場</small><b class="card-distance">' + distanceLabel(metres) +
-        '</b>' + pick + (entry.net === null ? '<small>' + pace + '</small>' : '') +
+        '</b><small>' + course.name + '</small>' + pick + (entry.net === null ? '<small>' + pace + '</small>' : '') +
         (detail ? '<small>' + detail + '</small>' : '') +
         (suited.length ? '<small>途程較合 ' + suited.join("、") + ' 號</small>' : '') +
         (entry.net !== null ? '<small>淨額 ' + signed(entry.net) + ' 枚</small>' : '');
@@ -80,7 +81,8 @@ export function mountMeetCard(panel, onChoose) {
     const current = target === race.number;
     const metres = current ? courseLength(race) : metresForRace(target);
     const suited = suitedRunners({ metres });
-    heading.textContent = "第 " + round + " 場 · " + distanceLabel(metres);
+    const course = courseOval(current ? race : { venue: venueForRace(target) });
+    heading.textContent = "第 " + round + " 場 · " + course.name + " · " + distanceLabel(metres);
     clear.textContent = "取消第 " + round + " 場心水";
     clear.hidden = selected == null;
     feedback.textContent = selected == null ? "第 " + round + " 場未選心水" :

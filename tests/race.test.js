@@ -282,11 +282,14 @@ test("finish review stops at each official crossing and compares consecutive run
   for (const [id,market,picks,stake] of [
     ["a","win",[3],20], ["b","place",[1],10], ["c","pair",[3,1],10], ["d","win",[4],10],
   ]) wager(game,{id,market,picks,stake});
+  const [a, b, c] = game.race.tickets;
+  const payouts = [a, b, c].map(ticket => returns(ticket.stake, ticket.price)).concat(0);
+  const paid = payouts.reduce((total, payout) => total + payout, 0);
   start(game,0,rng);
   settle(game,200000);
-  assert.deepEqual(game.race.settlement,{order:[3,1,4,2,0,5],stake:50,paid:287});
-  assert.deepEqual(game.race.tickets.map(ticket => ticket.paid),[138,21,128,0]);
-  assert.equal(game.balance,1237);
+  assert.deepEqual(game.race.settlement,{order:[3,1,4,2,0,5],stake:50,paid});
+  assert.deepEqual(game.race.tickets.map(ticket => ticket.paid),payouts);
+  assert.equal(game.balance,950 + paid);
   const before = JSON.stringify(game), order = game.race.settlement.order;
   const review = finishReplay(game.race,() => 0);
   for (const [rank,runner] of order.entries()) {

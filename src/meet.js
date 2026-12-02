@@ -14,7 +14,7 @@ export function playerCard(game, day) {
     const rank = result && runner != null ? result.order.indexOf(runner) + 1 : 0;
     const net = result ? result.paid - result.stake + (game.budgetAttempt ? 0 : result.latePick?.paid ?? 0) : null;
     return { number, runner, rank, points: pointsByRank[rank - 1] ?? 0, net,
-      metres: result ? courseLength(result) : undefined };
+      metres: result ? courseLength(result) : undefined, venue: result?.venue };
   });
   return {
     rounds,

@@ -27,7 +27,7 @@ function randomFor(day, salt) {
 
 export function newChallenge(day) {
   const rng = randomFor(day, 0xd143ed39);
-  const game = newGame(rng, 1 + Math.floor(rng() * 6), LENGTH);
+  const game = newGame(rng, 1 + Math.floor(rng() * 6), LENGTH, { classic: true });
   game.dailyChallenge = true;
   game.race.name = "每日直路挑戰";
   game.balance = 0;

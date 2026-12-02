@@ -1,16 +1,19 @@
-import { bendExit, courseLength, courseStart, LENGTH } from "./course.js";
+import { courseLength, courseOval, courseStart, LENGTH, venueForRace } from "./course.js";
 import { planLeadChanges } from "./gallop-lead.js";
 import { planRacingLines } from "./traffic.js";
 import { meetNumber, meetRound, racesPerMeet } from "./meet.js";
 import { paceForRace, racePace } from "./race-pace.js";
 import { distanceWeights, metresForRace } from "./race-distance.js";
-import { bendPickEnd, bendPickOpen, bendPickRewards, bendPickStart, latePickEnd, latePickOpen, latePickRewards } from "./late-pick.js";
+import { bendPickDeadline, bendPickOpen, bendPickRewards, bendPickStart, latePickEnd, latePickOpen, latePickRewards } from "./late-pick.js";
+import { conditionFrom, conditionWeight } from "./race-form.js";
 export { LENGTH } from "./course.js";
 export const RUN_OUT_SECONDS = 8;
 export const GATES = 3;
 export const STARTING_FUNDS = 1000;
 export const BUDGET_START = 300;
 export const BUDGET_GOAL = 360;
+export const MATCH_START = 150;
+export const MATCH_RACES = 3;
 export const markets = { win: "獨贏", place: "位置", pair: "連贏", exacta: "二重彩" };
 export const twoRunnerMarket = market => market === "pair" || market === "exacta";
 export const styles = ["領放", "跟前", "後上", "前置", "留後", "跟前"];
@@ -23,20 +26,28 @@ const names = [
   "日落競速盃",
 ];
 const strengths = [1.45, 1.19, 1.05, 0.92, 0.8, 0.7];
+// The compact bend makes a wide start and a late move harder to recover from.
+const bayWeights = [1.16, 1.08, 0.94, 1.08, 0.89, 0.92];
 
 function uniform() {
   return (crypto.getRandomValues(new Uint32Array(1))[0] + 0.5) / 4294967296;
 }
-function raceCard(number, rng, metres = metresForRace(number)) {
+function raceCard(number, rng, metres = metresForRace(number), { classic = false, condition, venue = venueForRace(number) } = {}) {
   const pace = paceForRace(meetRound(number), meetNumber(number));
   const form = racePace({ pace });
   const aptitude = distanceWeights({ metres });
-  const weights = strengths.map((base, i) => base * form.weight[i] * aptitude[i] * (0.7 + 0.65 * rng()));
+  const samples = strengths.map(() => rng());
+  const dayForm = classic ? undefined : condition ?? conditionFrom(samples);
+  const bay = !classic && venue === "bay";
+  const weights = strengths.map((base, i) => base * form.weight[i] * aptitude[i] * (0.7 + 0.65 * samples[i]) *
+    conditionWeight(dayForm?.[i]) * (bay ? bayWeights[i] : 1));
   const total = weights.reduce((a, b) => a + b, 0);
   return {
     number,
     name: names[meetRound(number) - 1],
     metres,
+    ...(bay && { venue }),
+    ...(dayForm && { condition: dayForm }),
     pace,
     probabilities: weights.map((w) => w / total),
     phase: "open",
@@ -48,11 +59,11 @@ function raceCard(number, rng, metres = metresForRace(number)) {
     settlement: null,
   };
 }
-export function newGame(rng = uniform, raceNumber = 1, metres) {
+export function newGame(rng = uniform, raceNumber = 1, metres, options) {
   return {
     version: 1,
     balance: STARTING_FUNDS,
-    race: raceCard(raceNumber, rng, metres),
+    race: raceCard(raceNumber, rng, metres, options),
     history: [],
   };
 }
@@ -62,6 +73,10 @@ export function newBudgetGame(rng = uniform) {
 export function budgetComplete(game) {
   return !!game.budgetAttempt && game.race.number === racesPerMeet && game.race.phase === "settled";
 }
+export function matchComplete(game) {
+  return !!game.matchCode && game.race.number === MATCH_RACES && game.race.phase === "settled";
+}
+export const fixedWallet = game => Boolean(game.budgetAttempt || game.matchCode);
 export function restartBudget(game, rng = uniform) {
   if (!budgetComplete(game)) throw Error("完成六場先可以再挑戰。");
   game.budgetAttempt++;
@@ -133,6 +148,7 @@ function drawPlan(race, rng, variedFinish) {
     plan[i] = {
       finish,
       metres,
+      ...(race.venue && { venue: race.venue }),
       early:
         [0.016, 0.006, -0.012, 0.010, -0.016, 0.002][i] + pace.early[i] + (rng() - 0.5) * 0.012,
       surge: pace.surge[i] + (rng() - 0.5) * 0.021,
@@ -284,7 +300,7 @@ function lockPrediction(game, runner, quotedReward, now, bend) {
   if (bend && game.dailyChallenge) throw Error("每日直路挑戰喺入直路後揀頭馬。");
   const frame = snapshot(r, now);
   if (bend && !bendPickOpen(r, frame))
-    throw Error("彎位競猜喺頭馬跑過 " + bendPickStart + " 米後開放，最後 " + bendPickEnd + " 米時截止。");
+    throw Error("彎位競猜喺頭馬跑過 " + bendPickStart + " 米後開放，最後 " + bendPickDeadline(r) + " 米時截止。");
   if (!bend && !latePickOpen(r, frame)) throw Error("尾段預測只喺入直路至最後 200 米前開放。");
   const rank = frame.order.indexOf(runner);
   if (rank < 0) throw Error("請揀一匹有效嘅馬。");
@@ -295,7 +311,7 @@ function lockPrediction(game, runner, quotedReward, now, bend) {
 }
 export function bendPickRank(race) {
   const pick = race.latePick;
-  return pick.checkpointRank ?? snapshotAt(race, leaderTimeAt(race.plan, bendExit)).order.indexOf(pick.runner) + 1;
+  return pick.checkpointRank ?? snapshotAt(race, leaderTimeAt(race.plan, courseOval(race).near)).order.indexOf(pick.runner) + 1;
 }
 export function settle(game, now = Date.now()) {
   const r = game.race;
@@ -328,15 +344,22 @@ export function settle(game, now = Date.now()) {
     const won = pick.kind === "bend" ? pick.checkpointRank <= 2 : pick.runner === order[0];
     pick.paid = won ? pick.reward : 0;
   }
-  game.balance += totals.paid + (game.budgetAttempt ? 0 : pick?.paid ?? 0);
+  game.balance += totals.paid + (fixedWallet(game) ? 0 : pick?.paid ?? 0);
+  const last400 = LENGTH - 400;
+  const before = snapshotAt(r, leaderTimeAt(r.plan, last400)).order;
   game.history.unshift({
     number: r.number,
     name: r.name,
     metres: courseLength(r),
+    ...(r.venue && { venue: r.venue }),
     order,
     stake: totals.stake,
     paid: totals.paid,
     times: r.plan.map((h) => h.finish),
+    sectionals: r.plan.map((horse, i) => ({
+      last400: horse.finish - leaderTimeAt([horse], last400),
+      gained: before.indexOf(i) - order.indexOf(i),
+    })),
     tickets: structuredClone(r.tickets),
     ...(r.latePick && { latePick: { ...r.latePick } }),
   });
@@ -346,9 +369,13 @@ export function settle(game, now = Date.now()) {
 export function next(game, rng = uniform) {
   if (game.race.phase !== "settled") throw Error("請等待今場賽事完成。");
   if (budgetComplete(game)) throw Error("限額挑戰已完成，可以開新一局。");
-  game.race = raceCard(game.race.number + 1, rng);
+  if (matchComplete(game)) throw Error("三場對戰已完成。");
+  const number = game.race.number + 1;
+  const condition = meetRound(number) === 1 ? undefined : game.race.condition;
+  game.race = raceCard(number, rng, undefined, { condition });
 }
 export function refill(game) {
+  if (game.matchCode) throw Error("好友對戰唔可以補充代幣。");
   if (game.budgetAttempt) throw Error("限額挑戰唔可以補充代幣。");
   if (
     game.balance >= 10 ||

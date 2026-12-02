@@ -1,21 +1,21 @@
-import { bendExit, courseLength, LENGTH } from "./course.js";
+import { courseLength, courseOval } from "./course.js";
 
-export const latePickStart = LENGTH - bendExit;
 export const latePickEnd = 200;
 export const latePickRewards = [20, 20, 40, 40, 80, 80];
 export const bendPickStart = 100;
-export const bendPickEnd = latePickStart + 140;
+export const straightRemaining = race => courseOval(race).straight;
+export const bendPickDeadline = race => straightRemaining(race) + 140;
 export const bendPickRewards = [0, 0, 25, 35, 50, 65];
 export const trendSeconds = 3;
 
 export function bendPickOpen(race, frame) {
   return race.phase === "running" && frame &&
-    frame.remaining <= courseLength(race) - bendPickStart && frame.remaining > bendPickEnd;
+    frame.remaining <= courseLength(race) - bendPickStart && frame.remaining > bendPickDeadline(race);
 }
 
 export function latePickOpen(race, frame) {
   return race.phase === "running" && frame &&
-    frame.remaining <= latePickStart && frame.remaining > latePickEnd;
+    frame.remaining <= straightRemaining(race) && frame.remaining > latePickEnd;
 }
 
 export function latePickForm(frame, previous, runner, rival = frame.order[frame.order[0] === runner ? 1 : 0]) {

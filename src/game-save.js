@@ -5,9 +5,8 @@ export async function openGameSave(key = "player", initial = newGame) {
   let db;
   try {
     db = await new Promise((resolve, reject) => {
-      // Older tabs do not understand the bend pick or the shaped finish.
-      // Their connections must close before they can update these races.
-      const request = indexedDB.open("turfline-arcade", 4);
+      // Older tabs would judge a new venue using the original bend markers.
+      const request = indexedDB.open("turfline-arcade", 5);
       request.onupgradeneeded = event => {
         if (event.oldVersion === 0) request.result.createObjectStore("save");
       };

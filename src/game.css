@@ -43,6 +43,40 @@
 #budget-status { color: var(--white); font-weight: 650; font-variant-numeric: tabular-nums; }
 #budget-verdict { margin-top: 10px; font-weight: 650; }
 :is(#budget-status, #budget-verdict)[data-goal="met"] { color: var(--green); }
+.match-panel { scroll-margin-top: 70px; }
+#match-programme { margin-top: 4px; color: #c5d7d1; }
+#match-status { color: var(--white); font-weight: 700; }
+.match-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.match-actions button, #compare-horses, .form-bet, #match-url {
+  min-height: 42px;
+  padding: 5px 9px;
+  border: 1px solid #55654a;
+  border-radius: 4px;
+  background: #18251a;
+  color: var(--green);
+  font: inherit;
+}
+:is(.match-actions button, #compare-horses, .form-bet):is(:hover, :focus-visible) { background: #2f3e26; }
+#match-url, #match-board { width: 100%; }
+#match-message:empty { display: none; }
+#match-board { border-collapse: collapse; text-align: left; }
+#match-board caption { text-align: left; color: var(--green); font-weight: 650; margin-bottom: 5px; }
+#match-board :is(th, td) { padding: 5px; border-top: 1px solid #455142; }
+#compare-horses { margin-top: 6px; font-weight: 650; }
+.horse-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.horse-compare section { min-width: 0; padding: 8px; border: 1px solid #44503f; border-top: 3px solid var(--silk); border-radius: 4px; }
+.horse-compare select { width: 100%; margin: 4px 0 8px; min-height: 42px; padding: 3px; }
+.horse-compare dl { margin: 0 0 8px; }
+.horse-compare dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 5px; padding: 3px 0; }
+.horse-compare dt { color: var(--dim); }
+.horse-compare dd { margin: 0; font-weight: 700; }
+.horse-compare h3 { font-size: 13px; color: var(--green); }
+#dialog .horse-compare ul { list-style: none; padding: 0; margin: 6px 0; }
+#dialog .horse-compare li { padding: 4px 0; }
+.horse-compare small { display: block; color: #bfcbbb; }
+.horse-compare p { margin: 6px 0; }
+.form-bet { margin-top: 5px; width: 100%; }
+.form-bet:disabled { opacity: 0.6; }
 .challenge-card { display: grid; gap: 11px; padding: 17px; }
 .challenge-card h2 { font-size: 19px; }
 .challenge-card p { color: #cbd8c5; font-size: 13px; line-height: 1.5; }

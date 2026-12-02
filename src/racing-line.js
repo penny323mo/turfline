@@ -1,4 +1,4 @@
-import { bendEntry, bendExit, bendLean, coursePoint, courseStart, laneTravel, raceOval } from "./course.js";
+import { bendLean, courseOval, coursePoint, courseStart, laneTravel } from "./course.js";
 import { laneX } from "./data.js";
 
 // Each saved pair is [official course metres, lateral metres]. Zero first
@@ -30,42 +30,44 @@ function profile(points, d) {
 export function linePose(runner, index, d, speed = 0) {
   const { offset, slope, second } = runner.line ? profile(runner.line, d) :
     { offset: laneX(index), slope: 0, second: 0 };
-  const pt = coursePoint(d, offset);
-  const k = d > bendEntry && d < bendExit ? 1 / raceOval.radius : 0;
+  const oval = courseOval(runner);
+  const pt = coursePoint(d, offset, oval);
+  const k = d > oval.bendEntry && d < oval.near ? 1 / oval.radius : 0;
   const along = 1 + offset * k;
   const heading = pt.heading + Math.atan2(slope, along);
   const scale = Math.hypot(along, slope);
   const steering = (along * second - k * slope * slope) / scale;
-  const intoBend = Math.tan(bendLean(d, speed, offset));
+  const intoBend = Math.tan(bendLean(d, speed, offset, oval));
   const curvature = (-k + steering / scale) / scale;
   return { x: pt.x, z: pt.z, heading, offset, curvature, lean: Math.atan(intoBend - speed * speed * steering / 9.81) };
 }
 
 const lengths = new WeakMap();
-function pathLength(points, a, b) {
-  const arc = Math.max(0, Math.min(b, bendExit) - Math.max(a, bendEntry));
+function pathLength(points, a, b, oval) {
+  const arc = Math.max(0, Math.min(b, oval.near) - Math.max(a, oval.bendEntry));
   const { offset, slope } = profile(points, (a + b) / 2);
   return (b - a - arc) * Math.hypot(1, slope) +
-    arc * Math.hypot(1 + offset / raceOval.radius, slope);
+    arc * Math.hypot(1 + offset / oval.radius, slope);
 }
 
 // Integrate once per saved route. Seeking, animation and audio all sample
 // the same odometer, including the diagonal distance of a passing move.
 export function racingDistance(runner, index, d) {
   const start = courseStart(runner);
-  if (!runner.line) return laneTravel(d, laneX(index)) - start;
+  const oval = courseOval(runner);
+  if (!runner.line) return laneTravel(d, laneX(index), oval) - start;
   if (d <= start) return d - start;
   const points = runner.line;
   let prefix = lengths.get(points);
   if (!prefix) {
-    const end = Math.ceil(Math.max(bendExit, points.at(-1)[0]));
+    const end = Math.ceil(Math.max(oval.near, points.at(-1)[0]));
     prefix = new Float64Array(end - start + 1);
     for (let n = start; n < end; n++) {
-      prefix[n - start + 1] = prefix[n - start] + pathLength(points, n, n + 1);
+      prefix[n - start + 1] = prefix[n - start] + pathLength(points, n, n + 1, oval);
     }
     lengths.set(points, prefix);
   }
   const end = start + prefix.length - 1;
   const whole = Math.min(Math.floor(d), end);
-  return prefix[whole - start] + (whole === end ? d - whole : pathLength(points, whole, d));
+  return prefix[whole - start] + (whole === end ? d - whole : pathLength(points, whole, d, oval));
 }

@@ -84,6 +84,15 @@ async function exerciseBudget(p, startTime, playerBalance) {
     const at = startTime + (round - 1) * 110000;
     await context.clock.setFixedTime(at);
     await waitText(p, "#meet-number", "R0" + round);
+    if (round === 5) {
+      await p.locator("#compare-horses").click();
+      await waitText(p, "#dialog-title", "馬房情報");
+      assert.equal(await p.locator("#form-comparison .horse-form small").filter({ hasText: /末 400 米 .* 秒/ }).count(), 2);
+      await p.locator("#form-comparison select").nth(1).selectOption("4");
+      await p.locator("#form-comparison .form-bet").nth(1).click();
+      assert.equal(await p.locator("#pick").inputValue(), "4");
+      await waitText(p, "#ticket-count", "0 張");
+    }
     await p.locator("#start").click();
     await waitText(p, "#phase", "賽事進行中");
     if (round === 1) {
@@ -459,6 +468,9 @@ try {
   await waitText(peer, "#meet-number", "R02");
   await waitText(peer, "#meet-round-label", "第 2／6 場");
   await waitText(peer, "#meet-distance", "1,000 米");
+  await waitText(page, "#meet-day-label", "銀灣馬場 · 第 1 個賽日");
+  await page.locator('#stage[data-render="3d"][data-venue="bay"]').waitFor({ timeout: 60000 });
+  await peer.locator('#stage[data-venue="bay"]').waitFor({ timeout: 60000 });
   await waitText(page, "#start", "跟拍心水馬開跑　▶");
   await peer.locator("#player-card-button").click();
   assert(await peer.locator(".card-runners button").nth(4).isDisabled());

@@ -1,6 +1,6 @@
 import { horses } from "./data.js";
 import { courseLength } from "./course.js";
-import { bendPickEnd, bendPickOpen, bendPickRewards, bendPickStart, latePickEnd, latePickForm, latePickOpen, latePickRewards, latePickStart, trendSeconds } from "./late-pick.js";
+import { bendPickDeadline, bendPickOpen, bendPickRewards, bendPickStart, latePickEnd, latePickForm, latePickOpen, latePickRewards, straightRemaining, trendSeconds } from "./late-pick.js";
 import { bendPickRank, snapshotAt } from "./race.js";
 
 export function describeLatePick(pick, unit = "枚", checkpointRank = pick.checkpointRank) {
@@ -35,7 +35,8 @@ export function createLatePick(onPick, unit = "枚", allowBend = true) {
   let lastStatus;
   return (race, frame, replay, ready) => {
     const pick = race.latePick;
-    const bend = allowBend && (pick?.kind === "bend" || (!pick && frame?.remaining > latePickStart));
+    const straight = straightRemaining(race);
+    const bend = allowBend && (pick?.kind === "bend" || (!pick && frame?.remaining > straight));
     const available = !pick && (bend ? bendPickOpen(race, frame) : latePickOpen(race, frame));
     panel.hidden = replay || (!pick && (race.phase !== "running" || !frame || frame.t < 0));
     options.hidden = panel.hidden || !available;
@@ -44,15 +45,15 @@ export function createLatePick(onPick, unit = "枚", allowBend = true) {
     if (title.textContent !== heading) title.textContent = heading;
     let message;
     if (pick) {
-      const rank = bend && frame.remaining <= latePickStart ? bendPickRank(race) : undefined;
+      const rank = bend && frame.remaining <= straight ? bendPickRank(race) : undefined;
       message = describeLatePick(pick, unit, rank);
     } else if (bend) {
-      message = available ? "揀第 3 至 6 位追入前二 · 差距跟第 2 位比較 · 餘 " + bendPickEnd + " 米截止"
+      message = available ? "揀第 3 至 6 位追入前二 · 差距跟第 2 位比較 · 餘 " + bendPickDeadline(race) + " 米截止"
         : frame.remaining > courseLength(race) - bendPickStart ? "跑過頭 " + bendPickStart + " 米開放 · 可留到直路揀頭馬"
         : "彎位競猜已截止 · 入直路可揀頭馬";
     } else {
       message = available ? "免費揀頭馬 · 近 " + trendSeconds + " 秒走勢 · 最後 " + latePickEnd + " 米截止"
-        : frame.remaining > latePickStart ? "入直路開放 · 免費揀頭馬" : "預測已截止";
+        : frame.remaining > straight ? "入直路開放 · 免費揀頭馬" : "預測已截止";
     }
     if (message !== lastStatus) {
       status.textContent = message;

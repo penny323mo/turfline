@@ -4,7 +4,7 @@ import { loadAyanHorse, makeAyanHorse } from "./horse-ayan.js";
 import { horses, duration, laneX } from "./data.js";
 import { raceShot, chaseRival, fieldCamera, tracksideSide } from "./broadcast.js";
 import { portraitPredictionView } from "./prediction-view.js";
-import { bendLean, coursePoint, LENGTH } from "./course.js";
+import { bayOval, bendLean, coursePoint, LENGTH, raceOval } from "./course.js";
 import { linePose, racingDistance } from "./racing-line.js";
 
 import { paradePoint, ringCentre } from "./parade.js";
@@ -57,9 +57,22 @@ export async function startStage(canvas, state, refresh) {
   const camera = new THREE.PerspectiveCamera(36, 1, 0.08, 2300);
   const onRaceCourse = Boolean(state.courseFrame);
   const ring = onRaceCourse ? makeParadeRing() : null;
-  const land = createLandscape(onRaceCourse,software,ring);
-  land.group.scale.x = -1;
-  scene.add(land.group);
+  const housingLayer = 1;
+  const landscapes = new Map();
+  function prepareLandscape(oval, paddock = null) {
+    if (!landscapes.has(oval)) {
+      const land = createLandscape(onRaceCourse, software, paddock, onRaceCourse ? oval : undefined);
+      land.group.scale.x = -1;
+      landscapes.set(oval, land.ready.then(() => {
+        // Keep the finish camera housing clear of the finish judgement view.
+        land.group.getObjectByName("finish-mirror").layers.set(housingLayer);
+        return { land, cull: software ? land.prepareVisibility() : null };
+      }));
+    }
+    return landscapes.get(oval);
+  }
+  let oval = state.oval ?? raceOval, wanted = oval;
+  const initialLandscape = prepareLandscape(oval, ring);
   if (ring) scene.add(ring);
   const hemi = new THREE.HemisphereLight(0xe8f3ff, 0xcdbe95, 1.35);
   const sun = new THREE.DirectionalLight(0xfff0d6, 2.48);
@@ -91,12 +104,12 @@ export async function startStage(canvas, state, refresh) {
       scene.backgroundRotation.y = 1.2;
       scene.environmentRotation.y = 1.2;
     });
-  await Promise.all([land.ready, sky, loadAyanHorse()]);
-  // The finish lens looks along the same plane as its near-side housing.
-  // Keep the cabinet visible from every other camera.
-  const housingLayer = 1;
-  land.group.getObjectByName("finish-mirror").layers.set(housingLayer);
-  const cullCourse = software ? land.prepareVisibility() : null;
+  let [scenery] = await Promise.all([initialLandscape, sky, loadAyanHorse()]);
+  function showLandscape() {
+    scene.add(scenery.land.group);
+    scene.fog.color.set(oval === bayOval ? '#b8d6da' : '#c6d5cc');
+  }
+  showLandscape();
   let actors = horses.map(makeAyanHorse);
   const loadedActors = new Map([[makeAyanHorse, actors]]);
   const adjustDetail = software ? await import("./horse-detail.js")
@@ -248,9 +261,9 @@ export async function startStage(canvas, state, refresh) {
       const moving = race ? THREE.MathUtils.smoothstep(race.speeds[i], 0, 3) : 1;
       const sway = race ? moving * 0.06 * Math.sin(Math.max(0, race.t) * 0.4 + i) : 0.1 * Math.sin(t * 0.38 + i);
       const pt = parade ? paradePoint(i, paradeTime) : runner?.line ? linePose(runner, i, d, race.speeds[i]) :
-        onRaceCourse ? coursePoint(d, lane + sway) : { x: lane + sway, z: d, heading: 0 };
+        onRaceCourse ? coursePoint(d, lane + sway, oval) : { x: lane + sway, z: d, heading: 0 };
       const frame = runnerFrames[i];
-      const lean = pt.lean ?? (onRaceCourse ? bendLean(d, race ? race.speeds[i] : 15.7, lane) : 0);
+      const lean = pt.lean ?? (onRaceCourse ? bendLean(d, race ? race.speeds[i] : 15.7, lane, oval) : 0);
       field[i].angle = pt.heading;
       field[i].lean = lean;
       placeRunnerFrame(frame, pt, lean);
@@ -273,7 +286,7 @@ export async function startStage(canvas, state, refresh) {
     }
     const cameraDistance = rival !== undefined ? (z + race.ds[rival]) / 2
       : shot === "pack" && race ? (Math.min(...race.ds) + Math.max(...race.ds)) / 2 : z;
-    const axis = parade ? (shot === "pack" ? ringCentre : paradePoint(state.selected,paradeTime)) : onRaceCourse ? coursePoint(cameraDistance) : { x: 0, z: cameraDistance, heading: 0 };
+    const axis = parade ? (shot === "pack" ? ringCentre : paradePoint(state.selected,paradeTime)) : onRaceCourse ? coursePoint(cameraDistance, 0, oval) : { x: 0, z: cameraDistance, heading: 0 };
     cameraFrame.makeRotationY(axis.heading).setPosition(axis.x, 0, axis.z);
     inverseFrame.copy(cameraFrame).invert();
     focus.copy(runnerPositions[state.selected]).applyMatrix4(inverseFrame);
@@ -387,7 +400,7 @@ export async function startStage(canvas, state, refresh) {
       fov = 17.4;
     }
     scene.fog.density = fogDensity;
-    land.update(parade ? ringCentre.z : venue ? venue.target[2] : z,
+    scenery.land.update(parade ? ringCentre.z : venue ? venue.target[2] : z,
       race?.t ?? 0, !groupShot, parade ? ringCentre : null, start);
     const a = cut ? 1 : 1 - Math.exp(-15 * Math.max(dt, 1 / 60));
     cameraEye.lerp(eye, a);
@@ -422,7 +435,7 @@ export async function startStage(canvas, state, refresh) {
     } else if (camera.view?.enabled) camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    cullCourse?.(camera,fogDensity,gl.drawingBufferHeight);
+    scenery.cull?.(camera,fogDensity,gl.drawingBufferHeight);
     const ayan = actors === loadedActors.get(makeAyanHorse);
     if (ayan) adjustDetail?.(camera,gl.drawingBufferHeight);
     if (finishNose) {
@@ -492,7 +505,7 @@ export async function startStage(canvas, state, refresh) {
     }
   }
   function render(now) {
-    if (!state.visible || document.hidden || !onScreen) {
+    if (!state.visible || document.hidden || !onScreen || (onRaceCourse && state.oval && state.oval !== oval)) {
       lastFrame = 0;
       nextFrame = 0;
       return;
@@ -533,6 +546,18 @@ export async function startStage(canvas, state, refresh) {
   draw();
   renderer.setAnimationLoop(render);
   return {
+    async setCourse(next) {
+      wanted = next;
+      if (next === oval) return;
+      const view = await prepareLandscape(next);
+      if (wanted !== next || oval === next) return;
+      scene.remove(scenery.land.group);
+      scenery = view;
+      oval = next;
+      showLandscape();
+      cut = true;
+    },
+    stop: () => renderer.setAnimationLoop(null),
     cut: () => {
       cut = true;
     },

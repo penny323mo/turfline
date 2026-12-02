@@ -1,6 +1,6 @@
 import { horses, cameras } from "./data.js";
 import { version } from "../package.json";
-import { bendEntry, bendExit, courseLength, courseStart } from "./course.js";
+import { courseLength, courseOval, courseStart } from "./course.js";
 import { cameraShot, liveCameras, raceShot, readView, saveView } from "./broadcast.js";
 import { createRadar } from "./radar.js";
 import { icon } from "./icons.js";
@@ -8,6 +8,8 @@ import {
   newGame,
   newBudgetGame,
   budgetComplete,
+  matchComplete,
+  fixedWallet,
   restartBudget,
   BUDGET_START,
   BUDGET_GOAL,
@@ -47,14 +49,22 @@ import { createLatePick, describeLatePick } from "./late-pick-ui.js";
 import { latePickEnd, latePickForm, trendSeconds } from "./late-pick.js";
 import { createLiveCommentary } from "./live-commentary.js";
 import { challengeDay, localChallengeDay, newChallenge, startChallenge } from "./challenge.js";
+import { makeMatchCode, newMatch, nextMatch, readMatchResult, startMatch, validMatch } from "./friend-match.js";
+import { mountFriendMatch } from "./match-ui.js";
+import { mountFormGuide } from "./form-guide-ui.js";
+import { copyGameLink } from "./share-link.js";
 
 const $ = (id) => document.getElementById(id);
 const address = new URL(location.href);
 const challengeValue = address.searchParams.get("challenge");
 const challenge = challengeDay(challengeValue);
 const today = localChallengeDay();
-const budget = !challenge && address.searchParams.get("mode") === "budget";
-const predictionUnit = challenge || budget ? "分" : "枚";
+const matchValue = address.searchParams.get("match");
+const match = challenge ? null : matchValue === "new" ? makeMatchCode() : validMatch(matchValue) ? matchValue : null;
+const budget = !challenge && !match && address.searchParams.get("mode") === "budget";
+const showMeetTools = !challenge && !match;
+const predictionUnit = challenge || budget || match ? "分" : "枚";
+let renderMatch;
 if (challenge) {
   if (challengeValue === "daily") {
     address.searchParams.set("challenge", challenge);
@@ -67,17 +77,32 @@ if (challenge) {
   $("challenge-date").textContent = challenge + " · 澳門時間";
   $("challenge-card").hidden = false;
   $("budget-link").hidden = true;
+  $("match-link").hidden = true;
   $("slip-heading").closest("aside").setAttribute("aria-label", "直路挑戰玩法");
   document.title = "Turfline ｜ 每日直路挑戰";
 } else if (budget) {
   document.body.dataset.mode = "budget";
   $("challenge-link").hidden = true;
+  $("match-link").hidden = true;
   const link = $("budget-link");
   link.href = "./";
   link.querySelector("span").textContent = "返回正賽";
   $("budget-panel").hidden = false;
   $("budget-rules").textContent = BUDGET_START + " 枚起步 · 六場內無補充 · 競猜獨立計分";
   document.title = "Turfline ｜ 六場限額挑戰";
+} else if (match) {
+  if (matchValue === "new") {
+    address.search = "?match=" + match;
+    history.replaceState(history.state, "", address);
+  }
+  document.body.dataset.mode = "match";
+  $("challenge-link").hidden = $("budget-link").hidden = $("meet-button").hidden = true;
+  $("match-link").href = "./";
+  $("match-link").querySelector("span").textContent = "返回正賽";
+  const received = address.searchParams.get("result");
+  const opponent = readMatchResult(received, match);
+  renderMatch = mountFriendMatch(match, opponent, received !== null && !opponent);
+  document.title = "Turfline ｜ 三場好友對戰";
 }
 const pad = (n) => String(n).padStart(2, "0");
 const format = (n) => n.toLocaleString("zh-HK");
@@ -112,9 +137,10 @@ const audio = raceAudio();
 const finishCam = { id: "line", name: "終點定鏡", en: "FINISH LINE" };
 const raceCameras = [...cameras, finishCam, ...liveCameras.slice(cameras.length)];
 const initialView = challenge ? { horse: 0, cam: "pack" } : readView();
-let game = budget ? newBudgetGame() : newGame(),
+let game = match ? newMatch(match) : budget ? newBudgetGame() : newGame(),
   save,
   stage,
+  stageOval,
   market = "win",
   busy = false,
   ready = false,
@@ -151,6 +177,7 @@ const cameraState = {
     return replay.footsteps(this.selected).current?.hoof ?? null;
   },
   speed: 1,
+  get oval() { return courseOval(game.race); },
   get parade() { return game.race.phase === "open"; },
   get paradeTime() { return Date.now() / 1000; },
   get staticPose() {
@@ -160,6 +187,7 @@ const cameraState = {
     if (game.race.phase === "open") return null;
     const frame = replay ? snapshotAt(game.race, replay.position()) : snapshot(game.race);
     frame.start = courseStart(game.race);
+    frame.oval = this.oval;
     frame.plan = game.race.plan;
     frame.finishDuel = this.cam === "auto" && frame.plan[0].stretch !== undefined && frame.remaining > 0 &&
       frame.remaining <= latePickEnd && raceMoments(game.race)[2].gap <= 5.01;
@@ -510,11 +538,15 @@ function display() {
   const r = game.race,
     opened = r.phase === "open",
     done = r.phase === "settled";
+  const oval = courseOval(r);
+  if (stage && stageOval !== oval) prepareStageVenue(oval);
+  if (forceMap) $("stage").dataset.venue = oval.id;
   const day = meetNumber(r.number);
   const round = meetRound(r.number);
   const cardPick = game.meetPicks?.[r.number];
-  const card = challenge ? null : playerCard(game, day);
+  const card = showMeetTools ? playerCard(game, day) : null;
   const budgetEnd = budget && budgetComplete(game);
+  const matchEnd = match && matchComplete(game);
   const metBudgetGoal = budgetEnd && game.balance >= BUDGET_GOAL;
   const budgetVerdict = metBudgetGoal ? "挑戰達標" : "挑戰未達標";
   if (budget) {
@@ -526,7 +558,8 @@ function display() {
     if (budgetStatus.textContent !== text) budgetStatus.textContent = text;
     budgetStatus.dataset.goal = metBudgetGoal ? "met" : "";
   }
-  $("player-card-button").hidden = !!challenge;
+  renderMatch?.(game);
+  $("player-card-button").hidden = !showMeetTools;
   $("player-card-button").disabled = !ready;
   if (card) $("player-card-button").textContent = "六場心水卡 · " + card.points + " 分";
   if (replay && (replay.raceNumber !== r.number || previousView.budgetAttempt !== game.budgetAttempt || !done)) leaveReplay();
@@ -535,9 +568,7 @@ function display() {
   $("meet-name").textContent = r.name;
   $("meet-number").textContent = "R" + pad(r.number);
   $("meet-distance").textContent = distanceLabel(courseLength(r));
-  $("meet-day-label").textContent = "翠谷馬場 · 第 " + format(day) + " 個賽日";
-  if (challenge) $("meet-day-label").textContent = "翠谷馬場 · " + challenge;
-  if (budget) $("meet-day-label").textContent = "翠谷馬場";
+  $("meet-day-label").textContent = oval.name + (challenge ? " · " + challenge : budget || match ? "" : " · 第 " + format(day) + " 個賽日");
   $("meet-round-label").textContent = "第 " + round + "／" + racesPerMeet + " 場";
   const pace = racePace(r);
   $("pace-name").textContent = pace.name;
@@ -548,6 +579,7 @@ function display() {
     ? (courseStart(r) > 0 ? "較早入彎" : "對面直路較長") + " · 途程較合 " +
       suited.map(i => horses[i].number + " 號" + horses[i].name).join("、")
     : "";
+  $("venue-hint").hidden = oval.id !== "bay";
   $("bet-form").hidden = !opened || !!challenge;
   $("closed").hidden = opened || !!challenge;
   $("open-slip").hidden = !opened || !!challenge;
@@ -575,7 +607,7 @@ function display() {
       : "賽事進行中";
   $("live-status").textContent = replay ? "REPLAY" : opened ? "PADDOCK" : done ? "RESULT" : "LIVE";
   $("subject-label").textContent = replay ? "RACE REPLAY" : opened ? "亮相圈" : "TRACKING";
-  $("refill").hidden = !(opened && !budget && game.balance < 10 && !r.tickets.length);
+  $("refill").hidden = !(opened && !fixedWallet(game) && game.balance < 10 && !r.tickets.length);
   $("field-tag").textContent = opened
     ? "6 匹出賽"
     : replay ? "重播排名" : done
@@ -592,17 +624,18 @@ function display() {
       ladder(r.settlement.order) +
       (budgetEnd ? '<p id="budget-verdict" data-goal="' + (metBudgetGoal ? "met" : "miss") + '">' +
         budgetVerdict + " · 最終餘額 " + format(game.balance) + " 枚／目標 " + BUDGET_GOAL + " 枚</p>" : "") +
+      (matchEnd ? '<p><a href="#match-panel">比較同分享對戰賽果</a></p>' : "") +
       '<button class="next-race" id="next">' +
-      (budgetEnd ? "再挑戰一次" : round === racesPerMeet ? "下一個賽日" : "下一場賽事") + '　→</button>'
+      (matchEnd ? "開新對戰" : budgetEnd ? "再挑戰一次" : round === racesPerMeet ? "下一個賽日" : "下一場賽事") + '　→</button>'
     : '<div class="eyebrow small">BETTING CLOSED</div><h3>投注已封盤</h3><p>本場已確認 ' +
       r.tickets.length +
       ' 張注單。點選下列馬匹可即時跟拍。</p><div id="running-ladder"></div>';
   if (done)
     for (const slot of $("closed").querySelectorAll("[data-gap]"))
       slot.textContent = finishTime(r.plan[Number(slot.dataset.gap)].finish);
-  if (done) $("next").onclick = budgetEnd
+  if (done) $("next").onclick = matchEnd ? () => location.assign("?match=new") : budgetEnd
     ? () => act(g => restartBudget(g), "新一局限額挑戰開始。")
-    : () => act(g => next(g), "新一場已開放投注。");
+    : () => act(match ? nextMatch : next, "新一場已開放投注。");
   $("result").hidden = !done;
   const score = $("challenge-score");
   score.hidden = !challenge || !done;
@@ -613,7 +646,7 @@ function display() {
   }
   if (done) {
     const s = r.settlement;
-    const net = s.paid - s.stake + (budget ? 0 : r.latePick?.paid ?? 0);
+    const net = s.paid - s.stake + (fixedWallet(game) ? 0 : r.latePick?.paid ?? 0);
     const standing = meetStandings(game.history, day);
     const leader = standing.rows[0];
     $("result").innerHTML =
@@ -637,12 +670,12 @@ function display() {
         : "　·　本場淨額 " + (net >= 0 ? "+" : "") + format(net) + " 枚") + "</p>" +
       (cardPick != null && card ? '<p class="card-result">' + horses[cardPick].name + '第 ' +
         card.rounds[round - 1].rank + ' 名 · 心水 +' + card.rounds[round - 1].points + ' 分 · 賽日累計 ' + card.points + ' 分</p>' : '') +
-      (challenge ? "" :
+      (!showMeetTools ? "" :
       '<button type="button" id="result-meet" class="meet-result" aria-haspopup="dialog">' +
       '<span>' + (standing.champion ? "賽日總冠軍" : "賽日積分領先") + '</span>' +
       '<strong>' + horses[leader.runner].name + ' · ' + leader.points + ' 分</strong>' +
       icon("arrow") + '</button>');
-    if (!challenge) $("result-meet").onclick = showMeet;
+    if (showMeetTools) $("result-meet").onclick = showMeet;
   }
   cameraState.speed = r.phase === "running" ? r.speed : 1;
   field();
@@ -650,6 +683,7 @@ function display() {
   showForm();
   quote();
   if ($("dialog").open && $("meet-select")) renderMeet();
+  if ($("dialog").open && $("form-comparison")) renderForm?.();
   tick();
 }
 async function readLatest() {
@@ -734,7 +768,8 @@ function tick() {
       k = order.join("-");
     if (live || replay) {
       const leader = snap.ds[snap.order[0]];
-      const section = leader < bendEntry ? "對面直路" : leader < bendExit ? "彎位" : "終點直路";
+      const oval = courseOval(r);
+      const section = leader < oval.bendEntry ? "對面直路" : leader < oval.near ? "彎位" : "終點直路";
       const result = snap.t >= Math.max(...r.plan.map(h => h.finish)) ? "過線收步" : "衝線";
       $("bug-distance").textContent = count > 0 ? "準備起步" : snap.remaining ? section + "　" + format(snap.remaining) + " m" : result;
       const rank = snap.order.indexOf(cameraState.selected) + 1;
@@ -845,12 +880,13 @@ function followPair(ticket) {
   updateCamera(ticket.picks[0], "duel", ticket.id);
   tick();
 }
-$("refill").onclick = () => { if (!challenge && !budget) act((g) => refill(g), "已領取 1,000 枚遊戲代幣。"); };
+$("refill").onclick = () => { if (!challenge && !fixedWallet(game)) act(refill, "已領取 1,000 枚遊戲代幣。"); };
 async function startWatching(ticket) {
   const started = await act(g => {
     if (ticket && !g.race.tickets.some(t => t.id === ticket.id))
       throw Error("呢張注單已取消，請重新揀馬。");
     if (challenge) startChallenge(g, challenge);
+    else if (match) startMatch(g);
     else start(g);
   }, challenge ? "" : "本場已封盤。");
   if (!started) return;
@@ -862,20 +898,11 @@ async function startWatching(ticket) {
   if (!$("stage").contains($("speed"))) $("stage").scrollIntoView({ block: "nearest" });
 }
 $("start").onclick = () => startWatching();
-$("challenge-share").onclick = async () => {
+$("challenge-share").onclick = () => {
   const address = new URL(location.href);
   address.search = "?challenge=" + challenge;
   address.hash = "";
-  try {
-    await navigator.clipboard.writeText(address.href);
-    $("challenge-status").textContent = "挑戰連結已複製。";
-  } catch {
-    const field = $("challenge-url");
-    field.hidden = false;
-    field.value = address.href;
-    field.select();
-    $("challenge-status").textContent = "可選取並複製上面嘅連結。";
-  }
+  return copyGameLink(address.href, $("challenge-url"), $("challenge-status"), "挑戰連結已複製。");
 };
 $("ticket-start").onclick = () => startWatching(game.race.tickets.at(-1));
 $("open-slip").onclick = () => {
@@ -1164,6 +1191,18 @@ function dialog(title, html) {
   $("dialog-body").innerHTML = html;
   $("dialog").showModal();
 }
+let renderForm;
+$("compare-horses").onclick = () => {
+  dialog("馬房情報", '<div id="form-comparison"></div>');
+  renderForm = mountFormGuide($("form-comparison"), () => game, Number($("pick").value), runner => {
+    if (game.race.phase !== "open") return;
+    $("pick").value = String(runner);
+    pickMarket(market);
+    updateCamera(runner);
+    $("dialog").close();
+    $("pick").focus({ preventScroll: true });
+  });
+};
 let renderPlayerCard;
 function showMeet(event) {
   dialog("賽日積分",
@@ -1239,7 +1278,7 @@ $("history-button").onclick = () =>
               pad(r.number) +
               "　" +
               r.name +
-              "　" + distanceLabel(courseLength(r)) +
+              "　" + courseOval(r).name + " " + distanceLabel(courseLength(r)) +
               "　·　派彩 " +
               format(r.paid) +
               "</summary><p>" +
@@ -1279,9 +1318,41 @@ function drawRadar(s = snapshotIfRunning()) {
 function snapshotIfRunning() {
   return replay ? snapshotAt(game.race, replay.position()) : game.race.plan ? snapshot(game.race) : null;
 }
+function enableMap(err) {
+  console.warn("3D rendering unavailable", err);
+  stage?.stop();
+  stage = null;
+  forceMap = true;
+  $("race-canvas").hidden = true;
+  const note = document.createElement("span");
+  note.className = "fallback-note";
+  note.textContent = "2D 走位圖 · 3D 需 WebGL 2";
+  $("stage").append(note);
+  $("stage").dataset.render = "2d";
+  $("camera-switch").hidden = true;
+  $("fs-camera").disabled = true;
+}
+function prepareStageVenue(oval) {
+  stageOval = oval;
+  ready = false;
+  const loading = $("loading");
+  loading.textContent = "載入" + oval.name + "…";
+  loading.hidden = false;
+  stage.setCourse(oval).then(() => {
+    if (stageOval === oval && stage) $("stage").dataset.venue = oval.id;
+  }).catch(err => {
+    if (stageOval === oval && stage) enableMap(err);
+  }).finally(() => {
+    if (stageOval !== oval) return;
+    loading.hidden = true;
+    ready = true;
+    display();
+  });
+}
 async function init() {
   save = challenge
     ? await openGameSave("challenge:" + challenge, () => newChallenge(challenge))
+    : match ? await openGameSave("match:" + match, () => newMatch(match))
     : budget ? await openGameSave("budget", newBudgetGame) : await openGameSave();
   game = await save.read();
   save.channel?.addEventListener("message", () =>
@@ -1294,8 +1365,10 @@ async function init() {
   display();
   try {
     const { startStage } = await import("./stage.js");
+    stageOval = courseOval(game.race);
     stage = await startStage($("race-canvas"), cameraState, () => {});
     $("stage").dataset.render = "3d";
+    $("stage").dataset.venue = stageOval.id;
     const canvas = $("race-canvas");
     canvas.addEventListener("webglcontextlost", () => {
       const note = $("loading");
@@ -1311,19 +1384,10 @@ async function init() {
     });
     canvas.addEventListener("webglcontextrestored", () => {
       $("loading").hidden = true;
-      stage.cut();
+      stage?.cut();
     });
   } catch (err) {
-    console.warn("3D rendering unavailable", err);
-    forceMap = true;
-    $("race-canvas").hidden = true;
-    const note = document.createElement("span");
-    note.className = "fallback-note";
-    note.textContent = "2D 走位圖 · 3D 需 WebGL 2";
-    $("stage").append(note);
-    $("stage").dataset.render = "2d";
-    $("camera-switch").hidden = true;
-    $("fs-camera").disabled = true;
+    enableMap(err);
   }
   $("loading").hidden = true;
   ready = true;

@@ -1,4 +1,4 @@
-import { bendEntry, bendExit, courseStart } from "./course.js";
+import { courseOval, courseStart } from "./course.js";
 import { laneX } from "./data.js";
 import { sweep } from "./racing-line.js";
 
@@ -6,14 +6,14 @@ const tracks = [-9, -7.5, -6, -4, -2, 0, 2, 4, 6, 8];
 const courseStations = [22, 102, 182, 262, 342, 422, 502, 582, 662, 742, 822, 902, 982, 1062, 1142, 1400];
 const step = 0.25;
 
-function edgeCost(a, b, start, end, traffic) {
+function edgeCost(a, b, start, end, traffic, oval) {
   const shift = Math.abs(b - a);
   if (shift > 4.1 || (start >= 1142 && shift > 0)) return Infinity;
   // Prefer the short route into and around the bend. On the home straight a
   // clear view ahead matters more, and a change of course carries a cost.
-  const inBend = Math.max(0, Math.min(end, bendExit) - Math.max(start, bendEntry));
-  const approach = Math.max(0, Math.min(end, bendEntry) - start);
-  let cost = ((a + b) / 2 + 9) * (inBend + 0.42 * approach) / 120 + 0.30 * shift + 0.055 * shift * shift;
+  const inBend = Math.max(0, Math.min(end, oval.near) - Math.max(start, oval.bendEntry));
+  const approach = Math.max(0, Math.min(end, oval.bendEntry) - start);
+  let cost = ((a + b) / 2 + 9) * (inBend + 0.42 * approach) / oval.radius + 0.30 * shift + 0.055 * shift * shift;
   for (const frame of traffic) {
     const x = a + (b - a) * frame.blend;
     for (const other of frame.nearby) {
@@ -32,6 +32,7 @@ function edgeCost(a, b, start, end, traffic) {
 export function planRacingLines(plan, distanceAt, endTime) {
   // Keep the gate lanes through the first 22 metres of every trip.
   const first = courseStart(plan[0]) + 22;
+  const oval = courseOval(plan[0]);
   const stations = [first];
   for (let mark = first + 80; mark < courseStations[0]; mark += 80) stations.push(mark);
   stations.push(...courseStations.filter(mark => mark > first));
@@ -68,7 +69,7 @@ export function planRacingLines(plan, distanceAt, endTime) {
         for (const [i, a] of tracks.entries()) {
           if (!Number.isFinite(costs[i])) continue;
           for (const [j, b] of tracks.entries()) {
-            const cost = costs[i] + edgeCost(a, b, stations[s], stations[s + 1], traffic[s]);
+            const cost = costs[i] + edgeCost(a, b, stations[s], stations[s + 1], traffic[s], oval);
             if (cost < next[j]) { next[j] = cost; from[j] = i; }
           }
         }

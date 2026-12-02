@@ -1,12 +1,13 @@
 import { gallopSupport, stanceStarts, strideCount } from './stride.js';
-import { bendEntry, bendExit } from './course.js';
+import { courseOval } from './course.js';
 import { racingDistance, sweep } from './racing-line.js';
 
 export function planLeadChanges(runner, index) {
   // Store the first stride on the new lead. Account for each horse's line
   // and cadence so cuts, replays and other spectators see the same change.
-  const approach = bendEntry - 8 - index*7 % 17;
-  const straight = bendExit + 9 + index*11 % 23;
+  const oval = courseOval(runner);
+  const approach = oval.bendEntry - 8 - index*7 % 17;
+  const straight = oval.near + 9 + index*11 % 23;
   return [approach, straight].map(d =>
     Math.round(strideCount(index+1, racingDistance(runner,index,d))));
 }

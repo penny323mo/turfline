@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { courseVisibility } from './course-visibility.js';
 import { laneX } from './data.js';
-import { coursePoint, raceOval, studioOval } from './course.js';
+import { bayOval, coursePoint, raceOval, studioOval } from './course.js';
 import { LENGTH } from './race.js';
 
 const CHUNK = 120;
@@ -114,7 +114,7 @@ function cypress(b, x, z, h, tilt, rand) {
   b.shape(CONE, x + h * 0.026, h * 0.80, z, h * 0.146, h * 0.47, h * 0.14, green, 0, tilt + 0.4);
 }
 
-function courseChunk(index, onRaceCourse = false) {
+function courseChunk(index, onRaceCourse, oval) {
   const rand = random(971 + index * 71), b = batch();
   const group = new THREE.Group();
   // Parallel exercise track, grassy verge and pale path sit outside the white rail.
@@ -150,17 +150,17 @@ function courseChunk(index, onRaceCourse = false) {
   }
   const architecture = b.mesh();
   if (onRaceCourse) {
-    const centre = index * CHUNK, origin = coursePoint(centre);
+    const centre = index * CHUNK, origin = coursePoint(centre, 0, oval);
     group.position.set(-origin.x, 0, origin.z);
     const geometry = architecture.geometry, p = geometry.attributes.position;
     for (let i = 0; i < p.count; i++) {
-      const pt = coursePoint(centre + p.getZ(i), -p.getX(i));
+      const pt = coursePoint(centre + p.getZ(i), -p.getX(i), oval);
       p.setXYZ(i, origin.x - pt.x, p.getY(i), pt.z - origin.z);
     }
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
     for (const oak of oakLocations) {
-      const pt = coursePoint(centre + oak.z, -oak.x);
+      const pt = coursePoint(centre + oak.z, -oak.x, oval);
       oak.x = origin.x - pt.x;
       oak.z = pt.z - origin.z;
     }
@@ -258,9 +258,10 @@ const venuePalette = {
   green: '#658773', red: '#bc6450', yellow: '#dfb257', timber: '#9d8162', glass: '#9eb5b4',
 };
 
+const venueFiles = new Map();
 function loadVenueFile(name) {
-  const base = './';
-  return new GLTFLoader().loadAsync(base + 'models/scenery-' + name + '.glb');
+  if (!venueFiles.has(name)) venueFiles.set(name, new GLTFLoader().loadAsync('./models/scenery-' + name + '.glb'));
+  return venueFiles.get(name);
 }
 
 function ovalPoint(distance, radius, oval) {
@@ -292,6 +293,7 @@ function courseEdges(offset, oval) {
 function ovalTurf(oval) {
   const b = batch(), length = (oval.far - oval.near) * 2 + TAU * oval.radius;
   const points = [], count = Math.ceil(length / 6);
+  const mowing = oval === bayOval ? ['#d3e5de', '#c5dcd2'] : ['#dfe7d3', '#d7e1cc'];
   for (let i = 0; i < count; i++) {
     const d = i / count * length, a = ovalPoint(d, oval.radius, oval), n = ovalPoint(d + 0.05, oval.radius, oval);
     const dx = n[0] - a[0], dz = n[1] - a[1], factor = 11 / Math.hypot(dx, dz);
@@ -299,7 +301,7 @@ function ovalTurf(oval) {
   }
   points.forEach(([left, right], i) => {
     const [nextLeft, nextRight] = points[(i + 1) % count];
-    const tint = i % 2 ? '#d7e1cc' : '#dfe7d3';
+    const tint = mowing[i % 2];
     b.tri(left, nextLeft, right, tint);
     b.tri(right, nextLeft, nextRight, tint);
   });
@@ -404,8 +406,10 @@ export function attachStartingStalls(group, scene) {
   };
 }
 
+let venueGeometry;
 async function addVenue(group, gateFrame, oval) {
-  const pieces = await Promise.all(FILES.map(loadVenueGeometry));
+  venueGeometry ??= Promise.all(FILES.map(loadVenueGeometry));
+  const pieces = await venueGeometry;
   const models = Object.fromEntries(FILES.map((name, i) => [name, pieces[i]]));
   function place(name, x, z, angle = 0, sx = 1, sy = sx, sz = sx, frame = group) {
     const m = new THREE.Mesh(models[name], surface);
@@ -431,7 +435,7 @@ async function addVenue(group, gateFrame, oval) {
     const ctx = face.getContext('2d');
     ctx.fillStyle = '#f8f6e6';
     ctx.fillRect(0, 0, 256, 128);
-    ctx.fillStyle = '#184d3f';
+    ctx.fillStyle = oval === bayOval ? '#174859' : '#184d3f';
     ctx.fillRect(6, 6, 244, 116);
     ctx.fillStyle = '#fff8db';
     ctx.textAlign = 'center';
@@ -441,7 +445,7 @@ async function addVenue(group, gateFrame, oval) {
     map.colorSpace = THREE.SRGBColorSpace;
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.1),
       new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }));
-    const marker = oval === raceOval ? coursePoint(LENGTH - remaining, 12.1) :
+    const marker = oval !== studioOval ? coursePoint(LENGTH - remaining, 12.1, oval) :
       { x: 12.1, z: LENGTH - remaining, heading: 0 };
     sign.rotation.y = Math.PI / 2 - marker.heading;
     sign.scale.x = -1;
@@ -481,13 +485,64 @@ async function addVenue(group, gateFrame, oval) {
   }
 }
 
-export function createLandscape(onRaceCourse = false, software = false, paradeGroup = null) {
+function bayWaterfront() {
+  const shore = batch(), rand = random(1169);
+  shore.box(489, -0.016, 650, 500, 0.07, 2880, '#4c8092');
+  shore.box(236, 0.10, 650, 6.5, 0.35, 2880, '#a3b6b6');
+  shore.box(91, 0.011, 1245, 64, 0.09, 240, '#447d8b');
+  for (let i = 0; i < 126; i++)
+    shore.box(248 + rand() * 400, 0.023, -700 + rand() * 2700, 5 + rand() * 8, 0.005, 0.45, '#719eac');
+  for (let i = 0; i < 26; i++)
+    shore.box(62 + rand() * 57, 0.062, 1131 + rand() * 227, 2 + rand() * 3, 0.008, 0.35, '#7ca3aa');
+  for (const x of [57.8, 124.2]) shore.box(x, 0.16, 1245, 1.6, 0.32, 243, '#b6bcb1');
+  for (const z of [1124, 1366]) shore.box(91, 0.16, z, 67, 0.32, 1.6, '#b6bcb1');
+  shore.box(107, 0.24, 1223, 29, 0.32, 5, '#b0a48d');
+  shore.box(110, 0.73, 1223, 25, 0.07, 0.13, '#e3ddd2');
+  const group = new THREE.Group();
+  group.add(shore.mesh());
+  const face = document.createElement('canvas');
+  face.width = 512;
+  face.height = 128;
+  const ctx = face.getContext('2d');
+  ctx.fillStyle = '#143843';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = '#72d3d0';
+  ctx.fillRect(0, 118, 512, 10);
+  ctx.fillStyle = '#e8f2f3';
+  ctx.font = 'bold 65px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('SILVER BAY', 256, 87);
+  const map = new THREE.CanvasTexture(face);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const plaque = new THREE.PlaneGeometry(8.4, 2.1);
+  const ink = new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide });
+  const stand = new THREE.MeshLambertMaterial({ color: '#839d9e' });
+  for (const d of [440, 792, 1130]) {
+    const pt = coursePoint(d, -14.5, bayOval), sign = new THREE.Group();
+    sign.position.set(-pt.x, 0, pt.z);
+    sign.rotation.y = Math.PI / 2 - pt.heading;
+    const board = new THREE.Mesh(plaque, ink);
+    board.position.y = 2;
+    board.scale.x = -1;
+    sign.add(board);
+    for (const x of [-3.2, 3.2]) {
+      const post = new THREE.Mesh(BOX, stand);
+      post.position.set(x, 1, -0.06);
+      post.scale.set(0.13, 2, 0.13);
+      sign.add(post);
+    }
+    group.add(sign);
+  }
+  return group;
+}
+
+export function createLandscape(onRaceCourse = false, software = false, paradeGroup = null,
+  oval = onRaceCourse ? raceOval : studioOval) {
   const group = new THREE.Group(), floor = turf(), mountains = ridges();
-  const oval = onRaceCourse ? raceOval : studioOval;
   const firstChunk = onRaceCourse ? -2 : 0;
-  const lastChunk = onRaceCourse ? Math.round(raceOval.far / CHUNK) : 4;
+  const lastChunk = onRaceCourse ? Math.round(oval.far / CHUNK) : 4;
   const chunks = Array.from({ length: lastChunk - firstChunk + 1 },
-    (_, i) => courseChunk(firstChunk + i, onRaceCourse));
+    (_, i) => courseChunk(firstChunk + i, onRaceCourse, oval));
   const treeGroups = [...chunks];
   if (paradeGroup) {
     const oakLocations = [];
@@ -504,13 +559,17 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   const grass = grassTufts(software), secondGrass = grass.clone();
   const gateFrame = new THREE.Group();
   function align(object, d) {
-    const pt = onRaceCourse ? coursePoint(d) : { x: 0, z: d, heading: 0 };
+    const pt = onRaceCourse ? coursePoint(d, 0, oval) : { x: 0, z: d, heading: 0 };
     object.position.set(-pt.x, 0, pt.z);
     object.rotation.y = -pt.heading;
   }
   align(gateFrame, 0);
   const track = ovalTurf(oval);
   group.add(floor, mountains, grass, secondGrass, gateFrame, track, ...chunks.map(chunk => chunk.group));
+  if (oval === bayOval) {
+    floor.material.color.set('#d9e8e5');
+    group.add(bayWaterfront());
+  }
   let setGates, lastStart = 0;
   function update(playerZ = 0, raceSeconds = 0, showBackdrop = true, backdropCentre = null, start = 0) {
     if (start !== lastStart) {

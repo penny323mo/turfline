@@ -1,4 +1,4 @@
-import { coursePoint, courseStart, LENGTH } from "./course.js";
+import { courseOval, coursePoint, courseStart, LENGTH, raceOval } from "./course.js";
 import { paradePoint, ringCentre, ringRadius } from "./parade.js";
 import { horses } from "./data.js";
 import { linePose } from "./racing-line.js";
@@ -6,9 +6,9 @@ import { portraitPredictionView } from "./prediction-view.js";
 
 // In a long field the runners fit along the long side of the display. All
 // positions use the same uniform scale, including the inside of the bend.
-export function mapView(ds, w, h, topEdge = h * 0.2, bottomEdge = h * 0.78) {
+export function mapView(ds, w, h, topEdge = h * 0.2, bottomEdge = h * 0.78, oval = raceOval) {
   const first = Math.min(...ds) - 14, last = Math.max(...ds) + 14;
-  const axis = coursePoint((first + last) / 2);
+  const axis = coursePoint((first + last) / 2, 0, oval);
   const sin = Math.sin(axis.heading), cos = Math.cos(axis.heading), portrait = h > w;
   function local(p) {
     const x = p.x - axis.x, z = p.z - axis.z;
@@ -18,7 +18,7 @@ export function mapView(ds, w, h, topEdge = h * 0.2, bottomEdge = h * 0.78) {
   const edges = [];
   for (let i = 0; i <= 24; i++) {
     const d = first + (last - first) * i / 24;
-    for (const side of [-11, 11]) edges.push(local(coursePoint(d, side)));
+    for (const side of [-11, 11]) edges.push(local(coursePoint(d, side, oval)));
   }
   const x = edges.map(p => p[0]), y = edges.map(p => p[1]);
   const left = Math.min(...x), right = Math.max(...x), top = Math.min(...y), bottom = Math.max(...y);
@@ -82,6 +82,7 @@ export function createRadar(canvas, onPick) {
     ctx.fillStyle = "#173b32";
     ctx.fillRect(0, 0, w, h);
     const start = courseStart(plan?.[0] ?? {});
+    const oval = courseOval(plan?.[0]);
     const ds = distances ?? horses.map(() => start);
     radius = Math.max(9, Math.min(14, Math.min(w,h) * 0.038));
     const stage = canvas.parentElement, rect = canvas.getBoundingClientRect();
@@ -104,8 +105,8 @@ export function createRadar(canvas, onPick) {
       if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(); }
     };
     function courseProjection() {
-      const { first, last, project } = mapView(ds, w, h, top, bottom);
-      const at = (d, side) => project(coursePoint(d, side));
+      const { first, last, project } = mapView(ds, w, h, top, bottom, oval);
+      const at = (d, side) => project(coursePoint(d, side, oval));
       // Carry the rails past the frame edge even when all six are at the gate.
       const from = Math.floor((first - 120) / 10) * 10, to = last + 120;
       const inner = [], outer = [];
