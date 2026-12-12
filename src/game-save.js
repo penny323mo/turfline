@@ -1,21 +1,25 @@
 import { newGame } from "./race.js";
+import { syncCarryHistory } from "./carry-ticket.js";
 
 // Updating the wallet and its race in one read/write transaction serializes tabs and settlement.
-export async function openGameSave(key = "player", initial = newGame) {
+export async function openGameSave(key = "player", initial = newGame, report = () => {}) {
   let db;
   try {
     db = await new Promise((resolve, reject) => {
-      // Older tabs cannot settle the two-leg ticket or render a wet plan.
-      const request = indexedDB.open("turfline-arcade", 6);
+      // Older tabs cannot replay variable stretch moves or the automatic speed change.
+      const request = indexedDB.open("turfline-arcade", 7);
+      request.onblocked = () => report("blocked");
       request.onupgradeneeded = event => {
         if (event.oldVersion === 0) request.result.createObjectStore("save");
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    await run(() => {});
+    await run(syncCarryHistory);
+    report("saved");
   } catch {
     db?.close();
+    report("temporary");
     let local = initial();
     return {
       temporary: true,
@@ -57,7 +61,11 @@ export async function openGameSave(key = "player", initial = newGame) {
     typeof BroadcastChannel === "function"
       ? new BroadcastChannel(key === "player" ? "turfline-game-v1" : "turfline-game-v1-" + key)
       : null;
-  db.onversionchange = () => db.close();
+  db.onversionchange = () => {
+    db.close();
+    channel?.close();
+    report("outdated");
+  };
   return {
     temporary: false,
     channel,

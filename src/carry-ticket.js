@@ -13,6 +13,22 @@ export function carryLeg(game) {
   if (ticket?.status === "second" && sameSecond(game, ticket)) return ticket.second;
 }
 
+// Keep one final receipt on both legs, without crediting the first race twice.
+export function syncCarryHistory(game) {
+  for (const [i, result] of game.history.entries()) {
+    const first = result.carry;
+    if (!first || first.first.number !== result.number) continue;
+    const latest = game.carry?.id === first.id ? game.carry : game.history[i - 1]?.carry;
+    if (latest?.id === first.id && latest.first.number === result.number && latest.second)
+      result.carry = structuredClone(latest);
+  }
+}
+
+export function currentCarry(game) {
+  const ticket = game.carry;
+  if (ticket && (sameFirst(game, ticket) || ticket.second?.number === game.race.number)) return ticket;
+}
+
 export function openCarry(game, runner, stake, id = crypto.randomUUID()) {
   if (!canOpenCarry(game)) throw Error("只可喺正賽未封盤時開券，並預留下一場做第二關。");
   const price = odds(game.race, "place", [runner]);
@@ -43,6 +59,7 @@ export function chooseCarry(game, runner, id = game.carry?.id) {
   const price = odds(game.race, "place", [runner]);
   game.carry.second = { number: game.race.number, runner, price };
   game.carry.status = "second";
+  syncCarryHistory(game);
 }
 
 export function carryReturns(credit, price) {
@@ -81,6 +98,7 @@ export function settleCarry(game, order, totals) {
     ticket.paid = placed.includes(ticket.second.runner) ? carryReturns(ticket.credit, ticket.second.price) : 0;
     ticket.status = ticket.paid ? "won" : "lost";
     totals.paid += ticket.paid;
+    syncCarryHistory(game);
     return structuredClone(ticket);
   }
 }

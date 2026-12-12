@@ -7,8 +7,12 @@ const tokens = value => value.toLocaleString("zh-HK") + " 枚";
 const name = leg => horses[leg.runner].number + " 號" + horses[leg.runner].name;
 const legLabel = leg => name(leg) + " · " + leg.price.toFixed(1) + "×";
 
-export function describeCarry(ticket) {
+export function describeCarry(ticket, raceNumber) {
   const receipt = "第一關 " + legLabel(ticket.first) + (ticket.second ? " ／ 第二關 " + legLabel(ticket.second) : "");
+  if (raceNumber === ticket.first.number && ticket.second) {
+    const outcome = ticket.status === "won" ? " · 派彩已計入第二關" : ticket.status === "lost" ? " · 第二關未中" : "";
+    return receipt + " · 首關回報 " + tokens(ticket.credit) + " 已轉入第 " + ticket.second.number + " 場" + outcome;
+  }
   const result = {
     first: "已開券 " + tokens(ticket.stake),
     offer: "第一關中 · 可兌現 " + tokens(ticket.credit ?? 0) + " 或續攻第二關",

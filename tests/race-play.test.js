@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bendPickRank, budgetComplete, BUDGET_START, distance, GATES, LENGTH, lockBendPick, lockLatePick,
+import { bendPickRank, budgetComplete, BUDGET_START, distance, GATES, leaderTimeAt, LENGTH, lockBendPick, lockLatePick,
   newBudgetGame, newGame, next, odds, refill, restartBudget, settle, snapshot, snapshotAt, start, wager } from "../src/race.js";
 import { bendExit, courseLength, courseStart } from "../src/course.js";
 import { horses, laneX } from "../src/data.js";
@@ -153,7 +153,8 @@ test("the live trend compares the same rivals through a change of leader", () =>
 
 test("a bend prediction shares the straight pick's chance and pays against position at the bend exit", () => {
   const game = newGame(midpointRoll);
-  start(game, 1000, seeded(3));
+  // Third at 12 s, second on the bend exit, then fourth at the post.
+  start(game, 1000, seeded(94));
   const race = game.race;
   const straight = raceMoments(race)[1];
   const now = race.anchor + 12000;
@@ -196,7 +197,7 @@ test("the budget permits six races even at zero, keeps predictions as points and
   for (let round = 1; round <= 6; round++) {
     assert.equal(game.race.number, round);
     assert.throws(() => refill(game), /唔可以補充/);
-    start(game, 1000, seeded(3));
+    start(game, 1000, seeded(94));
     if (round === 1) lockBendPick(game, 0, 25, game.race.anchor + 12000);
     assert.equal(settle(game, 120000), true);
     assert.equal(game.balance, 0);
@@ -214,8 +215,9 @@ test("the budget permits six races even at zero, keeps predictions as points and
   assert.equal(budgetComplete(game), false);
 });
 
-test("the three finishing shapes keep the weighted draw and produce distinct last-200-metre races", () => {
-  const outcomes = { photo: 0, chase: 0, clear: 0 };
+test("overlapping run-ins preserve the draw without disclosing the podium before prediction closes", () => {
+  const gaps = [[0,0], [0,0], [0,0]];
+  let photo = 0, clear = 0, comeback = 0, faded = 0;
   for (let i = 1; i <= 180; i++) {
     const game = newGame(seeded(i * 3109), i % 18 + 1);
     const classic = { ...structuredClone(game), dailyChallenge: true };
@@ -228,20 +230,13 @@ test("the three finishing shapes keep the weighted draw and produce distinct las
     assert.deepEqual(race.probabilities, classic.race.probabilities);
     const [winner, second] = race.settlement.order;
     const margin = race.plan[second].finish - race.plan[winner].finish;
-    const at200 = raceMoments(race)[2];
-    if (at200.gap < 1.4) {
-      assert.equal(at200.leader, winner);
-      assert.ok(margin > 0.034 && margin < 0.131);
-      outcomes.photo++;
-    } else if (at200.gap < 5.1) {
-      assert.deepEqual([at200.leader, at200.second], [second, winner]);
-      assert.ok(margin > 0.119 && margin < 0.301);
-      outcomes.chase++;
-    } else {
-      assert.equal(at200.leader, winner);
-      assert.ok(at200.gap > 5.99 && margin > 0.599);
-      outcomes.clear++;
-    }
+    const {order, ds} = snapshotAt(race, leaderTimeAt(race.plan, LENGTH - 201));
+    const gap = ds[order[0]] - ds[order[1]];
+    gaps[gap < 1.4 ? 0 : gap < 5.1 ? 1 : 2][order[0] === winner ? 0 : 1]++;
+    if (margin <= 0.1) photo++;
+    if (margin > 0.5) clear++;
+    if (order.indexOf(winner) >= 2) comeback++;
+    if (![winner,second].includes(order[0])) faded++;
     for (const horse of race.plan) {
       const step = 0.25;
       for (let t = horse.finish * 0.6; t < horse.finish - step; t += step) {
@@ -252,5 +247,6 @@ test("the three finishing shapes keep the weighted draw and produce distinct las
       assert.equal(distance(horse, horse.finish), LENGTH);
     }
   }
-  assert.ok(Object.values(outcomes).every(count => count >= 40));
+  assert.ok(gaps.every(([held, lost]) => held >= 5 && lost >= 5));
+  assert.ok(photo >= 20 && clear >= 20 && comeback >= 20 && faded >= 20);
 });

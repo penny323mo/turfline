@@ -1,8 +1,8 @@
-import { matchComplete, MATCH_RACES, MATCH_START, newGame, next, start } from "./race.js";
-import { bendPickRewards, latePickRewards } from "./late-pick.js";
+import { GATES, lockBendPick, lockLatePick, matchComplete, MATCH_RACES, MATCH_START, newGame,
+  next, settle, start, wager } from "./race.js";
 
-export const validMatch = code => typeof code === "string" && /^v1-[a-f0-9]{12}$/.test(code);
-export const makeMatchCode = () => "v1-" + crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+export const validMatch = code => typeof code === "string" && /^v[12]-[a-f0-9]{12}$/.test(code);
+export const makeMatchCode = () => "v2-" + crypto.randomUUID().replaceAll("-", "").slice(0, 12);
 
 // Matching URLs recreate the same declared field and sealed result independently.
 function matchRandom(code, round, salt) {
@@ -36,29 +36,47 @@ export function matchResult(game) {
   return summary(game.history.slice().reverse().map(race => [race.stake, race.paid, race.latePick?.paid ?? 0]));
 }
 
+// The wire format records decisions only. The recipient derives every price,
+// placing, reward and balance locally using the original invitation's rules.
+const receiptMarkets = ["win", "place", "pair", "exacta"];
 export function shareMatchResult(game) {
   if (!matchComplete(game)) return null;
-  return btoa(JSON.stringify([game.matchCode, matchResult(game).rows]))
+  const rounds = game.history.slice().reverse().map(({tickets, latePick}) => [
+    tickets.map(t => [receiptMarkets.indexOf(t.market), t.stake, ...t.picks]),
+    latePick ? [latePick.kind === "bend" ? 1 : 0, latePick.runner, latePick.reward, latePick.raceTime] : null,
+  ]);
+  return btoa(JSON.stringify([2, game.matchCode, rounds]))
     .replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 
-const possibleScores = new Set([0, ...bendPickRewards, ...latePickRewards]);
 export function readMatchResult(encoded, code) {
-  if (!encoded || encoded.length > 320 || !/^[A-Za-z0-9_-]+$/.test(encoded)) return null;
+  if (typeof encoded !== "string" || encoded.length > 12000 || !/^[A-Za-z0-9_-]+$/.test(encoded)) return null;
   try {
     const decoded = JSON.parse(atob(encoded.replaceAll("-", "+").replaceAll("_", "/")));
-    if (!Array.isArray(decoded) || decoded.length !== 2 || decoded[0] !== code) return null;
-    const rows = decoded[1];
-    if (!Array.isArray(rows) || rows.length !== MATCH_RACES) return null;
-    let balance = MATCH_START;
-    for (const row of rows) {
-      if (!Array.isArray(row) || row.length !== 3 || row.some(n => !Number.isSafeInteger(n) || n < 0)) return null;
-      const [stake, paid, score] = row;
-      if (stake > balance || stake % 10 || (!stake && paid) || !possibleScores.has(score)) return null;
-      balance += paid - stake;
-      if (!Number.isSafeInteger(balance)) return null;
+    if (!Array.isArray(decoded) || decoded.length !== 3 || decoded[0] !== 2 || decoded[1] !== code) return null;
+    const rounds = decoded[2];
+    if (!Array.isArray(rounds) || rounds.length !== MATCH_RACES) return null;
+    const game = newMatch(code);
+    for (const round of rounds) {
+      if (!Array.isArray(round) || round.length !== 2) return null;
+      const [tickets, pick] = round;
+      if (!Array.isArray(tickets) || tickets.length > 100) return null;
+      for (const [id, line] of tickets.entries()) {
+        if (!Array.isArray(line) || !Number.isInteger(line[0])) return null;
+        const [market, stake, ...picks] = line;
+        wager(game, { id, market: receiptMarkets[market], stake, picks });
+      }
+      startMatch(game, -GATES * 1000);
+      if (pick !== null) {
+        if (!Array.isArray(pick) || pick.length !== 4 || ![0, 1].includes(pick[0]) ||
+            !Number.isFinite(pick[3]) || pick[3] < 0 || pick[3] > 120) return null;
+        const [bend, runner, reward, time] = pick;
+        (bend ? lockBendPick : lockLatePick)(game, runner, reward, time * 1000);
+      }
+      if (!settle(game, 120000)) return null;
+      if (!matchComplete(game)) nextMatch(game);
     }
-    return summary(rows);
+    return matchResult(game);
   } catch {
     return null;
   }

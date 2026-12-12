@@ -87,11 +87,12 @@ function turf() {
   return mesh;
 }
 
-function grandstand(b, z, rand) {
+function grandstand(b, z, rand, simpleTier = false) {
   const x = -29, length = 47;
   b.box(x, 0.06, z, 8, 0.12, length + 2, '#c8bb99');
   for (let row = 0; row < 8; row++) {
     const xx = x + 2.8 - row * 0.72, height = (1.62 + row * 0.37) * 0.77;
+    if (simpleTier) b.box(xx, height / 2, z, 0.74, height, length, '#8a968d');
     for (let seat = -22; seat < 23; seat += 0.76) {
       if (Math.abs(seat % 12) < 1 || rand() < 0.41) continue;
       const body = ['#e2cdb1', '#5c7467', '#b4be9a', '#b98169', '#76858d'][Math.floor(rand() * 5)];
@@ -227,7 +228,17 @@ function ridges() {
 }
 
 async function addOaks(chunks) {
-  const { scene } = await loadVenueFile('oak');
+  const model = await loadVenueFile('oak');
+  if (!model) {
+    const rand = random(214);
+    for (const { group, oakLocations } of chunks) {
+      const trees = batch();
+      for (const { x, z, h, rotation } of oakLocations) cypress(trees, x, z, h, rotation, rand);
+      group.add(trees.mesh());
+    }
+    return;
+  }
+  const { scene } = model;
   scene.updateMatrixWorld();
   const shape = new THREE.Object3D(), color = new THREE.Color();
   scene.traverse(source => {
@@ -290,8 +301,18 @@ const venuePalette = {
 };
 
 const venueFiles = new Map();
+const optionalScenery = new Set(['oak', 'starters-rostrum', 'grandstand-tier', 'grandstand-canopy', 'course-tractor']);
 function loadVenueFile(name) {
-  if (!venueFiles.has(name)) venueFiles.set(name, new GLTFLoader().loadAsync('./models/scenery-' + name + '.glb'));
+  if (!venueFiles.has(name)) {
+    const url = './models/scenery-' + name + '.glb';
+    const load = suffix => new GLTFLoader().loadAsync(url + suffix);
+    const asset = load('').catch(() => load('?retry=1')).catch(error => {
+      if (!optionalScenery.has(name)) throw error;
+      console.warn('Using simplified scenery:', name);
+      return null;
+    });
+    venueFiles.set(name, asset);
+  }
   return venueFiles.get(name);
 }
 
@@ -360,8 +381,10 @@ function venueTriangles(scene, visit) {
 }
 
 async function loadVenueGeometry(name) {
-  const { scene } = await loadVenueFile(name), b = batch();
-  venueTriangles(scene, (_, a, c, d, tone) => b.tri(a, c, d, tone));
+  const model = await loadVenueFile(name);
+  if (!model) return null;
+  const b = batch();
+  venueTriangles(model.scene, (_, a, c, d, tone) => b.tri(a, c, d, tone));
   return b.mesh().geometry;
 }
 
@@ -443,6 +466,7 @@ async function addVenue(group, gateFrame, oval) {
   const pieces = await venueGeometry;
   const models = Object.fromEntries(FILES.map((name, i) => [name, pieces[i]]));
   function place(name, x, z, angle = 0, sx = 1, sy = sx, sz = sx, frame = group) {
+    if (!models[name]) return;
     const m = new THREE.Mesh(models[name], surface);
     m.name = name;
     m.position.set(x, 0, z);
@@ -488,7 +512,7 @@ async function addVenue(group, gateFrame, oval) {
   place('course-tractor', -18.5, -17.0, -0.28, 1, 1, 1, gateFrame);
   for (const centre of [10, 1193]) {
     const frame = centre === 10 ? gateFrame : group, crowd = batch();
-    grandstand(crowd, centre, random(1874));
+    grandstand(crowd, centre, random(1874), !models['grandstand-tier']);
     frame.add(crowd.mesh());
     for (const section of [-18, -6, 6, 18]) {
       place('grandstand-tier', -29, centre + section, -Math.PI / 2, 1, 0.77, 1, frame);

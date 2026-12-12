@@ -151,6 +151,12 @@ try {
   assert(await page.locator("#course-inset").isHidden());
   assert(await page.locator("#ticket-start").isHidden());
   assert(await page.locator("#race-report").isHidden());
+  await page.locator("#carry-confirm").click();
+  await waitText(page, "#ticket-count", "1 張");
+  assert.match(await page.locator("#ticket-list").innerText(), /過關券/);
+  await page.locator("#carry-cancel").click();
+  await waitText(page, "#ticket-count", "0 張");
+  await waitText(page, "#balance", "1,000");
   await page.locator('[data-cam="radar"]').click();
   assert(await page.locator("#race-map").isVisible());
   await page.selectOption(".quick-focus","2");
@@ -171,6 +177,13 @@ try {
   observe(peer);
   // Exercise the same wallet across WebGL and the supported live-radar fallback.
   const dual = process.env.TURFLINE_DUAL_3D === "1";
+  let treeRequests = 0;
+  if (dual) {
+    await peer.route("**/scenery-oak.glb*", route => {
+      treeRequests++;
+      return route.abort();
+    });
+  }
   if (!dual)
     await peer.addInitScript(() => {
       const get = HTMLCanvasElement.prototype.getContext;
@@ -180,6 +193,7 @@ try {
     });
   await peer.goto(base);
   await ready(peer, dual ? "3d" : "2d");
+  if (dual) assert.equal(treeRequests, 2, "Retry the tree model once, then keep racing in 3D");
   await peer.locator("#player-card-button").click();
   await peer.locator(".card-runners button").nth(4).click();
   await waitText(peer, ".card-feedback", "第 1 場心水 · 紫夜追影");
@@ -533,6 +547,12 @@ try {
     await context.clock.setFixedTime(challengeStart + 7000);
     const choice = page.locator("#stage #late-options button").first();
     await choice.waitFor();
+    assert.match(await page.locator("#late-clock").innerText(), /餘 \d+ 秒/);
+    await page.locator("#late-collapse").click();
+    assert(await page.locator("#late-options").isHidden());
+    assert(await page.locator("#late-clock").isVisible());
+    await page.locator("#late-collapse").click();
+    await choice.waitFor();
     assert.equal(await page.locator("#late-options .pick-trend[data-trend]").count(), 6);
     await page.locator("#order-runners button").first().click();
     await page.waitForFunction(() => {
@@ -547,7 +567,7 @@ try {
         const panel = document.querySelector("#late-pick").getBoundingClientRect();
         const marker = document.querySelector("#tracking-mark").getBoundingClientRect();
         const controls = document.querySelectorAll(
-          "#speed, #fs-horse, #fs-camera, #full, #order-runners button, #late-options button",
+          "#speed, #fs-horse, #fs-camera, #full, #late-collapse, #order-runners button, #late-options button",
         );
         return marker.width > 0 && marker.left >= 0 && marker.right < panel.left &&
           [...controls].every(el => {

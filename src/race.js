@@ -139,7 +139,7 @@ export function cancel(game, id) {
   if (index < 0) return;
   game.balance += game.race.tickets.splice(index, 1)[0].stake;
 }
-function drawPlan(race, rng, variedFinish) {
+function drawPlan(race, rng, finishModel) {
   // Sequential weighted sampling gives the same order probabilities used in the odds board.
   const remaining = race.probabilities.map((p, i) => ({ p, i }));
   const pace = racePace(race);
@@ -165,7 +165,7 @@ function drawPlan(race, rng, variedFinish) {
     };
     finish += 0.09 + rng() * 0.43;
   }
-  if (variedFinish) varyFinish(plan, order, rng);
+  finishModel?.(plan, order, rng);
   return plan;
 }
 // Adjust the run-in after the weighted draw. The order and the posted odds
@@ -174,14 +174,15 @@ function stretchWeight(fraction) {
   const u = (fraction - 0.62) / 0.38;
   return u > 0 ? 16 * (u * (1 - u)) ** 2 : 0;
 }
-const finishes = [
+// Existing v1 match invitations must still replay the exact same race.
+const legacyFinishes = [
   { margin: [0.035, 0.13], at200: [0.45, 1.35] },
   { margin: [0.12, 0.30], at200: [2, 5], chase: true },
   { margin: [0.60, 1.15], at200: [6, 10.5] },
 ];
 const sampleRange = ([min, max], rng) => min + (max - min) * rng();
-function varyFinish(plan, order, rng) {
-  const pattern = finishes[Math.floor(rng() * finishes.length)];
+function legacyFinish(plan, order, rng) {
+  const pattern = legacyFinishes[Math.floor(rng() * legacyFinishes.length)];
   const [winner, second, ...pack] = order.map(i => plan[i]);
   const gap = sampleRange(pattern.margin, rng);
   const shift = winner.finish + gap - second.finish;
@@ -197,11 +198,30 @@ function varyFinish(plan, order, rng) {
   for (const [horse, target] of targets)
     horse.stretch = (target - distance(horse, time)) / stretchWeight(time / horse.finish);
 }
+
+function varyFinish(plan, order, rng) {
+  const [winner, second] = order.map(i => plan[i]);
+  const secondTime = second.finish;
+  // Sample the finish margin independently of who leads at the betting cut-off.
+  // Compress the following gaps together so three or more runners can contest
+  // the post, without ever reversing the order from the weighted draw.
+  const gap = 0.035 + 0.84 * rng() ** 2;
+  const spread = 0.23 + 0.87 * rng();
+  for (const horse of plan) {
+    if (horse !== winner)
+      horse.finish = winner.finish + gap + (horse.finish - secondTime) * spread;
+    // Independent lead and acceleration at the peak of the stretch envelope.
+    // An early move can fade, a waiting runner can pass several rivals.
+    horse.stretch = (rng() - 0.5) * 17;
+    horse.drive = (rng() - 0.5) * 12;
+  }
+}
 export function start(game, now = Date.now(), rng = uniform) {
   requireOpen(game.race);
   sealCarry(game);
   const race = game.race;
-  race.plan = drawPlan(race, rng, !game.dailyChallenge);
+  const finishModel = game.dailyChallenge ? null : game.matchCode?.startsWith("v1-") ? legacyFinish : varyFinish;
+  race.plan = drawPlan(race, rng, finishModel);
   const lines = planRacingLines(race.plan, distance, runOutEnd(race));
   race.plan.forEach((h, i) => {
     h.line = lines[i];
@@ -214,7 +234,9 @@ export function start(game, now = Date.now(), rng = uniform) {
 export function elapsed(race, now = Date.now()) {
   if (!race.plan) return 0;
   const delta = (now - race.anchor) / 1000;
-  const t = race.elapsed + delta * (delta < 0 ? 1 : race.speed);
+  let t = race.elapsed + delta * (delta < 0 ? 1 : race.speed);
+  // Apply the change at the exact crossing, even in a suspended/background tab.
+  if (race.assistAt != null && t > race.assistAt) t = race.assistAt + (t - race.assistAt) / 2;
   return race.phase === "settled" ? Math.min(runOutEnd(race), t) : t;
 }
 export function runOutEnd(race) {
@@ -242,6 +264,19 @@ export function changeSpeed(game, speed, now = Date.now()) {
     r.anchor = now;
   }
   r.speed = speed;
+  delete r.assistAt;
+}
+export function playbackSpeed(race, time) {
+  return race.assistAt != null && time >= race.assistAt ? 1 : race.speed;
+}
+export function setStraightAssist(game, enabled, now = Date.now()) {
+  const r = game.race;
+  if (r.phase !== "running" || r.speed !== 2 || r.latePick) return;
+  const entry = leaderTimeAt(r.plan, courseOval(r).near);
+  if (elapsed(r, now) >= entry) {
+    if (enabled || r.assistAt != null) changeSpeed(game, 1, now);
+  } else if (enabled) r.assistAt = entry;
+  else delete r.assistAt;
 }
 // Return the position on the course centreline. The common finish stays at LENGTH.
 export function distance(h, t) {
@@ -258,7 +293,7 @@ export function distance(h, t) {
   const acceleration = ground.ramp * (1 - Math.exp(-u / ground.ramp));
   const start = (u - acceleration) / ground.normalisation;
   const wave = Math.sin(Math.PI * u);
-  const stretch = (h.stretch ?? 0) * stretchWeight(u);
+  const stretch = ((h.stretch ?? 0) + (h.drive ?? 0) * (u - 0.81) / 0.19) * stretchWeight(u);
   const position = courseStart(h) + courseLength(h) *
     (start +
       wave * wave * ((h.paceBias ?? 0) + h.early * (1 - u) + h.surge * Math.sin(2 * Math.PI * u)));
@@ -317,6 +352,7 @@ function lockPrediction(game, runner, quotedReward, now, bend) {
   const reward = (bend ? bendPickRewards : latePickRewards)[rank];
   if (!reward) throw Error("彎位競猜只可揀暫排第 3 至 6 位嘅馬。");
   if (reward !== quotedReward) throw Error("走位已變，請按最新獎勵再揀。");
+  if (bend) delete r.assistAt;
   r.latePick = { runner, rank: rank + 1, reward, raceTime: frame.t, ...(bend && { kind: "bend" }) };
 }
 export function bendPickRank(race) {

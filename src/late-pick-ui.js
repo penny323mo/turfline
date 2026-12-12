@@ -1,7 +1,7 @@
 import { horses } from "./data.js";
-import { courseLength } from "./course.js";
+import { courseLength, LENGTH } from "./course.js";
 import { bendPickDeadline, bendPickOpen, bendPickRewards, bendPickStart, latePickEnd, latePickForm, latePickOpen, latePickRewards, straightRemaining, trendSeconds } from "./late-pick.js";
-import { bendPickRank, snapshotAt } from "./race.js";
+import { bendPickRank, leaderTimeAt, playbackSpeed, snapshotAt } from "./race.js";
 
 export function describeLatePick(pick, unit = "枚", checkpointRank = pick.checkpointRank) {
   const label = horses[pick.runner].name + "（第 " + pick.rank + " 位時選中）";
@@ -19,6 +19,17 @@ export function createLatePick(onPick, unit = "枚", allowBend = true) {
   const title = document.getElementById("late-pick-title");
   const status = document.getElementById("late-status");
   const options = document.getElementById("late-options");
+  const clock = document.getElementById("late-clock");
+  const assist = document.getElementById("straight-assist");
+  const collapse = document.getElementById("late-collapse");
+  let folded = false, previousWindow, lastPlan, deadline;
+  function fold(value) {
+    folded = value;
+    options.hidden = value;
+    collapse.textContent = value ? "展開" : "收起";
+    collapse.setAttribute("aria-expanded", String(!value));
+  }
+  collapse.onclick = () => fold(!folded);
   const buttons = horses.map((horse, i) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -39,8 +50,29 @@ export function createLatePick(onPick, unit = "枚", allowBend = true) {
     const bend = allowBend && (pick?.kind === "bend" || (!pick && frame?.remaining > straight));
     const available = !pick && (bend ? bendPickOpen(race, frame) : latePickOpen(race, frame));
     panel.hidden = replay || (!pick && (race.phase !== "running" || !frame || frame.t < 0));
-    options.hidden = panel.hidden || !available;
+    const windowKey = available && !panel.hidden ? race.number + (bend ? "/bend" : "/straight") : "";
+    if (windowKey !== previousWindow) {
+      previousWindow = windowKey;
+      fold(false);
+    }
+    collapse.hidden = clock.hidden = !windowKey;
+    options.hidden = !windowKey || folded;
     if (panel.hidden) return;
+    const rate = playbackSpeed(race, frame?.t);
+    assist.hidden = !!pick || rate !== 2 || frame.remaining <= latePickEnd;
+    assist.setAttribute("aria-pressed", String(race.assistAt != null));
+    assist.disabled = !ready;
+    if (windowKey) {
+      const marker = LENGTH - (bend ? bendPickDeadline(race) : latePickEnd);
+      if (race.plan !== lastPlan || deadline?.marker !== marker) {
+        lastPlan = race.plan;
+        deadline = { marker, time: leaderTimeAt(race.plan, marker) };
+      }
+      const seconds = Math.max(1, Math.ceil((deadline.time - frame.t) / rate));
+      const label = "餘 " + seconds + " 秒";
+      if (clock.textContent !== label) clock.textContent = label;
+      clock.classList.toggle("urgent", seconds <= 3);
+    }
     const heading = bend ? "彎位競猜" : "尾段預測";
     if (title.textContent !== heading) title.textContent = heading;
     let message;
@@ -48,7 +80,7 @@ export function createLatePick(onPick, unit = "枚", allowBend = true) {
       const rank = bend && frame.remaining <= straight ? bendPickRank(race) : undefined;
       message = describeLatePick(pick, unit, rank);
     } else if (bend) {
-      message = available ? "揀第 3 至 6 位追入前二 · 差距跟第 2 位比較 · 餘 " + bendPickDeadline(race) + " 米截止"
+      message = available ? "揀第 3–6 位追前二 · 距次席 · " + bendPickDeadline(race) + " 米截止"
         : frame.remaining > courseLength(race) - bendPickStart ? "跑過頭 " + bendPickStart + " 米開放 · 可留到直路揀頭馬"
         : "彎位競猜已截止 · 入直路可揀頭馬";
     } else {

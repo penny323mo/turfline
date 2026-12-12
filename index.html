@@ -40,6 +40,7 @@
       </div>
     </header>
     <main>
+      <div id="save-warning" role="alert" hidden></div>
       <div class="race-header">
         <div class="intro">
           <span class="race-index" id="meet-number">R01</span>
@@ -155,6 +156,9 @@
           <section class="late-pick" id="late-pick" aria-labelledby="late-pick-title" hidden>
             <div class="late-heading">
               <h3 id="late-pick-title">尾段預測</h3>
+              <span id="late-clock" hidden></span>
+              <button type="button" id="straight-assist" aria-pressed="false" hidden>直路轉 1×</button>
+              <button type="button" id="late-collapse" aria-expanded="true" aria-controls="late-options" hidden>收起</button>
               <p id="late-status" aria-live="polite"></p>
               <button id="review-pick" type="button" hidden>回看揀馬一刻</button>
             </div>

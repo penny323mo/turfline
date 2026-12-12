@@ -22,7 +22,7 @@ export function mountFriendMatch(code, opponent, invalidResult) {
     const number = i + 1;
     return courseOval({ venue: venueForRace(number) }).name + " " + distanceLabel(metresForRace(number));
   }).join(" ／ ");
-  if (invalidResult) message.textContent = "未能讀取呢條連結附帶嘅賽果。";
+  if (invalidResult) message.textContent = "未能按注單核對呢份賽果，請對手用新版重新分享。";
   function share(result) {
     const address = new URL(location.href);
     address.search = new URLSearchParams({ match: code, ...(result && { result }) }).toString();

@@ -22,6 +22,8 @@ import {
   cancel,
   start,
   changeSpeed,
+  playbackSpeed,
+  setStraightAssist,
   elapsed,
   distance,
   runOutEnd,
@@ -53,7 +55,7 @@ import { makeMatchCode, newMatch, nextMatch, readMatchResult, startMatch, validM
 import { mountFriendMatch } from "./match-ui.js";
 import { mountFormGuide } from "./form-guide-ui.js";
 import { copyGameLink } from "./share-link.js";
-import { activeCarry, canChooseCarry, carryLeg } from "./carry-ticket.js";
+import { activeCarry, canChooseCarry, carryLeg, currentCarry } from "./carry-ticket.js";
 import { describeCarry, mountCarry } from "./carry-ui.js";
 import { surfaceOf } from "./turf-surface.js";
 
@@ -512,8 +514,9 @@ function ladder(order) {
 }
 function ticketPanel() {
   const r = game.race;
-  $("ticket-count").textContent = r.tickets.length + " 張";
-  if (!r.tickets.length) {
+  const carry = currentCarry(game);
+  $("ticket-count").textContent = r.tickets.length + (carry ? 1 : 0) + " 張";
+  if (!r.tickets.length && !carry) {
     $("ticket-list").innerHTML =
       '<p class="empty-ticket">' +
       (r.phase === "open"
@@ -522,7 +525,9 @@ function ticketPanel() {
       "</p>";
     return;
   }
-  $("ticket-list").innerHTML = r.tickets
+  const receipt = carry ? '<div class="ticket"><div><b>兩關過關券</b><small>' +
+    describeCarry(carry) + "</small></div></div>" : "";
+  $("ticket-list").innerHTML = receipt + r.tickets
     .map(
       (t, i) =>
         '<div class="ticket"><div><b>' +
@@ -620,16 +625,17 @@ function display() {
   if (!challenge && !lastTicket && cardPick != null) $("start").textContent = "跟拍心水馬開跑　▶";
   if (!lastTicket && carryLeg(game)) $("start").textContent = "跟拍過關馬開跑　▶";
   if (!lastTicket && canChooseCarry(game) && game.carry.status === "offer") $("start").textContent = "兌現過關回報並開跑　▶";
-  $("ticket-start").hidden = !opened || !lastTicket;
+  $("ticket-start").hidden = !opened || !(lastTicket || carryLeg(game));
   $("ticket-start").disabled = !ready || busy;
   if (opened && twoRunnerMarket(lastTicket?.market)) {
     $("ticket-start").textContent = "跟拍" + markets[lastTicket.market] + "兩駒並開跑　▶";
   } else if (opened && lastTicket) {
     const horse = horses[lastTicket.picks[0]];
     $("ticket-start").textContent = "跟拍 " + horse.number + " 號" + horse.name + "並開跑　▶";
+  } else if (opened && carryLeg(game)) {
+    $("ticket-start").textContent = "跟拍過關馬並開跑　▶";
   }
   $("speed").hidden = r.phase !== "running";
-  $("speed").textContent = "轉播 " + r.speed + "×";
   $("phase").textContent = replay
     ? { finish: "終點重播", moment: "分段精華", pick: "揀馬回看", full: "全場重播", stride: "步姿慢鏡", pullup: "過線收步" }[replay.scope]
     : opened
@@ -662,7 +668,7 @@ function display() {
       '<button class="next-race" id="next">' +
       (matchEnd ? "開新對戰" : budgetEnd ? "再挑戰一次" : round === racesPerMeet ? "下一個賽日" : "下一場賽事") + '　→</button>'
     : '<div class="eyebrow small">BETTING CLOSED</div><h3>投注已封盤</h3><p>本場已確認 ' +
-      r.tickets.length +
+      (r.tickets.length + (currentCarry(game) ? 1 : 0)) +
       ' 張注單。點選下列馬匹可即時跟拍。</p><div id="running-ladder"></div>';
   if (done)
     for (const slot of $("closed").querySelectorAll("[data-gap]"))
@@ -711,7 +717,6 @@ function display() {
       icon("arrow") + '</button>');
     if (showMeetTools) $("result-meet").onclick = showMeet;
   }
-  cameraState.speed = r.phase === "running" ? r.speed : 1;
   field();
   ticketPanel();
   showForm();
@@ -721,12 +726,12 @@ function display() {
   tick();
 }
 async function readLatest() {
-  if (!save) return;
+  if (!save || saveOutdated) return;
   game = await save.read();
   display();
 }
 async function act(change, message = "", guard = game.race.number) {
-  if (!ready || busy) return false;
+  if (!ready || busy || saveOutdated) return false;
   const attempt = game.budgetAttempt;
   busy = true;
   quote();
@@ -755,7 +760,7 @@ function syncSound(frame) {
     audio.reset();
     return;
   }
-  const rate = replay ? (replay.playing ? replay.rate : 0) : r.speed;
+  const rate = replay ? (replay.playing ? replay.rate : 0) : cameraState.speed;
   const end = replay ? replay.to : runOutEnd(r);
   const current = frame?.t ?? (replay ? replay.position() : elapsed(r));
   const crowdMix = replay?.scope === "stride" ? 0 : window.speechSynthesis?.speaking ? 0.35 : 1;
@@ -866,6 +871,10 @@ function tick() {
     }
   }
   showRaceReport(r, snap?.t, replay);
+  const speed = live && snap ? playbackSpeed(r, snap.t) : 1;
+  cameraState.speed = speed;
+  const speedLabel = "轉播 " + speed + "×";
+  if ($("speed").textContent !== speedLabel) $("speed").textContent = speedLabel;
   showLiveCommentary(r, snap, cameraState.selected, !!replay, cameraState.watchedTicket);
   showLatePick(r, snap, !!replay, ready && !busy);
   syncSound(snap);
@@ -947,8 +956,12 @@ $("open-slip").onclick = () => {
   document.querySelector(".slip").scrollIntoView({ block: "start" });
 };
 $("speed").onclick = () => {
-  const speed = game.race.speed === 1 ? 2 : 1;
+  const speed = cameraState.speed === 1 ? 2 : 1;
   act((g) => changeSpeed(g, speed));
+};
+$("straight-assist").onclick = () => {
+  const enable = game.race.assistAt == null;
+  act(g => setStraightAssist(g, enable));
 };
 $("market-tabs").onclick = (e) => {
   const b = e.target.closest("[data-market]");
@@ -1300,7 +1313,7 @@ $("rules-button").onclick = () =>
     "<li><b>封盤及觀賽</b><span>確認投注後可撳注單下方嘅跟拍掣開跑。純觀賽可撳「不投注開跑」。點走位列馬號揀焦點。按 1 至 3 切換跟拍、俯視或長鏡，4 睇全場並可點馬，5 開自動導播，8 用雙駒跟拍睇焦點馬同對手。可選 2× 轉播。</span></li>" +
     "<li><b>賽程與心水卡</b><span>六場有 1,000、1,200 同 1,400 米，途程同地況都會影響賠率。心水卡可預排本賽日未開跑嘅場次，每匹馬只可用一次。</span></li>" +
     "<li><b>兩關過關券</b><span>連續兩場揀位置。首關中咗可以兌現，亦可以帶住回報續攻，兩關都中嘅派彩加 10%。第二場直接開跑會自動兌現未續攻嘅回報。</span></li>" +
-    "<li><b>分段競猜</b><span>每場可以免費估一次。跑過頭 100 米後，揀一匹暫排第 3 至 6 位嘅馬，估佢會唔會喺入直路時追入前二。亦可以留到入直路揀頭馬，最後 200 米截止。</span></li>" +
+    "<li><b>分段競猜</b><span>每場可以免費估一次。跑過頭 100 米後，揀暫排第 3 至 6 位嘅馬追入前二，差距會同第 2 位比較。亦可以留到入直路揀頭馬，最後 200 米截止。用 2× 轉播時，可撳「直路轉 1×」預留揀馬時間。收起競猜面板後倒數會繼續。</span></li>" +
     "<li><b>六場限額挑戰</b><span>獨立用 " + BUDGET_START + " 枚代幣跑六場，完場餘額達 " + BUDGET_GOAL + " 枚就過關。途中可以跳過投注，無代幣補充，競猜以分數另計。</span></li>" +
     "<li><b>派彩及存檔</b><span>全場衝線後一次過結算，保存最近 20 場。本機瀏覽器記錄進度。代幣只供遊戲使用。餘額不足 10 枚且無未結算注項時可免費補充。</span></li></ul>" +
     '<p>看台聲取自 Canukfa 嘅 <a href="https://freesound.org/people/Canukfa/sounds/143306/">crowd at the fence during a race.wav</a>，經剪輯、濾音、壓縮及循環處理。<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></p>',
@@ -1328,7 +1341,7 @@ $("history-button").onclick = () =>
               " 枚</p>" +
               (r.latePick ? "<p>" + (r.latePick.kind === "bend" ? "彎位競猜" : "尾段預測") +
                 " · " + describeLatePick(r.latePick, predictionUnit) + "</p>" : "") +
-              (r.carry ? "<p>過關券 · " + describeCarry(r.carry) + "</p>" : "") +
+              (r.carry ? "<p>過關券 · " + describeCarry(r.carry, r.number) + "</p>" : "") +
               r.tickets
                 .map(
                   (t) =>
@@ -1365,7 +1378,7 @@ function enableMap(err) {
   $("race-canvas").hidden = true;
   const note = document.createElement("span");
   note.className = "fallback-note";
-  note.textContent = "2D 走位圖 · 3D 需 WebGL 2";
+  note.textContent = "2D 走位圖 · 3D 未能載入，可重新整理再試";
   $("stage").append(note);
   $("stage").dataset.render = "2d";
   $("camera-switch").hidden = true;
@@ -1382,17 +1395,35 @@ function prepareStageVenue(oval) {
   }).catch(err => {
     if (stageOval === oval && stage) enableMap(err);
   }).finally(() => {
-    if (stageOval !== oval) return;
+    if (stageOval !== oval || saveOutdated) return;
     loading.hidden = true;
     ready = true;
     display();
   });
 }
+let saveOutdated = false;
+function reportSave(state) {
+  const notice = $("save-warning");
+  if (!notice.hidden && state !== "outdated") $("loading").textContent = "正在載入馬場";
+  notice.hidden = state === "saved";
+  notice.textContent = {
+    blocked: "等緊更新存檔。請關閉其他舊版 Turfline 分頁，呢頁會自動繼續。",
+    temporary: "暫存模式 · 未能儲存進度。重新整理或關閉分頁會失去今次嘅注單同賽績。",
+    outdated: "另一個分頁已更新遊戲，請重新整理再繼續。",
+  }[state] ?? "";
+  if (state === "blocked") $("loading").textContent = notice.textContent;
+  if (state === "outdated") {
+    saveOutdated = true;
+    ready = false;
+    $("loading").textContent = notice.textContent;
+    $("loading").hidden = false;
+  }
+}
 async function init() {
-  save = challenge
-    ? await openGameSave("challenge:" + challenge, () => newChallenge(challenge))
-    : match ? await openGameSave("match:" + match, () => newMatch(match))
-    : budget ? await openGameSave("budget", newBudgetGame) : await openGameSave();
+  const [key, initial] = challenge ? ["challenge:" + challenge, () => newChallenge(challenge)]
+    : match ? ["match:" + match, () => newMatch(match)]
+    : budget ? ["budget", newBudgetGame] : ["player", newGame];
+  save = await openGameSave(key, initial, reportSave);
   game = await save.read();
   save.channel?.addEventListener("message", () =>
     readLatest().catch(() => status("同步失敗，重新載入可繼續。")),
@@ -1428,10 +1459,10 @@ async function init() {
   } catch (err) {
     enableMap(err);
   }
+  if (saveOutdated) return;
   $("loading").hidden = true;
   ready = true;
   display();
-  if (save.temporary) status("此瀏覽器只可暫存，關閉頁面後會重新開始。");
   setInterval(tick, 100);
 }
 init().catch((e) => {
