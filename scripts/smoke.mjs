@@ -142,6 +142,13 @@ try {
   }));
   await waitText(page, "#subject-label", "亮相圈");
   await waitText(page, "#start", "不投注開跑　▶");
+  const parade = page.locator("#parade-field button");
+  assert.equal(await parade.count(), 6);
+  await parade.nth(3).click();
+  await waitText(page, "#hero-bib", "04");
+  assert.equal(await parade.nth(3).getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#pick").inputValue(), "0", "A camera change must not change the bet");
+  assert(await page.locator("#course-inset").isHidden());
   assert(await page.locator("#ticket-start").isHidden());
   assert(await page.locator("#race-report").isHidden());
   await page.locator('[data-cam="radar"]').click();
@@ -248,6 +255,8 @@ try {
     await page.locator("#stage").scrollIntoViewIfNeeded();
     await waitText(page, "#cam-label", "導播　/　FIELD WIDE");
     await page.locator("#live-caption").filter({ hasText: "開閘" }).waitFor();
+    assert(await page.locator("#parade-field").isHidden());
+    assert(await page.locator("#course-inset").isVisible());
     await waitText(page, "#late-pick-title", "彎位競猜");
     assert.equal(await page.locator('#late-options button[data-kind="bend"]:enabled').count(), 4);
     await context.clock.setFixedTime(now + 18000);
@@ -532,6 +541,22 @@ try {
       return marker.height > 0 && marker.top >= box("#late-pick").bottom &&
         marker.bottom <= box("#stage .lower-third").top;
     });
+    for (const [width, height] of [[568, 320], [667, 375], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(() => {
+        const panel = document.querySelector("#late-pick").getBoundingClientRect();
+        const marker = document.querySelector("#tracking-mark").getBoundingClientRect();
+        const controls = document.querySelectorAll(
+          "#speed, #fs-horse, #fs-camera, #full, #order-runners button, #late-options button",
+        );
+        return marker.width > 0 && marker.left >= 0 && marker.right < panel.left &&
+          [...controls].every(el => {
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return width && height && el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+          });
+      });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
     await choice.filter({ hasText: /\+\d+ 分/ }).click();
     await page.locator("#late-status").filter({ hasText: /估中得 \d+ 分/ }).waitFor();
     await page.locator('#stage[data-shot="duel"] #rival-mark').waitFor();

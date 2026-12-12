@@ -3,7 +3,7 @@ import { createLandscape } from "./landscape.js";
 import { loadAyanHorse, makeAyanHorse } from "./horse-ayan.js";
 import { horses, duration, laneX } from "./data.js";
 import { raceShot, chaseRival, fieldCamera, tracksideSide } from "./broadcast.js";
-import { portraitPredictionView } from "./prediction-view.js";
+import { predictionView } from "./prediction-view.js";
 import { bayOval, bendLean, coursePoint, LENGTH, raceOval } from "./course.js";
 import { linePose, racingDistance } from "./racing-line.js";
 
@@ -74,8 +74,8 @@ export async function startStage(canvas, state, refresh) {
   let oval = state.oval ?? raceOval, wanted = oval;
   const initialLandscape = prepareLandscape(oval, ring);
   if (ring) scene.add(ring);
-  const hemi = new THREE.HemisphereLight(0xe8f3ff, 0xcdbe95, 1.35);
-  const sun = new THREE.DirectionalLight(0xfff0d6, 2.48);
+  const hemi = new THREE.HemisphereLight(0xdcecfe, 0xb6b39d, 1.2);
+  const sun = new THREE.DirectionalLight(0xffedcf, 2.8);
   sun.castShadow = true;
   const shadowSize = Math.min(innerWidth, innerHeight) < 650
       ? 1024
@@ -92,6 +92,12 @@ export async function startStage(canvas, state, refresh) {
   sun.shadow.normalBias = 0.018;
   sun.shadow.bias = -0.00035;
   scene.add(hemi, sun, sun.target);
+  // Soft sky bounce models the unlit flank as horses turn through the bend.
+  if (!software) {
+    const bounce = new THREE.DirectionalLight(0xc0ddff, 0.92);
+    bounce.position.set(22, 7, -12);
+    scene.add(bounce);
+  }
   const sky = new THREE.TextureLoader()
     .loadAsync("./environment/kloofendal.jpg")
     .then((texture) => {
@@ -99,7 +105,7 @@ export async function startStage(canvas, state, refresh) {
       texture.mapping = THREE.EquirectangularReflectionMapping;
       scene.background = texture;
       if (!software) scene.environment = texture;
-      scene.environmentIntensity = 0.33;
+      scene.environmentIntensity = 0.43;
       scene.backgroundIntensity = 1.04;
       scene.backgroundRotation.y = 1.2;
       scene.environmentRotation.y = 1.2;
@@ -107,7 +113,7 @@ export async function startStage(canvas, state, refresh) {
   let [scenery] = await Promise.all([initialLandscape, sky, loadAyanHorse()]);
   function showLandscape() {
     scene.add(scenery.land.group);
-    scene.fog.color.set(oval === bayOval ? '#b8d6da' : '#c6d5cc');
+    scene.fog.color.set(oval === bayOval ? '#a9d4e0' : '#bed6e2');
   }
   showLandscape();
   let actors = horses.map(makeAyanHorse);
@@ -168,11 +174,11 @@ export async function startStage(canvas, state, refresh) {
     lastShot;
   const canvasBox = canvas.parentElement;
   let fullAspect = camera.aspect;
-  let predictionView = null;
+  let clearFrame = null;
   const predictionPanel = document.getElementById("late-pick");
   if (predictionPanel) {
     const measure = new ResizeObserver(() => {
-      predictionView = portraitPredictionView(canvasBox);
+      clearFrame = predictionView(canvasBox);
       cut = true;
     });
     for (const el of [canvasBox, lowerThird, predictionPanel, predictionPanel.querySelector("#late-options")])
@@ -292,7 +298,7 @@ export async function startStage(canvas, state, refresh) {
     cameraFrame.makeRotationY(axis.heading).setPosition(axis.x, 0, axis.z);
     inverseFrame.copy(cameraFrame).invert();
     focus.copy(runnerPositions[state.selected]).applyMatrix4(inverseFrame);
-    let unobstructed = crossing || state.studyMode ? null : predictionView;
+    let unobstructed = crossing || state.studyMode ? null : clearFrame;
     if (shot === "duel" && !unobstructed && canvasBox.contains(orderStrip)) {
       const { top: origin, width, height } = canvasBox.getBoundingClientRect();
       const headerBottom = width < height && canvasBox.contains(predictionPanel) && !predictionPanel.hidden
@@ -302,7 +308,7 @@ export async function startStage(canvas, state, refresh) {
       if (bottom > top) unobstructed = { width, height, top, bottom };
     }
     camera.aspect = unobstructed
-      ? unobstructed.width / (unobstructed.bottom - unobstructed.top)
+      ? (unobstructed.clearWidth ?? unobstructed.width) / (unobstructed.bottom - unobstructed.top)
       : fullAspect;
     const venue = venueShots[shot];
     const screenWidthBias = Math.max(1, 1.35 / camera.aspect);
@@ -349,7 +355,10 @@ export async function startStage(canvas, state, refresh) {
       lastTrackSide = side;
       const cameraWidth = 5.95 * screenWidthBias;
       let height = Math.max(1.78, 7.7 / Math.max(1.6, 11 - side * focus.x)) * screenWidthBias;
-      if (parade) height = 2.95 * screenWidthBias;
+      if (parade) {
+        height = 2.62 * screenWidthBias;
+        fov = 30;
+      }
       if (race?.plan[state.selected].line && z > 18) {
         for (const [i,p] of runnerPositions.entries()) {
           if (i === state.selected) continue;
@@ -404,7 +413,9 @@ export async function startStage(canvas, state, refresh) {
     scene.fog.density = fogDensity;
     const wet = !!state.wet;
     scenery.land.setWet(wet);
-    sun.intensity = wet ? 1.82 : 2.48;
+    sun.intensity = wet ? 1.8 : 2.8;
+    sun.color.setHex(wet ? 0xe0ecff : 0xffedcf);
+    scene.backgroundIntensity = wet ? 0.74 : 1.04;
     scenery.land.update(parade ? ringCentre.z : venue ? venue.target[2] : z,
       race?.t ?? 0, !groupShot, parade ? ringCentre : null, start);
     const a = cut ? 1 : 1 - Math.exp(-15 * Math.max(dt, 1 / 60));
@@ -427,7 +438,7 @@ export async function startStage(canvas, state, refresh) {
     if (unobstructed) {
       const { width, height, top, bottom } = unobstructed;
       // Treat the clear strip as the lens frame, then extend it to fill the canvas.
-      camera.setViewOffset(width, bottom - top, 0, -top, width, height);
+      camera.setViewOffset(unobstructed.clearWidth ?? width, bottom - top, 0, -top, width, height);
     } else if ((state.studyMode || crossing) && canvasBox.contains(replayDeck)) {
       const { width, height, top } = canvasBox.getBoundingClientRect();
       const bottomInset = Math.max(replayDeck.getBoundingClientRect().height,
@@ -489,7 +500,7 @@ export async function startStage(canvas, state, refresh) {
         patches[i].visible = inPhoto && view.intersectsSphere(mountedBounds);
       }
     }
-    sun.position.set(aim.x - 18, 36, aim.z + 20);
+    sun.position.set(aim.x - 18, 29, aim.z + 23);
     sun.target.position.copy(aim);
     if (trackingMark) {
       trackingMark.hidden = !photoPair && (Boolean(venue) || !!crossing || shot === "track" || shot === "rider");

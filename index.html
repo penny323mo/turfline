@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#101310" />
+    <meta name="theme-color" content="#0c1416" />
     <title>Turfline ｜ 賽馬直播廳</title>
     <link rel="icon" type="image/svg+xml" href="./turfline.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
@@ -40,32 +40,31 @@
       </div>
     </header>
     <main>
-      <div class="intro">
-        <div>
-          <div class="eyebrow">
-            <span class="dash"></span><span id="meet-day-label">翠谷馬場 · 第 1 個賽日</span>
-            <span class="race-index" id="meet-number">R01</span>
-            <span class="trip-length" id="meet-distance">1,200 米</span>
-            <span class="trip-length" id="ground-label">好地</span>
+      <div class="race-header">
+        <div class="intro">
+          <span class="race-index" id="meet-number">R01</span>
+          <div>
+            <h1 id="meet-name">翠谷短途盃</h1>
+            <div class="race-facts">
+              <span id="meet-day-label">翠谷馬場 · 第 1 個賽日</span>
+              <span id="meet-distance">1,200 米</span>
+              <span id="ground-label">好地</span>
+            </div>
           </div>
-          <h1>
-            <span id="meet-name">翠谷短途盃</span
-            ><span class="title-dot">.</span>
-          </h1>
+        </div>
+        <div class="game-modes" role="group" aria-label="遊戲模式">
+          <a class="challenge-link" id="challenge-link" href="?challenge=daily">
+            <i data-icon="calendar"></i><span>每日直路挑戰</span>
+          </a>
+          <a class="challenge-link" id="budget-link" href="?mode=budget"><i data-icon="trophy"></i><span>六場限額挑戰</span></a>
+          <a class="challenge-link" id="match-link" href="?match=new"><i data-icon="friends"></i><span>三場好友對戰</span></a>
+          <a class="challenge-link" href="./photo.html"><i data-icon="camera"></i>攝影判決</a>
+          <button type="button" class="challenge-link" id="player-card-button" aria-haspopup="dialog" hidden><i data-icon="card"></i><span>六場心水卡</span></button>
         </div>
         <button type="button" class="meet meet-entry" id="meet-button" aria-haspopup="dialog">
           <i data-icon="flag"></i>
           <span><strong>賽日積分</strong><small id="meet-round-label">第 1／6 場</small></span>
         </button>
-      </div>
-      <div class="game-modes" role="group" aria-label="遊戲模式">
-        <a class="challenge-link" id="challenge-link" href="?challenge=daily">
-          <i data-icon="flag"></i><span>每日直路挑戰</span><i data-icon="arrow"></i>
-        </a>
-        <a class="challenge-link" id="budget-link" href="?mode=budget"><span>六場限額挑戰</span><i data-icon="arrow"></i></a>
-        <a class="challenge-link" id="match-link" href="?match=new"><span>三場好友對戰</span><i data-icon="arrow"></i></a>
-        <a class="challenge-link" href="./photo.html">攝影判決</a>
-        <button type="button" class="challenge-link" id="player-card-button" aria-haspopup="dialog" hidden>六場心水卡</button>
       </div>
       <section id="budget-panel" class="budget-panel" aria-labelledby="budget-title" hidden>
         <div><h2 id="budget-title">六場限額挑戰</h2><p id="budget-rules"></p></div>
@@ -108,20 +107,21 @@
             </button>
             <div id="countdown" class="countdown" role="timer" aria-label="開閘倒數" hidden></div>
             <div class="lower-third">
-              <div class="feed-kicker">
-                <b></b><span id="subject-label">亮相圈</span>
-              </div>
-              <div class="horse-title">
+              <div class="runner-graphic">
                 <span class="hero-bib" id="hero-bib">01</span>
-                <h2 id="hero-name">赤焰流星</h2>
+                <div class="horse-title">
+                  <h2 id="hero-name">赤焰流星</h2>
+                  <div class="horse-en" id="hero-en">CRIMSON COMET</div>
+                </div>
+                <span id="subject-label">亮相圈</span>
               </div>
-              <div class="horse-en" id="hero-en">CRIMSON COMET</div>
               <div id="fullscreen-call" aria-hidden="true"></div>
             </div>
             <div class="broadcast-mark">
               <span class="signal-bars"><b></b><b></b><b></b><b></b></span
               >TURFLINE TV
             </div>
+            <canvas id="course-inset" width="300" height="128" aria-label="賽道位置，綵衣色圓點代表焦點馬" hidden></canvas>
             <span id="tracking-mark" hidden>01</span>
             <span id="rival-mark" hidden aria-hidden="true"></span>
             <span id="finish-guide" hidden aria-hidden="true"></span>
@@ -141,6 +141,7 @@
               <b class="loader"></b>正在載入馬場
             </div>
           </div>
+          <div class="parade-field" id="parade-field" role="group" aria-label="亮相圈，選擇跟拍馬匹" hidden></div>
           <div class="order-strip" id="order-strip" role="group" aria-label="馬匹走位，點選馬號切換焦點" hidden>
             <span id="order-kind">走位</span><div id="order-runners"></div>
           </div>
@@ -212,7 +213,7 @@
               <div class="eyebrow small">BET SLIP</div>
               <h2>投注單</h2>
             </div>
-            <span class="slip-icon">◈</span>
+            <i data-icon="ticket"></i>
           </div>
           <section class="challenge-card" id="challenge-card" aria-labelledby="challenge-title" hidden>
             <p class="challenge-date" id="challenge-date"></p>
@@ -251,8 +252,8 @@
             </div>
             <p id="market-hint" class="hint">選中第一名馬匹</p>
             <label class="bet-field"
-              ><span id="pick-label">投注馬匹</span><select id="pick" aria-labelledby="pick-label"></select
-            ></label>
+              ><span id="pick-label">投注馬匹</span><select id="pick" aria-labelledby="pick-label"></select>
+            </label>
             <label id="second-field" class="bet-field" hidden
               ><span id="second-label">配搭馬匹</span><select id="second" aria-labelledby="second-label"></select
             ></label>

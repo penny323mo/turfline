@@ -28,8 +28,10 @@ export function makeParadeRing() {
   grain.minFilter = THREE.LinearMipmapLinearFilter;
   grain.magFilter = THREE.LinearFilter;
   grain.needsUpdate = true;
-  ground(ringRadius-2.3,ringRadius+2.3,'#d6b890',0.001,grain);
-  ground(ringRadius+2.3,ringRadius+4.3,'#b1a898',-0.003,grain);
+  ground(ringRadius-2.3,ringRadius+2.9,'#d0a97f',0.001,grain);
+  ground(ringRadius+2.9,ringRadius+4.3,'#a69985',-0.003,grain);
+  ground(ringRadius-2.30,ringRadius-2.09,'#f0dfbd',0.008,grain);
+  ground(ringRadius+2.69,ringRadius+2.90,'#f0dfbd',0.008,grain);
   const pieces = [], tr = new THREE.Object3D();
   function beam(x,y,z,width,height,depth,angle,color) {
     tr.position.set(x,y,z);
@@ -38,20 +40,55 @@ export function makeParadeRing() {
     tr.updateMatrix();
     pieces.push([tr.matrix.clone(),color]);
   }
-  for (const radius of [ringRadius-2.25, ringRadius+2.28]) {
+  for (const radius of [ringRadius-2.25, ringRadius+2.88]) {
     const outer = radius > ringRadius, count = 52;
     for (let i=0; i<count; i++) {
       if (outer && (i===13 || i===14)) continue; // passage to the course
       const a = 2*Math.PI*i/count, b = 2*Math.PI*(i+1)/count, mid=(a+b)/2;
       const h = outer ? 0.89 : 0.48;
-      beam(radius*Math.sin(a),h/2,radius*Math.cos(a),0.083,h,0.083,a,'#345247');
+      beam(radius*Math.sin(a),h/2,radius*Math.cos(a),0.096,h,0.096,a,'#1c483e');
+      beam(radius*Math.sin(a),h+0.046,radius*Math.cos(a),0.118,0.04,0.118,a,'#deb068');
       const length = 2*radius*Math.sin((b-a)/2)+0.025;
       const centre = radius*Math.cos((b-a)/2);
       beam(centre*Math.sin(mid),h,centre*Math.cos(mid),length,0.073,0.093,mid,'#f6efda');
-      if (outer) beam(centre*Math.sin(mid),0.50,centre*Math.cos(mid),length,0.041,0.05,mid,'#819386');
-      else beam((centre-0.42)*Math.sin(mid),0.20,(centre-0.42)*Math.cos(mid),length,0.39,0.53,mid,'#466342');
+      if (outer) beam(centre*Math.sin(mid),0.50,centre*Math.cos(mid),length,0.041,0.05,mid,'#306455');
+      else beam((centre-0.42)*Math.sin(mid),0.17,(centre-0.42)*Math.cos(mid),length,0.34,0.53,mid,'#205238');
     }
   }
+  // One instanced bed around the inside rail. Keep the planting deterministic
+  // so changing cameras or reloading the same race never moves the flowers.
+  const random = () => {
+    seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const beds = 52, plants = 6, blooms = 3;
+  const garden = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1),
+    new THREE.MeshLambertMaterial(), beds * plants * (1 + blooms));
+  const petals = ['#f35459', '#ff7950', '#fff3d6', '#ffca57'];
+  const leaves = ['#236041', '#367349', '#477d40'];
+  const tint = new THREE.Color();
+  let plant = 0;
+  function cluster(a, radius, y, size, color) {
+    tr.position.set(radius*Math.sin(a),y,radius*Math.cos(a));
+    tr.scale.set(size,size*0.76,size*1.15);
+    tr.rotation.set(0,a,random());
+    tr.updateMatrix();
+    garden.setMatrixAt(plant,tr.matrix);
+    garden.setColorAt(plant++,tint.set(color));
+  }
+  for (let i = 0; i < beds * plants; i++) {
+    const angle = i * 2 * Math.PI / (beds * plants);
+    const radius = ringRadius - 2.7 + 0.12*random(), y = 0.34 + 0.08*random();
+    cluster(angle,radius,y,0.29,leaves[i % leaves.length]);
+    for (let j = 0; j < blooms; j++) {
+      const color = petals[Math.floor(i / plants) % petals.length];
+      cluster(angle + 0.02*random(),radius + 0.3*random()-0.11,y + 0.17 + 0.1*random(),
+        0.058 + 0.054*random(),color);
+    }
+  }
+  garden.receiveShadow = true;
+  group.add(garden);
+  tr.rotation.set(0,0,0);
   // Shaded viewing pavilion, tiered benches and the yellow nosing of each step.
   const standZ = -ringRadius-8;
   for (let row=0; row<3; row++) {
@@ -77,7 +114,7 @@ export function makeParadeRing() {
     tr.scale.set(0.30,i<36 ? 0.35 : 0.21,0.31);
     tr.updateMatrix();
     shrubs.setMatrixAt(i,tr.matrix);
-    shrubs.setColorAt(i,new THREE.Color(i<36 ? (i%2 ? '#748853' : '#647e51') : (i%2 ? '#d9ad7b' : '#cf8f70')));
+    shrubs.setColorAt(i,new THREE.Color(i<36 ? (i%2 ? '#276340' : '#327146') : (i%2 ? '#f7ce7d' : '#fff5cb')));
   }
   shrubs.castShadow = shrubs.receiveShadow = true;
   group.add(shrubs);

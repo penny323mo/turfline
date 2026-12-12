@@ -243,13 +243,44 @@ async function addOaks(chunks) {
         shape.scale.set(scale * width, scale, scale * width);
         shape.updateMatrix();
         trees.setMatrixAt(index, new THREE.Matrix4().multiplyMatrices(shape.matrix, source.matrixWorld));
-        const palette = bark ? ['#836f54', '#776a51', '#97805b'] : ['#788f60', '#8c9c6c', '#9ba976'];
+        const palette = bark ? ['#786449', '#6f5b43', '#977553'] : ['#446d4f', '#527c48', '#769452'];
         trees.setColorAt(index, color.set(palette[Math.min(2, Math.floor(3 * shade))]));
       });
       trees.computeBoundingSphere();
       group.add(trees);
     }
   });
+}
+
+function paddockTrees(group) {
+  const oakLocations = [], rand = random(4316);
+  for (let i = 0; i < 58; i++) {
+    const a = (i + 0.42 * rand()) * TAU / 58;
+    const r = i % 2 ? 24 + 3 * rand() : 31 + 7 * rand();
+    if (Math.abs(Math.sin(a)) < 0.38 && Math.cos(a) < 0) continue;
+    oakLocations.push({ x: r*Math.sin(a), z: r*Math.cos(a), h: 3.4 + 3.2*rand(),
+      width: 0.9 + 0.4*rand(), rotation: TAU*rand(), shade: rand() });
+  }
+  // Secondary foliage softens the outline of the close trees in the ring.
+  const lobes = 7;
+  const canopy = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1),
+    new THREE.MeshLambertMaterial(), oakLocations.length * lobes);
+  const branch = new THREE.Object3D(), tint = new THREE.Color();
+  let index = 0;
+  for (const { x, z, h, rotation, shade } of oakLocations) {
+    for (let j = 0; j < lobes; j++) {
+      const a = rotation + TAU * j / lobes, r = h * (0.1 + 0.11*rand());
+      const size = h * (0.14 + 0.10*rand()), y = (0.52 + 0.32*rand());
+      branch.position.set(x + r*Math.sin(a), h*y, z + r*Math.cos(a));
+      branch.rotation.y = a;
+      branch.scale.set(size, size*1.06, size*0.9);
+      branch.updateMatrix();
+      canopy.setMatrixAt(index, branch.matrix);
+      canopy.setColorAt(index++, tint.setHSL(0.32 - 0.08*shade, 0.28 + 0.12*rand(), 0.22 + 0.12*y + 0.09*shade));
+    }
+  }
+  group.add(canopy);
+  return { group, oakLocations };
 }
 
 const FILES = ['rail', 'starters-rostrum', 'winning-post', 'finish-mirror', 'grandstand-tier', 'grandstand-canopy', 'course-tractor'];
@@ -293,7 +324,7 @@ function courseEdges(offset, oval) {
 function ovalTurf(oval) {
   const b = batch(), length = (oval.far - oval.near) * 2 + TAU * oval.radius;
   const points = [], count = Math.ceil(length / 6);
-  const mowing = oval === bayOval ? ['#d3e5de', '#c5dcd2'] : ['#dfe7d3', '#d7e1cc'];
+  const mowing = oval === bayOval ? ['#a9dfdf', '#90cecd'] : ['#b8ebd5', '#a5d9be'];
   for (let i = 0; i < count; i++) {
     const d = i / count * length, a = ovalPoint(d, oval.radius, oval), n = ovalPoint(d + 0.05, oval.radius, oval);
     const dx = n[0] - a[0], dz = n[1] - a[1], factor = 11 / Math.hypot(dx, dz);
@@ -544,18 +575,7 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   const chunks = Array.from({ length: lastChunk - firstChunk + 1 },
     (_, i) => courseChunk(firstChunk + i, onRaceCourse, oval));
   const treeGroups = [...chunks];
-  if (paradeGroup) {
-    const oakLocations = [];
-    const rand = random(4316);
-    for (let i=0; i<18; i++) {
-      const a = (i+0.2*rand())*TAU/18;
-      if (Math.abs(Math.sin(a)) < 0.38 && Math.cos(a) < 0) continue;
-      const r = 24+3*rand();
-      oakLocations.push({ x: r*Math.sin(a), z: r*Math.cos(a), h: 3.2+1.6*rand(),
-        width: 0.85+0.2*rand(), rotation: TAU*rand(), shade: rand() });
-    }
-    treeGroups.push({group: paradeGroup, oakLocations});
-  }
+  if (paradeGroup) treeGroups.push(paddockTrees(paradeGroup));
   const grass = grassTufts(software), secondGrass = grass.clone();
   const gateFrame = new THREE.Group();
   function align(object, d) {
@@ -566,10 +586,7 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   align(gateFrame, 0);
   const track = ovalTurf(oval);
   group.add(floor, mountains, grass, secondGrass, gateFrame, track, ...chunks.map(chunk => chunk.group));
-  if (oval === bayOval) {
-    floor.material.color.set('#d9e8e5');
-    group.add(bayWaterfront());
-  }
+  if (oval === bayOval) group.add(bayWaterfront());
   let setGates, lastStart = 0;
   function update(playerZ = 0, raceSeconds = 0, showBackdrop = true, backdropCentre = null, start = 0) {
     if (start !== lastStart) {
@@ -590,13 +607,14 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
     align(secondGrass, 64 + 128 * Math.round((playerZ - 64) / 128));
   }
   update();
-  let wet = false;
+  let wet;
   function setWet(value) {
     if (wet === value) return;
     wet = value;
-    floor.material.color.set(wet ? (oval === bayOval ? '#b0c3b8' : '#b8c8b7') : oval === bayOval ? '#d9e8e5' : '#ffffff');
-    track.material.color.set(wet ? '#afc0b5' : '#ffffff');
+    floor.material.color.set(wet ? (oval === bayOval ? '#8cb8be' : '#9ac4b8') : oval === bayOval ? '#a3d6dc' : '#b2e1c6');
+    track.material.color.set(wet ? '#bcc9c6' : '#ffffff');
   }
+  setWet(false);
   return { group, update, setWet,
     prepareVisibility: () => courseVisibility(group,[grass,secondGrass],new Set([floor,track,...mountains.children])),
     ready: Promise.all([grassReady, addOaks(treeGroups), addVenue(group, gateFrame, oval),

@@ -2,8 +2,8 @@ import { horses, cameras } from "./data.js";
 import { version } from "../package.json";
 import { courseLength, courseOval, courseStart } from "./course.js";
 import { cameraShot, liveCameras, raceShot, readView, saveView } from "./broadcast.js";
-import { createRadar } from "./radar.js";
-import { icon } from "./icons.js";
+import { createCourseInset, createRadar } from "./radar.js";
+import { icon, silk } from "./icons.js";
 import {
   newGame,
   newBudgetGame,
@@ -203,6 +203,7 @@ const cameraState = {
 };
 const mapCanvas = $("race-map");
 const paintMap = createRadar(mapCanvas, runner => updateCamera(runner));
+const paintInset = createCourseInset($("course-inset"));
 const showLiveCommentary = createLiveCommentary((runner, pair) => {
   if (pair) followPair(pair);
   else updateCamera(runner, cameraState.cam === "pack" ? "duel" : cameraState.cam, null);
@@ -283,6 +284,16 @@ quickFocus.className = "quick-focus";
 quickFocus.setAttribute("aria-label", "直播焦點馬匹");
 quickFocus.innerHTML = options;
 $("audio-controls").before(quickFocus);
+const paradeButtons = horses.map((horse, runner) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.style.setProperty("--silk", horse.color);
+  button.innerHTML = silk(horse.number) + '<b>' + pad(horse.number) +
+    '</b><span>' + horse.name + '</span><small></small>';
+  button.onclick = () => updateCamera(runner);
+  $("parade-field").append(button);
+  return button;
+});
 const orderButtons = horses.map((horse, i) => {
   const button = document.createElement("button");
   button.type = "button";
@@ -330,6 +341,8 @@ function updateCamera(horse = cameraState.selected, cam = cameraState.cam,
   cameraState.cam = cam;
   cameraState.ticketId = ticketId;
   const h = horses[horse];
+  $("hero-bib").style.setProperty("--silk", h.color);
+  paradeButtons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === horse)));
   $("hero-bib").textContent = pad(h.number);
   $("hero-name").textContent = h.name;
   $("hero-en").textContent = h.en.toUpperCase();
@@ -430,6 +443,7 @@ function quote() {
 }
 function pickMarket(key) {
   market = key;
+  $("pick").style.setProperty("--silk", horses[Number($("pick").value)].color);
   $("second-field").hidden = !twoRunnerMarket(market);
   $("pick-label").textContent = market === "exacta" ? "第一名" : "投注馬匹";
   $("second-label").textContent = market === "exacta" ? "第二名" : "配搭馬匹";
@@ -486,7 +500,7 @@ function ladder(order) {
           pad(j + 1) +
           '</em><span class="lane-colour" style="background:' +
           horses[i].color +
-          '"></span><b>' +
+          '">' + pad(horses[i].number) + '</span><b>' +
           horses[i].name +
           '</b><small data-gap="' +
           i +
@@ -566,7 +580,7 @@ function display() {
   renderMatch?.(game);
   $("player-card-button").hidden = !showMeetTools;
   $("player-card-button").disabled = !ready;
-  if (card) $("player-card-button").textContent = "六場心水卡 · " + card.points + " 分";
+  if (card) $("player-card-button").querySelector("span").textContent = "六場心水卡 · " + card.points + " 分";
   if (replay && (replay.raceNumber !== r.number || previousView.budgetAttempt !== game.budgetAttempt || !done)) leaveReplay();
   showReplayControls();
   $("balance").textContent = format(game.balance);
@@ -574,6 +588,15 @@ function display() {
   $("meet-number").textContent = "R" + pad(r.number);
   $("meet-distance").textContent = distanceLabel(courseLength(r));
   $("ground-label").textContent = surfaceOf(r).name;
+  $("ground-label").dataset.ground = surfaceOf(r).id;
+  $("parade-field").hidden = !opened || !!challenge;
+  if (!$("parade-field").hidden) {
+    paradeButtons.forEach((button, runner) => {
+      const price = odds(r, "win", [runner]).toFixed(1);
+      button.lastElementChild.textContent = price + "×";
+      button.setAttribute("aria-label", "跟拍 " + horses[runner].number + " 號" + horses[runner].name + "，獨贏 " + price + " 倍");
+    });
+  }
   $("ground-hint").hidden = surfaceOf(r).id !== "wet";
   $("meet-day-label").textContent = oval.name + (challenge ? " · " + challenge : budget || match ? "" : " · 第 " + format(day) + " 個賽日");
   $("meet-round-label").textContent = "第 " + round + "／" + racesPerMeet + " 場";
@@ -615,6 +638,7 @@ function display() {
       ? "賽事完成"
       : "賽事進行中";
   $("live-status").textContent = replay ? "REPLAY" : opened ? "PADDOCK" : done ? "RESULT" : "LIVE";
+  $("stage").dataset.phase = replay ? "replay" : r.phase;
   $("subject-label").textContent = replay ? "RACE REPLAY" : opened ? "亮相圈" : "TRACKING";
   $("refill").hidden = !(opened && !fixedWallet(game) && game.balance < 10 && !r.tickets.length && !activeCarry(game));
   renderCarry?.(game, ready && !busy);
@@ -845,6 +869,7 @@ function tick() {
   showLiveCommentary(r, snap, cameraState.selected, !!replay, cameraState.watchedTicket);
   showLatePick(r, snap, !!replay, ready && !busy);
   syncSound(snap);
+  paintInset(r, live || replay ? snap : null, cameraState.selected);
   drawRadar(snap);
 }
 $("closed").addEventListener("click", (e) => {

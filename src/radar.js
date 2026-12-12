@@ -2,7 +2,65 @@ import { courseOval, coursePoint, courseStart, LENGTH, raceOval } from "./course
 import { paradePoint, ringCentre, ringRadius } from "./parade.js";
 import { horses } from "./data.js";
 import { linePose } from "./racing-line.js";
-import { portraitPredictionView } from "./prediction-view.js";
+import { predictionView } from "./prediction-view.js";
+
+// Project the same centreline used for the race. Only the runner moves between ticks.
+export function createCourseInset(canvas) {
+  const ctx = canvas.getContext("2d");
+  const { width, height } = canvas;
+  let course, scale, offset, previousRace;
+  function point(metres) {
+    const { x, z } = coursePoint(metres, 0, course);
+    return [offset + z * scale, height / 2 + (x + course.radius) * scale];
+  }
+  function drawCourse(race) {
+    course = courseOval(race);
+    const { near, far, radius } = course;
+    scale = (width - 36) / (far - near + radius * 2);
+    offset = 18 - (near - radius) * scale;
+    const r = radius * scale;
+    const route = new Path2D();
+    route.roundRect(18, height / 2 - r, width - 36, r * 2, r);
+    const [startX, startY] = point(courseStart(race));
+    const [finishX, finishY] = point(LENGTH);
+    const racing = new Path2D();
+    racing.moveTo(startX, startY);
+    racing.arc(offset + near * scale, height / 2, r, -Math.PI / 2, -Math.PI * 1.5, true);
+    racing.lineTo(finishX, finishY);
+    const plate = document.createElement("canvas");
+    plate.width = width;
+    plate.height = height;
+    const pen = plate.getContext("2d");
+    pen.lineWidth = 6;
+    pen.strokeStyle = "#ffffff47";
+    pen.stroke(route);
+    pen.strokeStyle = "#d9f66b";
+    pen.stroke(racing);
+    pen.fillStyle = "#fff";
+    pen.fillRect(finishX - 2, finishY - 11, 4, 22);
+    pen.fillRect(startX - 2, startY - 7, 4, 14);
+    return plate;
+  }
+  let background;
+  return (race, frame, runner) => {
+    canvas.hidden = !frame || frame.t < 0 || !frame.remaining;
+    if (canvas.hidden || !canvas.clientWidth) return;
+    if (previousRace !== race) {
+      background = drawCourse(race);
+      previousRace = race;
+    }
+    const [x, y] = point(frame.ds[runner]);
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(background, 0, 0);
+    ctx.beginPath();
+    ctx.arc(x, y, 10, 0, 2 * Math.PI);
+    ctx.fillStyle = horses[runner].color;
+    ctx.fill();
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  };
+}
 
 // In a long field the runners fit along the long side of the display. All
 // positions use the same uniform scale, including the inside of the bend.
@@ -95,7 +153,8 @@ export function createRadar(canvas, onPick) {
       const bounds = el.getBoundingClientRect();
       if (bounds.height) bottom = Math.min(bottom,bounds.top-rect.top-radius-4);
     }
-    const prediction = portraitPredictionView(stage);
+    const prediction = predictionView(stage);
+    const clearWidth = prediction?.clearWidth ?? w;
     if (prediction) top = Math.max(top, prediction.top + radius);
     bottom = Math.max(bottom,top+1);
     const drawPath = (points, stroke, width, fill) => {
@@ -105,7 +164,7 @@ export function createRadar(canvas, onPick) {
       if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(); }
     };
     function courseProjection() {
-      const { first, last, project } = mapView(ds, w, h, top, bottom, oval);
+      const { first, last, project } = mapView(ds, clearWidth, h, top, bottom, oval);
       const at = (d, side) => project(coursePoint(d, side, oval));
       // Carry the rails past the frame edge even when all six are at the gate.
       const from = Math.floor((first - 120) / 10) * 10, to = last + 120;
@@ -143,7 +202,7 @@ export function createRadar(canvas, onPick) {
     }
     const runnerPoint = paradeTime === null ? courseProjection() : paradeProjection();
     const dots = ds.map((d,i) => runnerPoint(i,d));
-    labels = spreadLabels(dots, radius, w, top, bottom);
+    labels = spreadLabels(dots, radius, clearWidth, top, bottom);
     for (const [i,d] of ds.entries()) {
       const trail = [];
       for (let n = Math.max(start,d-18); n < d; n += 1.5) trail.push(runnerPoint(i,n));

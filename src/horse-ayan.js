@@ -59,13 +59,16 @@ function finishCoat(body, coat) {
     }
     const sock = 1 - THREE.MathUtils.smoothstep(sourcePoint.y, -1.90, -1.14);
     const muzzle = (1 - THREE.MathUtils.smoothstep(sourcePoint.x, -2.85, -2.50)) * 0.45;
-    color.copy(base).lerp(dark, Math.max(sock * 0.92, Math.min(1, maneWeight * 1.25), muzzle));
+    // Shade the underside in the bind pose so the coat follows the animation.
+    const height = (sourcePoint.y + REST_GROUND) * SCALE;
+    const tone = 0.74 + 0.34 * THREE.MathUtils.smoothstep(height, 0.7, 1.48);
+    color.copy(base).multiplyScalar(tone).lerp(dark, Math.max(sock * 0.92, Math.min(1, maneWeight * 1.25), muzzle));
     color.toArray(rgb, i * 3);
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
   material.vertexColors = true;
   material.color.set('#ffffff');
-  material.roughness = 0.69;
+  material.roughness = 0.49;
   body.geometry = geometry;
   body.material = material;
 }
