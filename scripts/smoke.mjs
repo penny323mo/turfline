@@ -142,6 +142,15 @@ try {
   }));
   await waitText(page, "#subject-label", "亮相圈");
   await waitText(page, "#start", "不投注開跑　▶");
+  await page.locator("#compare-horses").click();
+  assert.equal(await page.locator(".rating-bars strong").count(), 8);
+  assert.equal(await page.locator(".position-chart").count(), 0);
+  const pin = page.locator(".form-pin").nth(1);
+  await pin.click();
+  await page.locator(".form-pin[aria-pressed=true]").waitFor();
+  await pin.click();
+  await page.locator(".form-pin[aria-pressed=true]").waitFor({ state: "hidden" });
+  await page.locator("#close").click();
   const parade = page.locator("#parade-field button");
   assert.equal(await parade.count(), 6);
   await parade.nth(3).click();
@@ -395,6 +404,14 @@ try {
   await waitText(page, "#balance", expected);
   await waitText(page, "#hero-bib", "04");
   const pairReceipt = page.locator("#ticket-list .ticket").filter({ hasText: "連贏" });
+  await page.locator("#compare-result").click();
+  await waitText(page, "#dialog-title", "賽後拆局");
+  assert.equal(await page.locator(".position-chart circle").count(), 8);
+  assert.equal(await page.locator(".chart-replay button").count(), 4);
+  const compared = await page.locator(".horse-compare select").evaluateAll(items => items.map(el => Number(el.value)));
+  const finishes = await page.locator(".position-chart g text:last-child").allTextContents();
+  assert.deepEqual(finishes, compared.map(i => String(order.indexOf(i) + 1)));
+  await page.locator("#close").click();
   await pairReceipt.locator(".ticket-finish").filter({ hasText: "4 號第 " + (order.indexOf(3) + 1) +
     " 名 · 2 號第 " + (order.indexOf(1) + 1) + " 名" }).waitFor();
   await pairReceipt.getByRole("button").click();
@@ -605,6 +622,20 @@ try {
     await waitText(page, "#ticket-count", "0 張");
     assert(await page.locator("#challenge-card").isHidden());
     await exerciseBudget(page, challengeStart + 90000, expected);
+    await page.locator("#season-link").click();
+    await ready(page);
+    await waitText(page, "#balance", "1,000");
+    await page.locator("#season-panel").click();
+    await page.locator('[data-lead="1"]').click();
+    await page.locator('[data-double="2"]').click();
+    await page.locator('[data-double="2"][aria-pressed="true"]').waitFor();
+    await page.locator('[data-tab="1"]').click();
+    assert.equal(await page.locator(".season-table tbody tr").count(), 24);
+    await page.locator('[data-tab="0"]').click();
+    await page.locator("[data-season-back]").click();
+    await waitText(page, "#hero-name", "海風奏鳴");
+    assert.equal(await page.locator("#pick").inputValue(), "0");
+    await waitText(page, "#ticket-count", "0 張");
   }
   await page.locator('nav a[href*="studio.html"]').click();
   await page.waitForSelector("#stage[data-ready=true]", {

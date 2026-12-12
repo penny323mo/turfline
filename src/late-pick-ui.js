@@ -1,10 +1,11 @@
 import { horses } from "./data.js";
+import { fieldOf } from "./roster.js";
 import { courseLength, LENGTH } from "./course.js";
 import { bendPickDeadline, bendPickOpen, bendPickRewards, bendPickStart, latePickEnd, latePickForm, latePickOpen, latePickRewards, straightRemaining, trendSeconds } from "./late-pick.js";
 import { bendPickRank, leaderTimeAt, playbackSpeed, snapshotAt } from "./race.js";
 
-export function describeLatePick(pick, unit = "枚", checkpointRank = pick.checkpointRank) {
-  const label = horses[pick.runner].name + "（第 " + pick.rank + " 位時選中）";
+export function describeLatePick(pick, unit = "枚", checkpointRank = pick.checkpointRank, field = horses) {
+  const label = field[pick.runner].name + "（第 " + pick.rank + " 位時選中）";
   if (checkpointRank !== undefined) {
     const result = checkpointRank <= 2 ? " · 估中 " + (pick.paid === undefined ? "完場 " : "") +
       "+" + pick.reward + " " + unit : " · 未中";
@@ -34,7 +35,7 @@ export function createLatePick(onPick, unit = "枚", allowBend = true) {
     const button = document.createElement("button");
     button.type = "button";
     button.style.setProperty("--silk", horse.color);
-    button.innerHTML = '<span class="pick-horse"><b>' + horse.number + '</b>' + horse.name +
+    button.innerHTML = '<span class="pick-horse"><b>' + horse.number + '</b><span>' + horse.name + '</span>' +
       '</span><small class="pick-gap"></small><strong></strong><small class="pick-trend"></small>';
     button.onclick = async () => {
       const message = await onPick(i, Number(button.dataset.reward), button.dataset.kind === "bend");
@@ -45,6 +46,7 @@ export function createLatePick(onPick, unit = "枚", allowBend = true) {
   });
   let lastStatus;
   return (race, frame, replay, ready) => {
+    const horses = fieldOf(race);
     const pick = race.latePick;
     const straight = straightRemaining(race);
     const bend = allowBend && (pick?.kind === "bend" || (!pick && frame?.remaining > straight));
@@ -78,7 +80,7 @@ export function createLatePick(onPick, unit = "枚", allowBend = true) {
     let message;
     if (pick) {
       const rank = bend && frame.remaining <= straight ? bendPickRank(race) : undefined;
-      message = describeLatePick(pick, unit, rank);
+      message = describeLatePick(pick, unit, rank, horses);
     } else if (bend) {
       message = available ? "揀第 3–6 位追前二 · 距次席 · " + bendPickDeadline(race) + " 米截止"
         : frame.remaining > courseLength(race) - bendPickStart ? "跑過頭 " + bendPickStart + " 米開放 · 可留到直路揀頭馬"
@@ -95,6 +97,8 @@ export function createLatePick(onPick, unit = "枚", allowBend = true) {
     const previous = snapshotAt(race, frame.t - trendSeconds);
     for (const [rank, runner] of frame.order.entries()) {
       const button = buttons[runner];
+      const horseLabel = button.firstElementChild.lastElementChild;
+      if (horseLabel.textContent !== horses[runner].name) horseLabel.textContent = horses[runner].name;
       const reward = (bend ? bendPickRewards : latePickRewards)[rank];
       const chaseSecond = bend && reward > 0;
       const { gap, label, trend } = latePickForm(frame, previous, runner, chaseSecond ? frame.order[1] : undefined);

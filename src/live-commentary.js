@@ -1,9 +1,8 @@
 import { courseOval, LENGTH } from "./course.js";
-import { horses } from "./data.js";
+import { fieldOf } from "./roster.js";
 import { markets, snapshotAt, twoRunnerMarket } from "./race.js";
 import { chaseRival } from "./broadcast.js";
 
-const name = runner => horses[runner].name;
 
 const calls = [
   leader => "開閘！" + leader + "喺前面搶位。",
@@ -17,6 +16,7 @@ const calls = [
 ];
 
 function chaseStatus(race, frame, runner) {
+  const name = i => fieldOf(race)[i].name;
   const rank = frame.order.indexOf(runner);
   if (frame.ds[runner] >= LENGTH) return "第 " + (rank + 1) + " 名衝線";
   const rival = chaseRival(frame.order, rank);
@@ -96,6 +96,8 @@ export function createLiveCommentary(onFollow) {
       section = undefined;
       contender = undefined;
     }
+    const horses = fieldOf(race);
+    const name = i => horses[i].name;
     const d = frame.remaining;
     const oval = courseOval(race);
     const currentSection = d === 0 ? 5 : d <= 100 ? 4 : d <= 200 ? 3 : d <= oval.straight ? 2 : d <= LENGTH - oval.bendEntry ? 1 : 0;

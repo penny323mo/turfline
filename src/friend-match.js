@@ -1,8 +1,8 @@
 import { GATES, lockBendPick, lockLatePick, matchComplete, MATCH_RACES, MATCH_START, newGame,
   next, settle, start, wager } from "./race.js";
 
-export const validMatch = code => typeof code === "string" && /^v[12]-[a-f0-9]{12}$/.test(code);
-export const makeMatchCode = () => "v2-" + crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+export const validMatch = code => typeof code === "string" && /^v[123]-[a-f0-9]{12}$/.test(code);
+export const makeMatchCode = () => "v3-" + crypto.randomUUID().replaceAll("-", "").slice(0, 12);
 
 // Matching URLs recreate the same declared field and sealed result independently.
 function matchRandom(code, round, salt) {
@@ -17,7 +17,8 @@ function matchRandom(code, round, salt) {
 const fieldRandom = (code, round) => matchRandom(code, round, 0xd6c74291);
 export function newMatch(code) {
   if (!validMatch(code)) throw Error("對戰連結無效。");
-  return { ...newGame(fieldRandom(code, 1), 1, undefined, { surface: "good" }), matchCode: code, balance: MATCH_START };
+  return { ...newGame(fieldRandom(code, 1), 1, undefined, { surface: "good", legacy: !code.startsWith("v3-") }),
+    matchCode: code, balance: MATCH_START };
 }
 export function startMatch(game, now = Date.now()) {
   start(game, now, matchRandom(game.matchCode, game.race.number, 0x9bced35a));

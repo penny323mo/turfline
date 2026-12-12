@@ -104,20 +104,93 @@
 #match-board caption { text-align: left; color: var(--green); font-weight: 650; margin-bottom: 5px; }
 #match-board :is(th, td) { padding: 5px; border-top: 1px solid #455142; }
 #compare-horses { margin-top: 6px; font-weight: 650; }
-.horse-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.horse-compare section { min-width: 0; padding: 8px; border: 1px solid #44503f; border-top: 3px solid var(--silk); border-radius: 4px; }
-.horse-compare select { width: 100%; margin: 4px 0 8px; min-height: 42px; padding: 3px; }
+#dialog:has(#form-comparison) {
+  background: #101b1e;
+  border-color: #3a5156;
+  width: min(670px, calc(100% - 16px));
+  max-width: none;
+  max-height: 94dvh;
+  padding: 0 20px 16px;
+  font-variant-numeric: tabular-nums;
+}
+#dialog:has(#form-comparison) .dialog-head {
+  position: sticky; top: 0; z-index: 1; padding: 14px 0 8px;
+  background: #101b1e; border-bottom: 1px solid #304245;
+}
+#dialog #form-comparison { font-size: 13px; }
+.guide-track { font-size: 12px; color: #ccdcdf; margin: 0 0 10px; }
+.horse-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.horse-compare section {
+  min-width: 0; padding: 12px; border: 1px solid #324448; border-top: 3px solid var(--silk);
+  border-radius: 8px; display: flex; flex-direction: column;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--silk) 12%, #19262a), #152225 40%);
+}
+.horse-compare label { position: relative; }
+.horse-compare label::after {
+  content: ""; position: absolute; top: 17px; right: 10px; width: 7px; height: 7px;
+  border-right: 2px solid #c2d4d6; border-bottom: 2px solid #c2d4d6; transform: rotate(45deg); pointer-events: none;
+}
+.horse-compare select {
+  appearance: none; -webkit-appearance: none;
+  width: 100%; min-width: 0; height: 44px; padding: 4px 22px 4px 6px; font-weight: 700; font-size: 16px;
+  border: 1px solid #45575a; color: white; background-color: #101b1ee6; border-radius: 5px;
+}
+.guide-jockey, .horse-compare small, .guide-note { color: #b7cacc; font-size: 12px; }
+.guide-jockey { margin-top: 6px; }
+.guide-price { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; margin: 6px 0; }
+.guide-price strong { font: italic 700 34px/1.1 var(--display); color: var(--green); }
+.guide-price strong small { color: inherit; font-size: 19px; }
 .horse-compare dl { margin: 0 0 8px; }
-.horse-compare dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 5px; padding: 3px 0; }
-.horse-compare dt { color: var(--dim); }
+.horse-compare dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 4px; padding: 2px 0; }
+.horse-compare dt { color: #b4c4c6; }
 .horse-compare dd { margin: 0; font-weight: 700; }
-.horse-compare h3 { font-size: 13px; color: var(--green); }
-#dialog .horse-compare ul { list-style: none; padding: 0; margin: 6px 0; }
-#dialog .horse-compare li { padding: 4px 0; }
-.horse-compare small { display: block; color: #bfcbbb; }
-.horse-compare p { margin: 6px 0; }
-.form-bet { margin-top: 5px; width: 100%; }
-.form-bet:disabled { opacity: 0.6; }
+.rating-bars { padding: 6px 0; border-block: 1px solid #35474a; }
+.rating-bars div { display: grid; grid-template-columns: auto 1fr 2ch; gap: 8px; align-items: center; padding: 2px 0; }
+.rating-bars i, .rating-bars b { display: block; height: 5px; border-radius: 6px; background: #314548; }
+.rating-bars b { background: var(--silk); }
+.horse-compare h3 { margin: 12px 0 0; font-size: 13px; color: white; }
+#dialog .horse-compare ul { list-style: none; padding: 0; margin: 4px 0; }
+#dialog .horse-compare li { padding: 4px 0; margin: 0; font-size: 12px; }
+.horse-compare li small, .trip-review small { display: block; }
+.horse-compare p { margin: 4px 0; color: #b7cacc; }
+.horse-compare .runner-read { margin: 8px 0; color: var(--green); }
+.career-line { font-weight: 650; }
+.recent-five { display: flex; gap: 4px; min-height: 22px; margin: 5px 0; align-items: center; color: #b7cacc; }
+.recent-five b { background: #314346; color: white; min-width: 18px; width: 14%; text-align: center; border-radius: 4px; }
+.recent-five [data-place="1"] { background: #ffda84; color: #332707; }
+.recent-five [data-place="2"] { background: #ccdee5; color: #16212b; }
+.form-bet, .form-pin, #compare-result { width: 100%; min-height: 44px; font-weight: 650; border-radius: 5px; }
+.horse-form { flex: 1; margin-bottom: 8px; }
+.form-pin { color: #d2e0e3; }
+.form-pin[aria-pressed="true"], .favourite-star { color: #ffda84; }
+#compare-result { background: #273c40; margin: 6px 0 0; color: #d9f4f6; }
+.guide-note { margin: 12px 0 0; }
+.trip-review { padding: 8px 0; border-top: 1px solid #38494d; color: #ffda84; }
+.form-chart { margin-bottom: 12px; border-radius: 6px; background: #0b1416; padding: 4px; }
+.chart-key { display: flex; justify-content: space-around; padding: 5px 0 10px; font-weight: 650; }
+.chart-key span::before { content: ""; display: inline-block; width: 20px; margin: 0 6px 3px 0; border-top: 3px solid var(--silk); }
+.chart-key span + span::before { border-top-style: dashed; }
+.position-chart { width: 100%; height: auto; display: block; }
+.position-chart path { stroke: #263638; stroke-width: 1; }
+.position-chart polyline { fill: none; stroke: var(--silk); stroke-width: 2.3; }
+.position-chart g + g polyline { stroke-dasharray: 6 3; }
+.position-chart circle { fill: var(--silk); }
+.position-chart text { text-anchor: middle; fill: #060d10; font: bold 12px sans-serif; }
+.chart-replay { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+.chart-replay button { min-height: 44px; font-size: 12px; color: var(--green); background: #19282b; border-radius: 4px; }
+.chart-replay button:hover, #compare-result:hover { background: #324a4e; }
+@media (max-width: 520px) {
+  #dialog:has(#form-comparison) { padding: 0 9px 12px; }
+  #dialog #form-comparison, .horse-compare h3 { font-size: 12px; }
+  .horse-compare { gap: 6px; }
+  .horse-compare section { padding: 7px; }
+  .horse-compare select { padding-left: 4px; font-size: 14px; }
+  .guide-price { gap: 4px; }
+  .guide-price strong { font-size: 28px; }
+  .guide-jockey, .chart-replay button { font-size: 11px; }
+  .guide-track { font-size: 11px; }
+}
+
 .carry-panel {
   margin: 8px 16px 12px;
   padding: 12px;
@@ -1392,6 +1465,8 @@
 }
 .card-price:hover, .card-price:focus-visible { background: #404e32; }
 .form-guide { margin: 0 0 10px; color: #cad3c3; font-size: 11px; }
+.form-guide strong { margin-left: auto; color: var(--green); }
+.form-guide p { margin: 2px 0 5px; color: #b2c9ce; }
 .form-guide b { color: var(--dim); font-weight: 500; }
 .form-guide div { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 .form-guide div > span:first-child { padding-right: 4px; }
@@ -1664,3 +1739,102 @@
 #finish-nose { width: 17px; height: 17px; border: 2px solid #ffe6a0; border-radius: 50%;
   transform: translate(-50%,-50%); box-shadow: 0 0 0 1px #3c352e; }
 .stage[data-shot="radar"] :is(#finish-nose,#finish-guide) { display: none; }
+
+/* Season campaign */
+#season-link { color: #ffe0a2; border: 1px solid #6c5633; background: #322818; }
+#season-link svg { color: #ffd483; }
+#season-link:hover { background: #46361e; }
+#season-panel {
+  width: 100%; display: grid; align-items: center; grid-template-columns: auto auto 1fr auto auto;
+  gap: 18px; margin: 0 0 14px; padding: 12px 16px; border-radius: 9px; text-align: left;
+  border: 1px solid #3d5856; background: linear-gradient(105deg,#203c39,#14282c 58%,#1d3236);
+  font-variant-numeric: tabular-nums;
+}
+#season-panel:hover, #season-panel:focus-visible { border-color: #a5c8ad; }
+.season-emblem, .season-link, .season-mission, .season-cup { display: flex; align-items: center; gap: 7px; }
+.season-emblem { color: #ffd483; }
+.season-emblem svg { width: 32px; height: 32px; }
+.season-steps { display: flex; gap: 3px; margin-top: 6px; }
+.season-steps i { flex: 1; height: 4px; background: #ffffff26; border-radius: 1px; }
+.season-steps .past { background: #7db4ab; }
+.season-steps .now { background: #ffda84; }
+.season-intro strong { color: #ffe1a6; }
+.season-focus { border-left: 1px solid #476260; padding-left: 18px; }
+.season-focus small { display: block; color: #bccfce; }
+.season-total, .season-head strong { color: var(--green); font-weight: 700; }
+.season-link { font-weight: 700; }
+#dialog:has(#season-guide) {
+  background: #101b1e; border-color: #385252; width: min(650px, calc(100% - 16px));
+  max-width: none; max-height: 94dvh; padding: 0 19px 18px; font-variant-numeric: tabular-nums;
+}
+#dialog:has(#season-guide) .dialog-head {
+  position: sticky; top: 0; z-index: 1; padding: 12px 0 6px; background: #101b1e; border-bottom: 1px solid #304245;
+}
+#season-guide { font-size: 13px; }
+.season-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px; color: #b7cbcd; }
+.season-head strong { font-size: 17px; }
+#season-guide nav { display: grid; grid-template-columns: repeat(3,1fr); gap: 3px; margin-top: 10px; padding: 3px; background: #0a1214; border-radius: 7px; }
+#season-guide nav button { min-height: 40px; color: #bfd1d4; font-weight: 700; }
+#season-guide nav [aria-pressed=true] { border-radius: 5px; background: #2a4447; color: white; }
+#season-guide h3 { font-size: 15px; margin: 15px 0 4px; }
+#season-guide em { float: right; color: #ffda84; font-size: 13px; font-style: normal; }
+#season-guide p { color: #b4c5c8; font-size: 12px; margin: 5px 0 9px; }
+.season-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.season-grid button, .season-days > div {
+  min-width: 0; min-height: 55px; border-radius: 6px; border: 1px solid #34484b;
+  background: #19282c; padding: 8px; text-align: left;
+}
+.lead-grid button { display: flex; align-items: center; gap: 6px; }
+.lead-grid .silk { display: block; margin: 0; width: 29px; height: 30px; color: var(--silk); flex: none; }
+.lead-grid button > svg:last-child { color: var(--green); margin-left: auto; flex: none; }
+.season-grid small, .season-grid b { display: block; }
+.season-grid small { color: #acc4c5; font-size: 11px; }
+.season-grid button:hover:enabled { background: #263f43; }
+.season-grid button:disabled { opacity: 0.68; }
+.season-grid button[aria-pressed=true], .season-days .current {
+  opacity: 1; background: #263831; border-color: var(--green); box-shadow: 0 0 0 1px var(--green) inset;
+}
+.doubles-grid span, .season-days span { color: #fbdc99; font-size: 12px; font-weight: 700; }
+.doubles-grid b { margin: 2px 0; }
+.season-mission, .season-cup { margin: 12px 0; padding: 10px; color: #ffe2a8; background: #30291c; border-radius: 5px; }
+.season-action { width: 100%; min-height: 44px; border-radius: 6px; font-weight: 750; color: #192308; background: var(--green); }
+.season-badges { display: flex; gap: 5px; flex-wrap: wrap; }
+.season-badges span { padding: 5px 7px; border-radius: 5px; background: #1d2a2c; color: #a0b4ba; }
+.season-badges .earned { background: #46361e; color: #ffda84; }
+.badge-rules summary { padding: 5px 0; cursor: pointer; color: var(--green); }
+.season-table { width: 100%; border-collapse: collapse; text-align: right; }
+.season-table :is(th,td) { padding: 7px 4px; border-bottom: 1px solid #2b4042; }
+.season-table thead { color: #a7babb; }
+.season-table th:nth-child(2) { text-align: left; }
+.season-table i { display: inline-block; width: 6px; height: 12px; margin-right: 6px; vertical-align: middle; }
+.season-table .on-card { color: var(--green); background: #1a2d26; }
+@media (min-width: 1201px) and (max-width: 1360px) {
+  .game-modes { flex-wrap: wrap; }
+  .game-modes .challenge-link { padding: 6px; font-size: 12px; }
+}
+@media (max-width: 790px) {
+  #season-panel { grid-template-columns: 1fr auto; gap: 8px; padding: 10px 12px; font-size: 13px; }
+  .season-emblem { display: none; }
+  .season-intro { max-width: 160px; }
+  .season-focus { grid-area: 2 / 1; border: none; padding: 0; }
+  .season-total, .season-link { justify-self: end; font-size: 12px; }
+  .season-focus small { font-size: 11px; }
+}
+@media (max-width: 540px) {
+  #dialog:has(#season-guide) { padding: 0 10px 12px; }
+  .lead-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .lead-grid .silk { width: 22px; }
+  .season-grid button { padding: 6px; }
+  .season-grid { gap: 5px; }
+  .season-table, #season-guide nav button { font-size: 12px; }
+  .season-table :is(th,td) { padding: 6px 2px; }
+  .season-head strong { font-size: 14px; }
+  .season-head span { font-size: 11px; }
+}
+@media (max-width: 360px) {
+  #season-guide { font-size: 12px; }
+  .lead-grid button { gap: 3px; }
+  .lead-grid .silk { width: 18px; }
+  #season-panel { gap: 5px; padding: 8px; }
+  .doubles-grid small { font-size: 10px; }
+}

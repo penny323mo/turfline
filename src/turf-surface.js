@@ -15,11 +15,12 @@ function ease(t) {
   return u * u * (3 - 2 * u);
 }
 
-// Ease up in the wet turn, then gradually recover speed down the home straight.
+// Both slippery turf and a wide line cost ground on the bend.
 export function turfProgress(runner, position, ground) {
-  if (!ground.bendLoss) return position;
+  const loss = ground.bendLoss + (runner.bendCost ?? 0);
+  if (!loss) return position;
   const oval = courseOval(runner);
   const bank = ease((position - oval.bendEntry) / (oval.near - oval.bendEntry));
   const recovery = ease((position - oval.near) / (LENGTH - oval.near));
-  return position - ground.bendLoss * bank * (1 - recovery);
+  return position - loss * bank * (1 - recovery);
 }

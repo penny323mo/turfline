@@ -54,6 +54,7 @@
           </div>
         </div>
         <div class="game-modes" role="group" aria-label="遊戲模式">
+          <a class="challenge-link" id="season-link" href="?mode=season"><i data-icon="trophy"></i><span>賽季生涯</span></a>
           <a class="challenge-link" id="challenge-link" href="?challenge=daily">
             <i data-icon="calendar"></i><span>每日直路挑戰</span>
           </a>
@@ -67,6 +68,7 @@
           <span><strong>賽日積分</strong><small id="meet-round-label">第 1／6 場</small></span>
         </button>
       </div>
+      <button id="season-panel" type="button" aria-haspopup="dialog" hidden disabled></button>
       <section id="budget-panel" class="budget-panel" aria-labelledby="budget-title" hidden>
         <div><h2 id="budget-title">六場限額挑戰</h2><p id="budget-rules"></p></div>
         <p id="budget-status" role="status"></p>

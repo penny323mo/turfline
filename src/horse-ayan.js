@@ -47,6 +47,7 @@ function finishCoat(body, coat) {
   const geometry = body.geometry.clone(), material = body.material.clone();
   const pos = geometry.attributes.position, joints = geometry.attributes.skinIndex, weights = geometry.attributes.skinWeight;
   const base = new THREE.Color(coat), dark = new THREE.Color('#292321'), color = new THREE.Color();
+  const shading = new Float32Array(pos.count * 2);
   const rgb = new Float32Array(pos.count * 3), sourcePoint = new THREE.Vector3();
   const boneNames = body.skeleton.bones.map(bone => bone.name);
   for (let i = 0; i < pos.count; i++) {
@@ -62,8 +63,8 @@ function finishCoat(body, coat) {
     // Shade the underside in the bind pose so the coat follows the animation.
     const height = (sourcePoint.y + REST_GROUND) * SCALE;
     const tone = 0.74 + 0.34 * THREE.MathUtils.smoothstep(height, 0.7, 1.48);
-    color.copy(base).multiplyScalar(tone).lerp(dark, Math.max(sock * 0.92, Math.min(1, maneWeight * 1.25), muzzle));
-    color.toArray(rgb, i * 3);
+    shading[2 * i] = tone;
+    shading[2 * i + 1] = Math.max(sock * 0.92, Math.min(1, maneWeight * 1.25), muzzle);
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
   material.vertexColors = true;
@@ -71,6 +72,15 @@ function finishCoat(body, coat) {
   material.roughness = 0.49;
   body.geometry = geometry;
   body.material = material;
+  // Reuse the bind-pose shading, skeleton and vertex buffer when the field changes.
+  function setCoat(value) {
+    base.set(value);
+    for (let i = 0; i < pos.count; i++)
+      color.copy(base).multiplyScalar(shading[2*i]).lerp(dark, shading[2*i+1]).toArray(rgb, i*3);
+    geometry.attributes.color.needsUpdate = true;
+  }
+  setCoat(coat);
+  return setCoat;
 }
 
 export function makeAyanHorse(spec) {
@@ -93,7 +103,7 @@ export function makeAyanHorse(spec) {
   mixer.update(0);
   horse.updateMatrixWorld(true);
   const body = horse.getObjectByName('Object_11');
-  finishCoat(body, spec.coat);
+  const setCoat = finishCoat(body, spec.coat);
   horse.traverse(object => {
     if (!object.isMesh) return;
     object.castShadow = object.receiveShadow = true;
@@ -228,5 +238,5 @@ export function makeAyanHorse(spec) {
   function nosePosition(target) {
     return mount.localToWorld(target.copy(noseTip));
   }
-  return { group, nosePosition, update, walk, waitAt, restNose, seek, seekDistance, hoofPosition, get noseLead() { return noseLead; } };
+  return { group, setCoat, nosePosition, update, walk, waitAt, restNose, seek, seekDistance, hoofPosition, get noseLead() { return noseLead; } };
 }

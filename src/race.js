@@ -8,6 +8,9 @@ import { bendPickDeadline, bendPickOpen, bendPickRewards, bendPickStart, latePic
 import { conditionFrom, conditionWeight } from "./race-form.js";
 import { chooseSurface, surfaceOf, turfProgress } from "./turf-surface.js";
 import { activeCarry, sealCarry, settleCarry } from "./carry-ticket.js";
+import { applyRunningStyle, chargeBend, profiles, recentBoost, recordCareers, tripRating } from "./runner-profile.js";
+import { fieldOf, seasonField, startsFor } from "./roster.js";
+import { seasonBook, seasonComplete, seasonRaces, seasonStandings } from "./season.js";
 export { LENGTH } from "./course.js";
 export const RUN_OUT_SECONDS = 8;
 export const GATES = 3;
@@ -34,7 +37,7 @@ const bayWeights = [1.16, 1.08, 0.94, 1.08, 0.89, 0.92];
 function uniform() {
   return (crypto.getRandomValues(new Uint32Array(1))[0] + 0.5) / 4294967296;
 }
-function raceCard(number, rng, metres = metresForRace(number), { classic = false, condition,
+function raceCard(number, rng, metres = metresForRace(number), { classic = false, condition, history = [], legacy = false, season,
   venue = venueForRace(number), surface } = {}) {
   const pace = paceForRace(meetRound(number), meetNumber(number));
   const form = racePace({ pace });
@@ -43,8 +46,15 @@ function raceCard(number, rng, metres = metresForRace(number), { classic = false
   const dayForm = classic ? undefined : condition ?? conditionFrom(samples);
   const bay = !classic && venue === "bay";
   const ground = surfaceOf({ surface: classic ? "good" : surface ?? chooseSurface(samples) });
-  const weights = strengths.map((base, i) => base * form.weight[i] * aptitude[i] * (0.7 + 0.65 * samples[i]) *
-    conditionWeight(dayForm?.[i]) * (bay ? bayWeights[i] : 1) * ground.weight[i]);
+  const field = season && seasonField(meetNumber(number), season.number);
+  const runners = fieldOf({ field });
+  const ratings = !classic && !legacy && runners.map((horse, i) => ({
+    trip: tripRating(horse.profile ?? profiles[i], metres, pace),
+    form: recentBoost(field ? startsFor(history, { field }, i) : history, i),
+  }));
+  const weights = strengths.map((base, i) => (runners[i].strength ?? base) * form.weight[i] * aptitude[i] * (0.7 + 0.65 * samples[i]) *
+    conditionWeight(dayForm?.[i]) * (bay ? bayWeights[i] : 1) * ground.weight[i] *
+    (ratings ? (ratings[i].trip / 82) * (1 + ratings[i].form / 100) : 1));
   const total = weights.reduce((a, b) => a + b, 0);
   return {
     number,
@@ -52,6 +62,8 @@ function raceCard(number, rng, metres = metresForRace(number), { classic = false
     metres,
     ...(bay && { venue }),
     ...(dayForm && { condition: dayForm }),
+    ...(ratings && { ratings }),
+    ...(field && { field }),
     ...(ground.id === "wet" && { surface: ground.id }),
     pace,
     probabilities: weights.map((w) => w / total),
@@ -75,6 +87,20 @@ export function newGame(rng = uniform, raceNumber = 1, metres, options) {
 export function newBudgetGame(rng = uniform) {
   return { ...newGame(rng), budgetAttempt: 1, balance: BUDGET_START };
 }
+export function newSeasonGame(rng = uniform, number = 1) {
+  const season = { number, picks: {}, records: [] };
+  return { ...newGame(rng, 1, undefined, { season }), season };
+}
+export function startNextSeason(game, rng = uniform) {
+  if (!seasonComplete(game)) throw Error("跑完今季先可以開始新一季。");
+  const { number, records } = game.season;
+  const { points, level, missions, wins, badges } = seasonBook(game);
+  const nextGame = newSeasonGame(rng, number + 1);
+  nextGame.season.records = [...records, { number, points, title: level.name, missions, wins,
+    badges: badges.filter(([, earned]) => earned).map(([name]) => name), champion: seasonStandings(game)[0].id }];
+  delete game.meetPicks;
+  Object.assign(game, nextGame);
+}
 export function budgetComplete(game) {
   return !!game.budgetAttempt && game.race.number === racesPerMeet && game.race.phase === "settled";
 }
@@ -88,6 +114,7 @@ export function restartBudget(game, rng = uniform) {
   game.balance = BUDGET_START;
   game.race = raceCard(1, rng);
   game.history = [];
+  delete game.careers;
   delete game.meetPicks;
 }
 export function odds(race, market, picks) {
@@ -222,6 +249,10 @@ export function start(game, now = Date.now(), rng = uniform) {
   const race = game.race;
   const finishModel = game.dailyChallenge ? null : game.matchCode?.startsWith("v1-") ? legacyFinish : varyFinish;
   race.plan = drawPlan(race, rng, finishModel);
+  if (race.ratings && finishModel) {
+    applyRunningStyle(race.plan, race, rng);
+    chargeBend(race.plan, planRacingLines(race.plan, distance, runOutEnd(race)), race);
+  }
   const lines = planRacingLines(race.plan, distance, runOutEnd(race));
   race.plan.forEach((h, i) => {
     h.line = lines[i];
@@ -245,7 +276,8 @@ export function runOutEnd(race) {
 // Integral of a smooth deceleration from the runner's exact line speed to zero.
 function lineSpeed(h) {
   const ground = surfaceOf(h);
-  return courseLength(h) * ground.lineFactor / (h.finish * ground.normalisation);
+  const factor = h.ramp ? 1 - Math.exp(-1 / h.ramp) : ground.lineFactor;
+  return courseLength(h) * factor / (h.finish * (h.normalisation ?? ground.normalisation));
 }
 // Runners finishing with a stronger surge ease off later. The bounded term
 // has zero slope at either end and keeps every deceleration monotonic.
@@ -290,8 +322,9 @@ export function distance(h, t) {
   }
   const u = t / h.finish;
   const ground = surfaceOf(h);
-  const acceleration = ground.ramp * (1 - Math.exp(-u / ground.ramp));
-  const start = (u - acceleration) / ground.normalisation;
+  const ramp = h.ramp ?? ground.ramp;
+  const acceleration = ramp * (1 - Math.exp(-u / ramp));
+  const start = (u - acceleration) / (h.normalisation ?? ground.normalisation);
   const wave = Math.sin(Math.PI * u);
   const stretch = ((h.stretch ?? 0) + (h.drive ?? 0) * (u - 0.81) / 0.19) * stretchWeight(u);
   const position = courseStart(h) + courseLength(h) *
@@ -394,8 +427,10 @@ export function settle(game, now = Date.now()) {
   game.balance += totals.paid + (fixedWallet(game) ? 0 : pick?.paid ?? 0);
   const last400 = LENGTH - 400;
   const before = snapshotAt(r, leaderTimeAt(r.plan, last400)).order;
+  if (!game.season) recordCareers(game, order);
   game.history.unshift({
     number: r.number,
+    ...(r.field && { field: r.field.slice() }),
     name: r.name,
     metres: courseLength(r),
     ...(r.venue && { venue: r.venue }),
@@ -412,16 +447,18 @@ export function settle(game, now = Date.now()) {
     ...(carry && { carry }),
     ...(r.latePick && { latePick: { ...r.latePick } }),
   });
-  game.history = game.history.slice(0, 20);
+  game.history = game.history.slice(0, game.season ? seasonRaces : 20);
   return true;
 }
 export function next(game, rng = uniform) {
   if (game.race.phase !== "settled") throw Error("請等待今場賽事完成。");
   if (budgetComplete(game)) throw Error("限額挑戰已完成，可以開新一局。");
+  if (seasonComplete(game)) throw Error("本季已完結，請查看賽季總結。");
   if (matchComplete(game)) throw Error("三場對戰已完成。");
   const number = game.race.number + 1;
   const condition = meetRound(number) === 1 ? undefined : game.race.condition;
-  game.race = raceCard(number, rng, undefined, { condition, surface: game.matchCode ? "good" : undefined });
+  game.race = raceCard(number, rng, undefined, { condition, history: game.history, season: game.season,
+    legacy: game.matchCode && !game.matchCode.startsWith("v3-"), surface: game.matchCode ? "good" : undefined });
 }
 export function refill(game) {
   if (game.matchCode) throw Error("好友對戰唔可以補充代幣。");

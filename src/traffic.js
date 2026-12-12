@@ -3,6 +3,7 @@ import { laneX } from "./data.js";
 import { sweep } from "./racing-line.js";
 
 const tracks = [-9, -7.5, -6, -4, -2, 0, 2, 4, 6, 8];
+export const innerLine = tracks[0];
 const courseStations = [22, 102, 182, 262, 342, 422, 502, 582, 662, 742, 822, 902, 982, 1062, 1142, 1400];
 const step = 0.25;
 
@@ -13,7 +14,7 @@ function edgeCost(a, b, start, end, traffic, oval) {
   // clear view ahead matters more, and a change of course carries a cost.
   const inBend = Math.max(0, Math.min(end, oval.near) - Math.max(start, oval.bendEntry));
   const approach = Math.max(0, Math.min(end, oval.bendEntry) - start);
-  let cost = ((a + b) / 2 + 9) * (inBend + 0.42 * approach) / oval.radius + 0.30 * shift + 0.055 * shift * shift;
+  let cost = ((a + b) / 2 - innerLine) * (inBend + 0.42 * approach) / oval.radius + 0.30 * shift + 0.055 * shift * shift;
   for (const frame of traffic) {
     const x = a + (b - a) * frame.blend;
     for (const other of frame.nearby) {

@@ -1,4 +1,5 @@
 import { horses } from "./data.js";
+import { fieldOf } from "./roster.js";
 import { courseLength, courseOval, venueForRace } from "./course.js";
 import { canSelectMeetRound, meetRound, playerCard, racesPerMeet } from "./meet.js";
 import { odds, styles } from "./race.js";
@@ -45,6 +46,7 @@ export function mountMeetCard(panel, onChoose) {
     gameState = game;
     selectedDay = day;
     const { race } = game;
+    const horses = fieldOf(game.history.find(r => r.number === (day - 1) * racesPerMeet + 1) ?? race);
     const { rounds, points, net } = playerCard(game, day);
     const editable = rounds.filter(entry => canSelectMeetRound(race, entry.number));
     if (!editable.some(entry => entry.number === target)) target = editable[0]?.number;
@@ -88,6 +90,7 @@ export function mountMeetCard(panel, onChoose) {
     feedback.textContent = selected == null ? "第 " + round + " 場未選心水" :
       (current ? "第 " + round + " 場心水" : "已預排第 " + round + " 場") + " · " + horses[selected].name;
     buttons.forEach((button, runner) => {
+      button.firstElementChild.textContent = horses[runner].number + " " + horses[runner].name;
       const used = rounds.find(entry => entry.number !== target && entry.runner === runner);
       button.disabled = !!used;
       button.setAttribute("aria-pressed", String(selected === runner));

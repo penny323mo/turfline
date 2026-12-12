@@ -154,7 +154,7 @@ test("the live trend compares the same rivals through a change of leader", () =>
 test("a bend prediction shares the straight pick's chance and pays against position at the bend exit", () => {
   const game = newGame(midpointRoll);
   // Third at 12 s, second on the bend exit, then fourth at the post.
-  start(game, 1000, seeded(94));
+  start(game, 1000, seeded(1592309691));
   const race = game.race;
   const straight = raceMoments(race)[1];
   const now = race.anchor + 12000;
@@ -197,7 +197,7 @@ test("the budget permits six races even at zero, keeps predictions as points and
   for (let round = 1; round <= 6; round++) {
     assert.equal(game.race.number, round);
     assert.throws(() => refill(game), /唔可以補充/);
-    start(game, 1000, seeded(94));
+    start(game, 1000, seeded(1592309691));
     if (round === 1) lockBendPick(game, 0, 25, game.race.anchor + 12000);
     assert.equal(settle(game, 120000), true);
     assert.equal(game.balance, 0);

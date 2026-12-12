@@ -12,17 +12,17 @@ export const liveCameras = [...cameras,
 ];
 const viewKey = "turfline.spectator-view";
 
-export function readView() {
+export function readView(season = false) {
   try {
-    const view = JSON.parse(sessionStorage.getItem(viewKey));
+    const view = JSON.parse(sessionStorage.getItem(season ? viewKey + ".season" : viewKey));
     if (Number.isInteger(view?.horse) && horses[view.horse] && liveCameras.some((c) => c.id === view.cam))
       return view;
   } catch { /* Storage can be unavailable in private or sandboxed tabs. */ }
   return { horse: 0, cam: "track" };
 }
 
-export function saveView(horse, cam, ticket) {
-  try { sessionStorage.setItem(viewKey, JSON.stringify({ horse, cam, ticket })); }
+export function saveView(horse, cam, ticket, season = false) {
+  try { sessionStorage.setItem(season ? viewKey + ".season" : viewKey, JSON.stringify({ horse, cam, ticket })); }
   catch { /* Camera controls still work in memory. */ }
 }
 

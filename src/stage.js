@@ -116,7 +116,7 @@ export async function startStage(canvas, state, refresh) {
     scene.fog.color.set(oval === bayOval ? '#a9d4e0' : '#bed6e2');
   }
   showLandscape();
-  let actors = horses.map(makeAyanHorse);
+  let actors = (state.field ?? horses).map(makeAyanHorse);
   const loadedActors = new Map([[makeAyanHorse, actors]]);
   const adjustDetail = software ? await import("./horse-detail.js")
     .then(module => module.prepareHorseDetail(actors))
@@ -572,6 +572,10 @@ export async function startStage(canvas, state, refresh) {
   draw();
   renderer.setAnimationLoop(render);
   return {
+    setField(field) {
+      actors.forEach((actor, i) => actor.setCoat?.(field[i].coat));
+      cut = true;
+    },
     async setCourse(next) {
       wanted = next;
       if (next === oval) return;

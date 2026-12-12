@@ -4,7 +4,7 @@ import { fixedWallet, odds, requireStake, returns } from "./race.js";
 const sameFirst = (game, ticket) => game.race.number === ticket.first.number;
 const sameSecond = (game, ticket) => game.race.number === ticket.first.number + 1;
 export const activeCarry = game => ["first", "offer", "second"].includes(game.carry?.status);
-export const canOpenCarry = game => !game.dailyChallenge && !fixedWallet(game) &&
+export const canOpenCarry = game => !game.dailyChallenge && !game.season && !fixedWallet(game) &&
   game.race.phase === "open" && meetRound(game.race.number) < racesPerMeet && !activeCarry(game);
 
 export function carryLeg(game) {

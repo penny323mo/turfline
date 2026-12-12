@@ -1,8 +1,8 @@
-import { horses } from "./data.js";
+import { fieldOf } from "./roster.js";
 import { checkpoints, raceMoments } from "./race-moments.js";
 import { icon } from "./icons.js";
 
-function raceCall(moments, index, t) {
+function raceCall(moments, index, t, horses) {
   if (index < 0) return t < 0 ? "六駒就位，等候開閘。" : "馬群出閘，開始爭位。";
   const { leader, second, gap } = moments[index];
   const name = horses[leader].name;
@@ -44,7 +44,8 @@ export function createRaceReport(onReplay, formatTime) {
     if (lastPlan === race.plan && lastKey === key) return;
     lastPlan = race.plan;
     lastKey = key;
-    let report = raceCall(moments, index, t);
+    const horses = fieldOf(race);
+    let report = raceCall(moments, index, t, horses);
     if (clip > index) {
       report = checkpoints[clip].label + " · " + horses[moments[clip].leader].name + "跟拍重播";
     } else if (index >= 0) {

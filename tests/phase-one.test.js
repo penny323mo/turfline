@@ -87,7 +87,7 @@ test("a v1 invitation still produces the original closing times and stretch move
 });
 
 test("friend receipts reconstruct stakes, payouts and both predictions from the shared race", () => {
-  assert.match(makeMatchCode(), /^v2-/);
+  assert.match(makeMatchCode(), /^v3-/);
   const code = "v2-123456789abc";
   const game = newMatch(code);
   for (let i = 0; i < 3; i++) {
