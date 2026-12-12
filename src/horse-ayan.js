@@ -17,10 +17,22 @@ const collections = [0, 0.25, 0.5, 0.75, 1];
 let assetPromise;
 let asset;
 
+async function loadModel(url) {
+  const loader = new GLTFLoader();
+  try {
+    return await loader.loadAsync(url);
+  } catch (error) {
+    // A dropped request should not force the whole race into 2D.
+    if (!/^https?:/i.test(url)) throw error;
+    const retry = new URL(url);
+    retry.searchParams.set('retry', '1');
+    return loader.loadAsync(retry.href);
+  }
+}
 
 export async function loadAyanHorse(url = new URL('models/horse-ayan.glb', document.baseURI).href) {
   if (!assetPromise) {
-    assetPromise = new GLTFLoader().loadAsync(url).then(gltf => {
+    assetPromise = loadModel(url).then(gltf => {
       const stride = THREE.AnimationClip.findByName(gltf.animations, 'metarigAction.003');
       if (!stride) throw new Error('Ayan running animation is missing');
       // Preserve the authored standing pose for fitting tack and waiting in the gate.

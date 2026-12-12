@@ -187,7 +187,12 @@ try {
   // Exercise the same wallet across WebGL and the supported live-radar fallback.
   const dual = process.env.TURFLINE_DUAL_3D === "1";
   let treeRequests = 0;
+  let horseRequests = 0;
   if (dual) {
+    await peer.route("**/horse-ayan.glb*", route => {
+      horseRequests++;
+      return horseRequests === 1 ? route.abort("connectionreset") : route.continue();
+    });
     await peer.route("**/scenery-oak.glb*", route => {
       treeRequests++;
       return route.abort();
@@ -202,7 +207,10 @@ try {
     });
   await peer.goto(base);
   await ready(peer, dual ? "3d" : "2d");
-  if (dual) assert.equal(treeRequests, 2, "Retry the tree model once, then keep racing in 3D");
+  if (dual) {
+    assert.equal(horseRequests, 2, "Recover from one dropped horse model request in 3D");
+    assert.equal(treeRequests, 2, "Retry the tree model once, then keep racing in 3D");
+  }
   await peer.locator("#player-card-button").click();
   await peer.locator(".card-runners button").nth(4).click();
   await waitText(peer, ".card-feedback", "第 1 場心水 · 紫夜追影");
