@@ -31,11 +31,26 @@ export function cameraShot(mode, distance, hasRace = true, start = 0, oval = rac
   if (mode === "duel" && !hasRace) return "pack";
   if (mode !== "auto") return mode;
   if (distance - start < 110) return "track";
-  if (distance < oval.bendEntry + 400 - raceOval.bendEntry) return "pack";
+  if (distance < Math.min(start + 315, oval.bendEntry + 50)) return "pack";
   if (distance < oval.near - 70) return "tele";
-  if (distance < (oval === raceOval ? 860 : oval.near + 45)) return "aerial";
-  if (distance < LENGTH - 180) return "pack";
+  if (distance < oval.near + 24) return "aerial";
+  if (distance < LENGTH - 320) return "track";
+  if (distance < LENGTH - 265) return "rider";
+  if (distance < LENGTH - 180) return "tele";
   return "track";
+}
+
+// Metres on the course, rather than wall time, determine the sweep from the
+// horse's flank to a pursuit shot and back. A replay seek lands on the same lens.
+export function trackingLens(d, start, oval) {
+  const ease = x => x < 0 ? 0 : x > 1 ? 1 : x*x*(3-2*x);
+  const sweep = (from, to) => ease((d - from)/55) * ease((to - d)/63);
+  const pursuit = Math.max(sweep(start + 45, start + 191), sweep(oval.bendEntry + 28, oval.near - 22));
+  const drive = ease((d - (LENGTH - 280))/215);
+  const angle = 0.38 + 0.13 * Math.sin((d - start) / 57) - pursuit * 1.58 - drive * 0.25;
+  const radius = 6.2 + pursuit * 0.7 - drive * 0.48;
+  return { width: radius * Math.cos(angle), forward: radius * Math.sin(angle),
+    height: 1.58 + pursuit * 0.52 - drive * 0.32 };
 }
 
 export function raceShot(mode, frame, runner) {
@@ -65,10 +80,10 @@ export function fieldCamera(runners, aspect, tight = false) {
   const dx = (maxX - minX) / 2;
   const dy = 1.55;
   const dz = (maxZ - minZ) / 2;
-  const fov = 38, tangent = Math.tan(fov * Math.PI / 360);
+  const fov = tight ? 19 : 38, tangent = Math.tan(fov * Math.PI / 360);
   // Keep the down-track view when the available rectangle is nearly square.
   const portrait = aspect < (tight ? 1.18 : 1);
-  const backX = portrait ? 0 : -0.8;
+  const backX = portrait ? 0 : tight ? -0.959 : -0.8;
   const backZ = portrait ? -0.35 : 0;
   const backY = Math.sqrt(1 - backX ** 2 - backZ ** 2);
   const along = portrait ? dz : dx;

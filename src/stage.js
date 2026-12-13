@@ -2,10 +2,11 @@ import * as THREE from "three";
 import { createLandscape } from "./landscape.js";
 import { loadAyanHorse, makeAyanHorse } from "./horse-ayan.js";
 import { horses, duration, laneX } from "./data.js";
-import { raceShot, chaseRival, fieldCamera, tracksideSide } from "./broadcast.js";
+import { raceShot, chaseRival, fieldCamera, tracksideSide, trackingLens } from "./broadcast.js";
 import { predictionView } from "./prediction-view.js";
 import { bayOval, bendLean, coursePoint, LENGTH, raceOval } from "./course.js";
 import { linePose, racingDistance } from "./racing-line.js";
+import { turfKick } from "./turf-kick.js";
 
 import { paradePoint, ringCentre } from "./parade.js";
 import { makeParadeRing } from "./parade-ring.js";
@@ -46,11 +47,11 @@ export async function startStage(canvas, state, refresh) {
         gl.getParameter(driver.UNMASKED_RENDERER_WEBGL),
       ),
   );
-  renderer.setPixelRatio(software ? 0.7 : Math.min(devicePixelRatio || 1, 1.65));
+  renderer.setPixelRatio(software ? 0.7 : Math.min(devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.03;
+  renderer.toneMappingExposure = 0.96;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#bdd9df");
   scene.fog = new THREE.FogExp2("#c6d5cc", 0.0085);
@@ -74,11 +75,11 @@ export async function startStage(canvas, state, refresh) {
   let oval = state.oval ?? raceOval, wanted = oval;
   const initialLandscape = prepareLandscape(oval, ring);
   if (ring) scene.add(ring);
-  const hemi = new THREE.HemisphereLight(0xdcecfe, 0xb6b39d, 1.2);
-  const sun = new THREE.DirectionalLight(0xffedcf, 2.8);
+  const hemi = new THREE.HemisphereLight(0xd6e5ff, 0x9c9370, 1.05);
+  const sun = new THREE.DirectionalLight(0xffe1b4, 3.35);
   sun.castShadow = true;
   const shadowSize = Math.min(innerWidth, innerHeight) < 650
-      ? 1024
+      ? 1536
       : 2048;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
   Object.assign(sun.shadow.camera, {
@@ -91,10 +92,11 @@ export async function startStage(canvas, state, refresh) {
   });
   sun.shadow.normalBias = 0.018;
   sun.shadow.bias = -0.00035;
+  sun.shadow.radius = 2.4;
   scene.add(hemi, sun, sun.target);
   // Soft sky bounce models the unlit flank as horses turn through the bend.
   if (!software) {
-    const bounce = new THREE.DirectionalLight(0xc0ddff, 0.92);
+    const bounce = new THREE.DirectionalLight(0xb3d6ff, 0.68);
     bounce.position.set(22, 7, -12);
     scene.add(bounce);
   }
@@ -105,7 +107,7 @@ export async function startStage(canvas, state, refresh) {
       texture.mapping = THREE.EquirectangularReflectionMapping;
       scene.background = texture;
       if (!software) scene.environment = texture;
-      scene.environmentIntensity = 0.43;
+      scene.environmentIntensity = 0.31;
       scene.backgroundIntensity = 1.04;
       scene.backgroundRotation.y = 1.2;
       scene.environmentRotation.y = 1.2;
@@ -113,7 +115,7 @@ export async function startStage(canvas, state, refresh) {
   let [scenery] = await Promise.all([initialLandscape, sky, loadAyanHorse()]);
   function showLandscape() {
     scene.add(scenery.land.group);
-    scene.fog.color.set(oval === bayOval ? '#a9d4e0' : '#bed6e2');
+    scene.fog.color.set(oval === bayOval ? '#a0bbc5' : '#d0c5b3');
   }
   showLandscape();
   let actors = (state.field ?? horses).map(makeAyanHorse);
@@ -132,22 +134,22 @@ export async function startStage(canvas, state, refresh) {
   const localView = new THREE.Frustum(), localProjection = new THREE.Matrix4();
   const mountedBounds = new THREE.Sphere(new THREE.Vector3(), mountedViewBounds.radius);
   const field = actors.map(() => ({ x: 0, z: 0, angle: 0, lean: 0 }));
-  // Projected contact patches keep the horses grounded without a second
-  // scene-wide geometry pass on software WebGL.
+  const kick = onRaceCourse && !software ? turfKick(scene, actors.length) : null;
+  // Soft contact occlusion below the belly complements the long sun shadow.
   const patches = [];
-  if (software) {
+  {
     const stamp = document.createElement("canvas");
     stamp.width = stamp.height = 64;
     const ctx = stamp.getContext("2d");
     const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gradient.addColorStop(0, "rgba(35,32,23,.45)");
+    gradient.addColorStop(0, "rgba(22,20,13,.58)");
     gradient.addColorStop(1, "rgba(35,32,23,0)");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 64, 64);
     const material = new THREE.MeshBasicMaterial({
       map: new THREE.CanvasTexture(stamp), transparent: true, depthWrite: false,
     });
-    const plane = new THREE.PlaneGeometry(1.7, 3.2).rotateX(-Math.PI / 2);
+    const plane = new THREE.PlaneGeometry(1.55, 3.4).rotateX(-Math.PI / 2);
     for (let i = 0; i < actors.length; i++) {
       const patch = new THREE.Mesh(plane, material);
       patches.push(patch);
@@ -234,7 +236,7 @@ export async function startStage(canvas, state, refresh) {
     markerPoint.y = 2.8;
     markerPoint.project(camera);
     marker.style.left = (markerPoint.x + 1) * 50 + "%";
-    marker.style.top = (1 - markerPoint.y) * 50 + "%";
+    marker.style.top = "max(20px, " + (1 - markerPoint.y) * 50 + "%)";
   }
   function place(dt) {
     const t = state.time;
@@ -281,25 +283,28 @@ export async function startStage(canvas, state, refresh) {
       if (parade) actors[i].walk(pt.metres);
       else if (race && race.t < 0) actors[i].waitAt(race.t);
       else if (race)
-        actors[i].seekDistance(racingDistance(runner, i, d), race.t > 0, racingDistance(runner, i, race.stops[i]), lean, pt.curvature, runner.leadChanges);
+        actors[i].seekDistance(racingDistance(runner, i, d), race.t > 0, racingDistance(runner, i, race.stops[i]),
+          lean, pt.curvature, runner.leadChanges, THREE.MathUtils.smoothstep(d, LENGTH - 400, LENGTH - 80) *
+            (1 - THREE.MathUtils.smoothstep(d, LENGTH, LENGTH + 45)));
       else if (actors[i].seek && cut) actors[i].seek(t + i * 0.147, true, 15.7);
       else actors[i].update(dt, true, 15.7);
       if (race) g.position.z = -(race.t < 0 ? actors[i].restNose : actors[i].noseLead);
       frame.localToWorld(runnerPositions[i].copy(g.position));
-      if (software) {
-        patches[i].position.copy(runnerPositions[i]);
-        patches[i].position.y = 0.012;
-        patches[i].rotation.y = pt.heading;
-      }
+      patches[i].position.copy(runnerPositions[i]);
+      patches[i].position.y = 0.012;
+      patches[i].rotation.y = pt.heading;
+      patches[i].visible = frame.visible;
     }
+    kick?.(state.studyMode || crossing || photoPair ? null : race, field, runnerPositions, state.wet);
     const cameraDistance = rival !== undefined ? (z + race.ds[rival]) / 2
       : shot === "pack" && race ? (Math.min(...race.ds) + Math.max(...race.ds)) / 2 : z;
     const axis = parade ? (shot === "pack" ? ringCentre : paradePoint(state.selected,paradeTime)) : onRaceCourse ? coursePoint(cameraDistance, 0, oval) : { x: 0, z: cameraDistance, heading: 0 };
     cameraFrame.makeRotationY(axis.heading).setPosition(axis.x, 0, axis.z);
     inverseFrame.copy(cameraFrame).invert();
     focus.copy(runnerPositions[state.selected]).applyMatrix4(inverseFrame);
-    let unobstructed = crossing || state.studyMode ? null : clearFrame;
-    if (shot === "duel" && !unobstructed && canvasBox.contains(orderStrip)) {
+    const clean = canvasBox.classList.contains("cinema");
+    let unobstructed = crossing || state.studyMode || clean ? null : clearFrame;
+    if (shot === "duel" && !clean && !unobstructed && canvasBox.contains(orderStrip)) {
       const { top: origin, width, height } = canvasBox.getBoundingClientRect();
       const headerBottom = width < height && canvasBox.contains(predictionPanel) && !predictionPanel.hidden
         ? predictionPanel.getBoundingClientRect().bottom : orderStrip.getBoundingClientRect().bottom;
@@ -353,23 +358,25 @@ export async function startStage(canvas, state, refresh) {
       const side = race && z - start > 18 ? tracksideSide(race.plan, state.selected, race.t, screenWidthBias) : -1;
       if (side !== lastTrackSide) cut = true;
       lastTrackSide = side;
-      const cameraWidth = 5.95 * screenWidthBias;
-      let height = Math.max(1.78, 7.7 / Math.max(1.6, 11 - side * focus.x)) * screenWidthBias;
+      const lens = race && !state.studyMode && !photoPair ? trackingLens(z, start, oval) : null;
+      const cameraWidth = (lens?.width ?? 5.95) * screenWidthBias;
+      const forward = (lens?.forward ?? 2.7) * screenWidthBias;
+      let height = (lens?.height ?? 1.78) * screenWidthBias;
       if (parade) {
-        height = 2.62 * screenWidthBias;
-        fov = 30;
+        height = 2.22 * screenWidthBias;
+        fov = 28;
       }
-      if (race?.plan[state.selected].line && z > 18) {
+      if (race?.plan[state.selected].line && z - start > 18) {
         for (const [i,p] of runnerPositions.entries()) {
           if (i === state.selected) continue;
           look.copy(p).applyMatrix4(inverseFrame).sub(focus);
           const fraction = side * look.x / cameraWidth;
           if (fraction <= 0 || fraction >= 1.1) continue;
-          const gap = Math.abs(look.z - fraction * 2.7 * screenWidthBias);
+          const gap = Math.abs(look.z - fraction * forward);
           const cover = (1 - THREE.MathUtils.smoothstep(gap, 1.3, 4.5)) *
             (1 - THREE.MathUtils.smoothstep(fraction, 0.85, 1.1));
-          const clearHeight = Math.min(8.5 * screenWidthBias, 0.35 + 2.4 / Math.max(0.15, fraction));
-          height = Math.max(height, THREE.MathUtils.lerp(1.78 * screenWidthBias, clearHeight, cover));
+          const clearHeight = Math.min(5.2 * screenWidthBias, 0.35 + 2.4 / Math.max(0.15, fraction));
+          height = Math.max(height, THREE.MathUtils.lerp((lens?.height ?? 1.78) * screenWidthBias, clearHeight, cover));
         }
       }
       eye
@@ -378,11 +385,11 @@ export async function startStage(canvas, state, refresh) {
           new THREE.Vector3(
             side * cameraWidth,
             height,
-            2.7 * screenWidthBias,
+            forward,
           ),
         );
-      look.copy(focus).add(new THREE.Vector3(-side * 0.2, 1.2, 0.38));
-      if (race && z < 18) {
+      look.copy(focus).add(new THREE.Vector3(-side * 0.1, 1.14, lens ? 0.43 : 0.27));
+      if (race && z - start < 18) {
         const gateView = 1 - THREE.MathUtils.smoothstep(z - start, 2, 18);
         eye.lerp(new THREE.Vector3(-10 * screenWidthBias, 3.7, 13), gateView);
         look.lerp(new THREE.Vector3(focus.x * 0.68, 1.5, -0.7), gateView);
@@ -397,7 +404,7 @@ export async function startStage(canvas, state, refresh) {
       look.x -= 1.60 * Math.tan(field[state.selected].lean);
       look.y += 1.63;
       look.z += 0.58;
-      eye.set(look.x+side*2.45*width,look.y+0.58*width,look.z+0.70*width);
+      eye.set(look.x+side*2.60*width,look.y+0.15*width,look.z+0.92*width);
       fov = 35;
     } else if (shot === "aerial") {
       eye
@@ -406,16 +413,16 @@ export async function startStage(canvas, state, refresh) {
       look.copy(focus).add(new THREE.Vector3(0.4, 0.65, -0.2));
       fov = 46;
     } else {
-      eye.copy(focus).add(new THREE.Vector3(-9.5, 3.5, 18 * screenWidthBias));
-      look.copy(focus).add(new THREE.Vector3(0.4, 1.28, -0.5));
-      fov = 17.4;
+      eye.copy(focus).add(new THREE.Vector3(-7.8, 2.48, 17 * screenWidthBias));
+      look.copy(focus).add(new THREE.Vector3(0.35, 1.12, -0.25));
+      fov = 11.8;
     }
     scene.fog.density = fogDensity;
     const wet = !!state.wet;
     scenery.land.setWet(wet);
-    sun.intensity = wet ? 1.8 : 2.8;
-    sun.color.setHex(wet ? 0xe0ecff : 0xffedcf);
-    scene.backgroundIntensity = wet ? 0.74 : 1.04;
+    sun.intensity = wet ? 2.05 : 3.35;
+    sun.color.setHex(wet ? 0xe0ecff : 0xffe1b4);
+    scene.backgroundIntensity = wet ? 0.71 : 0.92;
     scenery.land.update(parade ? ringCentre.z : venue ? venue.target[2] : z,
       race?.t ?? 0, !groupShot, parade ? ringCentre : null, start);
     const a = cut ? 1 : 1 - Math.exp(-15 * Math.max(dt, 1 / 60));
@@ -428,11 +435,26 @@ export async function startStage(canvas, state, refresh) {
       aim.applyMatrix4(cameraFrame);
     }
     camera.lookAt(aim);
+    const following = shot === "track" || shot === "tele" || shot === "rider";
+    const speed = !race || state.staticPose || state.studyMode ? 0 : race.speeds[state.selected];
+    scenery.land.setLens(axis.heading, following ? speed : 0, race && following && z - start > 15 && Math.abs(cameraEye.x) > 10.9
+      ? Math.max(0, camera.position.distanceTo(aim) - 0.6) : 0);
     if (shot === "line") camera.layers.disable(housingLayer);
     else camera.layers.enable(housingLayer);
     let near = 0.08;
-    // Keep enough depth precision to separate the turf and its painted course.
-    if (groupShot) near = camera.position.distanceTo(aim) * 0.25;
+    // The long lens can sit beyond the near bank of trees. Keep the complete
+    // mounted envelope of every framed runner in front of the clipping plane.
+    if (groupShot) {
+      camera.updateMatrixWorld();
+      let closest = Infinity;
+      for (const [i, p] of runnerPositions.entries()) {
+        if (rival !== undefined && i !== rival && i !== state.selected) continue;
+        markerPoint.copy(p);
+        markerPoint.y += mountedViewBounds.height;
+        closest = Math.min(closest, -markerPoint.applyMatrix4(camera.matrixWorldInverse).z);
+      }
+      near = Math.max(near, Math.min(camera.position.distanceTo(aim) * 0.42, closest - mountedViewBounds.radius - 0.5));
+    }
     camera.near = near;
     camera.fov = fov / (state.zoom || 1);
     if (unobstructed) {
@@ -500,7 +522,7 @@ export async function startStage(canvas, state, refresh) {
         patches[i].visible = inPhoto && view.intersectsSphere(mountedBounds);
       }
     }
-    sun.position.set(aim.x - 18, 29, aim.z + 23);
+    sun.position.set(aim.x - 20, 20, aim.z + 29);
     sun.target.position.copy(aim);
     if (trackingMark) {
       trackingMark.hidden = !photoPair && (Boolean(venue) || !!crossing || shot === "track" || shot === "rider");

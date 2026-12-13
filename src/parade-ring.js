@@ -61,11 +61,11 @@ export function makeParadeRing() {
     seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  const beds = 52, plants = 6, blooms = 3;
+  const beds = 52, plants = 9, blooms = 4;
   const garden = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1),
     new THREE.MeshLambertMaterial(), beds * plants * (1 + blooms));
-  const petals = ['#f35459', '#ff7950', '#fff3d6', '#ffca57'];
-  const leaves = ['#236041', '#367349', '#477d40'];
+  const petals = ['#c74455', '#dc664e', '#f1debe', '#ecc386'];
+  const leaves = ['#234331', '#395937', '#475b30'];
   const tint = new THREE.Color();
   let plant = 0;
   function cluster(a, radius, y, size, color) {
@@ -79,11 +79,11 @@ export function makeParadeRing() {
   for (let i = 0; i < beds * plants; i++) {
     const angle = i * 2 * Math.PI / (beds * plants);
     const radius = ringRadius - 2.7 + 0.12*random(), y = 0.34 + 0.08*random();
-    cluster(angle,radius,y,0.29,leaves[i % leaves.length]);
+    cluster(angle,radius,y,0.22 + 0.06*random(),leaves[i % leaves.length]);
     for (let j = 0; j < blooms; j++) {
       const color = petals[Math.floor(i / plants) % petals.length];
-      cluster(angle + 0.02*random(),radius + 0.3*random()-0.11,y + 0.17 + 0.1*random(),
-        0.058 + 0.054*random(),color);
+      cluster(angle + 0.02*random(),radius + 0.34*random()-0.16,y + 0.12 + 0.1*random(),
+        0.025 + 0.031*random(),color);
     }
   }
   garden.receiveShadow = true;
@@ -106,15 +106,15 @@ export function makeParadeRing() {
   beam(0,3.69,standZ+1.58,18.4,0.12,0.12,0,'#d6b67e');
   // The ring garden and its horseshoe planting can be recognised from above.
   const shrubs = new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,6),
-    new THREE.MeshLambertMaterial(), 72);
-  for (let i=0; i<72; i++) {
-    const a = (i%36)/35 * Math.PI*1.54 + Math.PI*0.23;
-    const r = i<36 ? 3.1 : 2.66;
-    tr.position.set(r*Math.sin(a),0.17,r*Math.cos(a));
-    tr.scale.set(0.30,i<36 ? 0.35 : 0.21,0.31);
+    new THREE.MeshLambertMaterial(), 300);
+  for (let i=0; i<300; i++) {
+    const a = (i%150)/149 * Math.PI*1.54 + Math.PI*0.23;
+    const r = (i<150 ? 3.1 : 2.84) + random()*0.16;
+    tr.position.set(r*Math.sin(a),0.12,r*Math.cos(a));
+    tr.scale.set(0.18,i<150 ? 0.18 + random()*0.1 : 0.09 + random()*0.07,0.19);
     tr.updateMatrix();
     shrubs.setMatrixAt(i,tr.matrix);
-    shrubs.setColorAt(i,new THREE.Color(i<36 ? (i%2 ? '#276340' : '#327146') : (i%2 ? '#f7ce7d' : '#fff5cb')));
+    shrubs.setColorAt(i,new THREE.Color(i<150 ? leaves[i%3] : (i%2 ? '#ac923f' : '#d5cd87')));
   }
   shrubs.castShadow = shrubs.receiveShadow = true;
   group.add(shrubs);

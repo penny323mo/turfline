@@ -14,6 +14,7 @@ import { linePose, racingDistance } from "../src/racing-line.js";
 import { attachStartingStalls } from "../src/landscape.js";
 import { ayanViewBox, mountedViewBounds, placeRunnerFrame } from "../src/stage.js";
 import { loadAyanHorse, makeAyanHorse } from "../src/horse-ayan.js";
+import { turfKick } from "../src/turf-kick.js";
 
 // Geometry checks use real meshes, skeletons and animations. The headless
 // texture surfaces stand in for number plates and the source's embedded image.
@@ -36,6 +37,14 @@ test("both forelegs blend into the chest without overstretching the skin through
   const length = ([i, j]) => body.getVertexPosition(i, a).applyMatrix4(body.matrixWorld)
     .distanceTo(body.getVertexPosition(j, b).applyMatrix4(body.matrixWorld));
   const rest = edges.map(length);
+  // Inspect the lighting transition across the narrow rings at the elbow.
+  const normal = body.geometry.attributes.normal;
+  const shoulder = [574, 5181, 322, 4827, 917, 5263, 348, 4856, 376];
+  for (let i = 1; i < shoulder.length; i++) {
+    a.fromBufferAttribute(normal, shoulder[i-1]);
+    b.fromBufferAttribute(normal, shoulder[i]);
+    assert.ok(a.angleTo(b) < 0.1, "Sudden change in the shoulder highlight");
+  }
   // Adjacent faces on each side of the foreleg-to-chest transition.
   const folds = [
     [[591, 5242, 12166], [591, 12166, 5219]],
@@ -316,7 +325,27 @@ test("airborne hooves swing clear, planted hooves track straight and the rider s
   assert.ok(span(head) > 0.04 && span(head) < 0.6*span(chest));
 });
 
-test("both visible reins meet each palm and bit as all six riders bend their elbows", async () => {
+test("turf spray follows hind toe-offs, rewinds exactly and clears at the stalls and halt", () => {
+  const game = newGame(() => 0.39);
+  start(game, 0, () => 0.39);
+  const plan = game.race.plan.slice(0, 1), scene = new Group();
+  const kick = turfKick(scene, 1), bits = scene.children[0];
+  function sample(d, speed, wet = false) {
+    const pt = linePose(plan[0], 0, d, speed);
+    kick({ plan, t: d / 16, ds: [d], stops: [stopDistance(plan[0])], speeds: [speed] },
+      [{ angle: pt.heading }], [pt], wet);
+    return bits.instanceMatrix.array.slice(0, bits.count * 16);
+  }
+  const flying = sample(617, 16);
+  assert.ok(flying.length > 0 && flying.every(Number.isFinite));
+  assert.notDeepEqual(sample(617, 16, true), flying);
+  assert.equal(sample(1240, 1).length, 0);
+  assert.deepEqual(sample(617, 16), flying);
+  assert.equal(sample(0, 0).length, 0);
+  assert.equal(bits.visible, false);
+});
+
+test("both visible reins meet each palm and bit through launch, bends and the final drive", async () => {
   const bytes = await asset("horse-ayan.glb");
   await loadAyanHorse("data:model/gltf-binary;base64,"+bytes.toString("base64"));
   for (const spec of horses) {
@@ -329,7 +358,7 @@ test("both visible reins meet each palm and bit as all six riders bend their elb
     for (let i=0; i<=100; i++) {
       const fraction = ((i*37)%101)/100;
       for (const d of [fraction*3, 440+8*fraction, 1200-fraction*3]) {
-        actor.seekDistance(d,d>0,1200,d>400 && d<500 ? 0.16 : 0);
+        actor.seekDistance(d,d>0,1200,d>400 && d<500 ? 0.16 : 0,0,undefined,d>1100 ? 1 : 0);
         group.updateMatrixWorld(true);
         for (const {side,indices,start,cheek,vertex,angles} of sides) {
           const palm = skinPoint(jacket,indices[0]).lerp(skinPoint(jacket,indices[1]),0.5);

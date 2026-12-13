@@ -760,6 +760,8 @@ function display() {
       : "賽事進行中";
   $("live-status").textContent = replay ? "REPLAY" : opened ? "PADDOCK" : done ? "RESULT" : "LIVE";
   $("stage").dataset.phase = replay ? "replay" : r.phase;
+  $("cinema").hidden = $("live-position").hidden = r.phase !== "running" || !!replay;
+  if ($("cinema").hidden) setCinema(false);
   $("subject-label").textContent = replay ? "RACE REPLAY" : opened ? "亮相圈" : "TRACKING";
   $("refill").hidden = !(opened && !fixedWallet(game) && game.balance < 10 && !r.tickets.length && !activeCarry(game));
   renderCarry?.(game, ready && !busy);
@@ -939,6 +941,12 @@ function tick() {
       $("bug-distance").textContent = count > 0 ? "準備起步" : snap.remaining ? section + "　" + format(snap.remaining) + " m" : result;
       const rank = snap.order.indexOf(cameraState.selected) + 1;
       $("bug-rank").textContent = count > 0 ? "第 " + horses[cameraState.selected].number + " 檔" : "焦點馬 第 " + rank + " 位";
+      if (live) {
+        const i = cameraState.selected;
+        const kmh = Math.round((snap.ds[i] - distance(r.plan[i], snap.t - 0.25)) * 14.4);
+        const text = count > 0 ? "第 " + horses[i].number + " 檔" : "第 " + rank + " 位  ·  " + kmh + " km/h";
+        if ($("live-position").textContent !== text) $("live-position").textContent = text;
+      }
       const crossing = cameraState.finishReview;
       if (crossing) {
         $("bug-distance").textContent = "第 " + crossing.rank + " 名過線";
@@ -1341,9 +1349,18 @@ $("full").onclick = async () => {
   } else el.classList.toggle("expanded");
   fullInfo();
 };
+function setCinema(active) {
+  if ($("stage").classList.contains("cinema") === active) return;
+  $("stage").classList.toggle("cinema", active);
+  $("cinema").setAttribute("aria-pressed", String(active));
+  $("cinema").textContent = active ? "顯示控制" : "淨畫面";
+  stage?.cut();
+}
+$("cinema").onclick = () => setCinema(!$("stage").classList.contains("cinema"));
 function fullInfo() {
   const full =
     !!document.fullscreenElement || $("stage").classList.contains("expanded");
+  if (!full) setCinema(false);
   $("full").innerHTML = icon(full ? "shrink" : "expand");
   $("full").setAttribute("aria-label", full ? "離開全螢幕" : "全螢幕");
   if (full) $("stage").append($("replay-deck"));

@@ -10,6 +10,7 @@ import { lateralBalance, sampleLead } from './gallop-lead.js';
 import { hoofPlant } from './hoof-plant.js';
 import { bindShoulderSkin } from './shoulder-skin.js';
 import { shapeForelegs } from './foreleg-shape.js';
+import { coatSurface, coatTone, tailFringe } from './coat.js';
 
 const SCALE = 0.444;
 const REST_GROUND = 2.217;
@@ -55,11 +56,14 @@ export async function loadAyanHorse(url = new URL('models/horse-ayan.glb', docum
   return assetPromise;
 }
 
-function finishCoat(body, coat) {
+function finishCoat(body, coat, number) {
   const geometry = body.geometry.clone(), material = body.material.clone();
   const pos = geometry.attributes.position, joints = geometry.attributes.skinIndex, weights = geometry.attributes.skinWeight;
   const base = new THREE.Color(coat), dark = new THREE.Color('#292321'), color = new THREE.Color();
   const shading = new Float32Array(pos.count * 2);
+  const uv = coatSurface(material, geometry);
+  const ivory = new THREE.Color('#d7caba');
+  const markings = new Float32Array(pos.count);
   const rgb = new Float32Array(pos.count * 3), sourcePoint = new THREE.Vector3();
   const boneNames = body.skeleton.bones.map(bone => bone.name);
   for (let i = 0; i < pos.count; i++) {
@@ -71,24 +75,30 @@ function finishCoat(body, coat) {
         maneWeight += weights.getComponent(i, k);
     }
     const sock = 1 - THREE.MathUtils.smoothstep(sourcePoint.y, -1.90, -1.14);
-    const muzzle = (1 - THREE.MathUtils.smoothstep(sourcePoint.x, -2.85, -2.50)) * 0.45;
+    const muzzle = (1 - THREE.MathUtils.smoothstep(sourcePoint.x, -2.84, -2.50)) * 0.73;
     // Shade the underside in the bind pose so the coat follows the animation.
     const height = (sourcePoint.y + REST_GROUND) * SCALE;
-    const tone = 0.74 + 0.34 * THREE.MathUtils.smoothstep(height, 0.7, 1.48);
-    shading[2 * i] = tone;
+    const fore = -sourcePoint.x * SCALE, side = sourcePoint.z * SCALE;
+    shading[2 * i] = coatTone(uv, i, fore, height, side);
     shading[2 * i + 1] = Math.max(sock * 0.92, Math.min(1, maneWeight * 1.25), muzzle);
+    const ramp = THREE.MathUtils.smoothstep;
+    if (number % 3 === 1 && fore > 1.02 && height > 1.65) {
+      const stripe = Math.abs(side + 0.005 * Math.sin(height*37));
+      markings[i] = (1 - ramp(stripe, 0.011, 0.027)) * ramp(fore + 0.75*height, 2.47, 2.51);
+    }
+    if ((number === 2 || number === 3 || number === 6) && (fore > 0 ? side < 0 : side > 0))
+      markings[i] = (1 - ramp(height, 0.24 + 0.025*Math.sin(fore*38), 0.33)) * ramp(height, 0.1, 0.15);
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
   material.vertexColors = true;
   material.color.set('#ffffff');
-  material.roughness = 0.49;
   body.geometry = geometry;
   body.material = material;
   // Reuse the bind-pose shading, skeleton and vertex buffer when the field changes.
   function setCoat(value) {
     base.set(value);
     for (let i = 0; i < pos.count; i++)
-      color.copy(base).multiplyScalar(shading[2*i]).lerp(dark, shading[2*i+1]).toArray(rgb, i*3);
+      color.copy(base).multiplyScalar(shading[2*i]).lerp(dark, shading[2*i+1]).lerp(ivory, markings[i]).toArray(rgb, i*3);
     geometry.attributes.color.needsUpdate = true;
   }
   setCoat(coat);
@@ -115,7 +125,7 @@ export function makeAyanHorse(spec) {
   mixer.update(0);
   horse.updateMatrixWorld(true);
   const body = horse.getObjectByName('Object_11');
-  const setCoat = finishCoat(body, spec.coat);
+  const setCoat = finishCoat(body, spec.coat, spec.number);
   horse.traverse(object => {
     if (!object.isMesh) return;
     object.castShadow = object.receiveShadow = true;
@@ -136,6 +146,7 @@ export function makeAyanHorse(spec) {
   group.updateMatrixWorld(true);
   horse.getObjectByName('spine008_50').attach(tack);
   const followMouth = fitRacingReins(mount,body,rider);
+  const updateTail = tailFringe(mount,horse);
   const restPoint = new THREE.Vector3();
   const restNose = Math.max(...muzzleVertices.map(v =>
     body.getVertexPosition(v, restPoint).applyMatrix4(body.matrixWorld).z));
@@ -184,7 +195,7 @@ export function makeAyanHorse(spec) {
     waist.rotation.x = walking ? -0.19 + 0.027 * Math.sin(2*a-0.84) : weight * (1 - 0.72 * short) * (0.26 - pitch + 0.09 * Math.sin(a - 1.28));
     waist.rotation.z = walking ? 0.018 * Math.sin(a-0.3) : -0.6 * shoulderRoll * weight * (1 - 0.64 * short);
   }
-  function pose(distance, weight, count = strideCount(spec.number, distance), short = 0, lean = 0, walking = false, lead) {
+  function pose(distance, weight, count = strideCount(spec.number, distance), short = 0, lean = 0, walking = false, lead, drive = 0) {
     travelled = distance;
     if (waiting) {
       for (const joint of gateJoints) joint.bone.quaternion.copy(joint.rest);
@@ -212,12 +223,16 @@ export function makeAyanHorse(spec) {
     // The boots stay in the irons as the shoulders turn into the running line.
     waist.rotation.z += lean * 0.24;
     waist.rotation.y = -lean * 0.39;
-    followMouth(walking ? 0.8 : weight, false, walking);
+    const push = Math.sin(phase * 2 * Math.PI - 0.85);
+    waist.rotation.x += drive * weight * (0.14 + 0.088 * push);
+    waist.rotation.y += drive * weight * 0.046 * Math.sin(count * Math.PI);
+    followMouth(walking ? 0.8 : weight, false, walking, drive * push);
+    updateTail(count,walking ? 0.18 : weight);
   }
-  function seekDistance(distance, running, stop, lean = 0, curvature = 0, changes) {
+  function seekDistance(distance, running, stop, lean = 0, curvature = 0, changes, drive = 0) {
     const step = raceStride(spec.number, distance, stop);
     const lead = changes ? sampleLead(changes,step.count) : null;
-    pose(distance, running ? step.weight : 0, step.count, step.short, lean, false, lead);
+    pose(distance, running ? step.weight : 0, step.count, step.short, lean, false, lead, drive);
     if (running) plant.apply(distance, stop, step, noseLead, curvature, lead);
   }
   function waitAt(seconds) {

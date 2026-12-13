@@ -1,17 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PerspectiveCamera, Vector3 } from "three";
-import { cameraShot, chaseRival, fieldCamera, raceShot, tracksideSide } from "../src/broadcast.js";
+import { cameraShot, chaseRival, fieldCamera, raceShot, tracksideSide, trackingLens } from "../src/broadcast.js";
 import { linePose } from "../src/racing-line.js";
 import { newGame, start, snapshotAt } from "../src/race.js";
-import { coursePoint } from "../src/course.js";
+import { coursePoint, raceOval, bayOval } from "../src/course.js";
 
 test("director cuts follow the selected horse's distance and manual shots remain fixed", () => {
   const distances = [0, 150, 550, 720, 930, 1199, 1222];
-  assert.deepEqual(distances.map((d) => cameraShot("auto", d)), ["track", "pack", "tele", "aerial", "pack", "track", "track"]);
+  assert.deepEqual(distances.map((d) => cameraShot("auto", d)), ["track", "pack", "tele", "aerial", "rider", "track", "track"]);
   for (const manual of ["track", "pack", "tele", "aerial", "line", "duel"])
     assert.ok(distances.every((d) => cameraShot(manual, d) === manual));
   assert.equal(cameraShot("auto", 150), cameraShot("auto", 175));
+});
+
+test("the pursuit camera sweeps behind the selected horse and closes at the line on both courses", () => {
+  for (const oval of [raceOval, bayOval]) for (const start of [-200, 0, 200]) {
+    let previous = trackingLens(start, start, oval);
+    for (let d = start + 1; d <= 1240; d++) {
+      const lens = trackingLens(d, start, oval);
+      assert.ok(lens.height > 1.2 && lens.width > 1.1);
+      assert.ok(Math.hypot(lens.forward - previous.forward, lens.width - previous.width) < 0.36);
+      previous = lens;
+    }
+    assert.ok(trackingLens(start + 122, start, oval).forward < -5);
+    assert.ok(trackingLens(1200, start, oval).height < 1.3);
+  }
 });
 
 test("duel coverage follows the next racing position and looks back from the lead", () => {

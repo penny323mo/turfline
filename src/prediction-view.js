@@ -1,5 +1,6 @@
 // Measure the part of the fullscreen broadcast shared by the camera and radar.
 export function predictionView(stage) {
+  if (stage.classList.contains("cinema")) return null;
   const panel = stage.querySelector("#late-pick");
   if (!panel || panel.hidden || (panel.querySelector("#late-options").hidden && !panel.classList.contains("relay-playing") &&
       !panel.querySelector("#duel-live:not([hidden]) #duel-contest:not([hidden])"))) return null;

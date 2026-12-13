@@ -374,6 +374,14 @@ try {
   );
   await page.locator('#stage #order-runners [data-runner="3"]').click();
   await waitText(page, "#hero-bib", "04");
+  await page.locator("#cinema").click();
+  assert(await page.locator("#audio-controls").isHidden());
+  assert(await page.locator("#order-strip").isHidden());
+  assert(await page.locator("#bug-distance").isVisible());
+  await page.locator("#cinema").click();
+  assert(await page.locator("#audio-controls").isVisible());
+  assert(await page.locator("#order-strip").isVisible());
+  await page.locator("#live-position").filter({ hasText: "km/h" }).waitFor();
   if (!realtime) {
     const follow = page.locator("#stage #follow-ticket");
     await waitText(page, "#follow-ticket", "跟拍連贏兩駒");

@@ -434,7 +434,7 @@
 .runner-graphic .horse-title { display: grid; gap: 1px; margin: 8px 12px 8px 6px; }
 .runner-graphic h2 { font-size: 23px; line-height: 1.2; color: #fff; }
 .runner-graphic .horse-en { color: #becfd2; font-size: 10px; letter-spacing: .1em; }
-#subject-label {
+#subject-label, #live-position {
   align-self: center;
   color: var(--green);
   font-size: 11px;
@@ -442,6 +442,8 @@
   padding: 4px 22px 4px 12px;
   border-left: 1px solid #ffffff3b;
 }
+.stage[data-phase="running"] :is(#subject-label,#bug-rank) { display: none; }
+#live-position { font-variant-numeric: tabular-nums; font-weight: 700; white-space: pre; }
 .stage #course-inset {
   inset: auto 16px 16px auto;
   width: clamp(100px, 10vw, 158px);
@@ -1094,6 +1096,21 @@
 .fs-tools {
   display: none;
 }
+#cinema {
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  border: 1px solid #d5e8e24d;
+  border-radius: 4px;
+  color: #f6faf7;
+  background: #09171cca;
+}
+#stage.cinema :is(.fs-tools > :not(#cinema), #late-pick, #order-strip, .audio-controls, .lower-third,
+  .feed-meta, #course-inset, #tracking-mark, #rival-mark, .broadcast-mark) { display: none; }
+#stage.cinema .fs-tools { left: auto; }
+#stage.cinema #cinema { background: #07141e9c; }
+#stage.cinema .race-bug { top: 12px; }
 .stage:fullscreen .fs-tools,
 .stage.expanded .fs-tools {
   position: absolute;
@@ -1561,6 +1578,10 @@
 @media (max-width: 600px) {
   .race-bug { top: 35px; left: 10px; font-size: 10px; }
   .race-bug strong { font-size: 12px; }
+  #stage:is([data-phase="running"],[data-phase="open"]):not(:fullscreen,.expanded) .feed-id { display: none; }
+  #stage[data-phase="running"]:not(:fullscreen,.expanded) .race-bug { top: 11px; left: 64px; }
+  #stage[data-phase="running"] #live-position { font-size: 10px; padding: 1px 14px 1px 7px; }
+  #stage[data-phase="running"] .runner-graphic .horse-title { margin: 5px 7px 5px 3px; }
   .replay-keys button, .replay-keys select { min-height: 40px; }
   .stage.replaying:fullscreen .lower-third, .stage.replaying.expanded .lower-third { bottom: calc(var(--replay-height, 105px) + 50px); }
 }

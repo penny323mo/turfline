@@ -49,8 +49,17 @@ function sculpt() {
     parts.push(geometry);
   }
   function joint(p, size, color, head = false) {
-    put(new THREE.SphereGeometry(1, head ? 28 : 20, head ? 16 : 12), color, p,
-      new THREE.Quaternion(), size);
+    const geometry = new THREE.SphereGeometry(1, head ? 28 : 20, head ? 16 : 12);
+    if (head === 'face') {
+      const pos = geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const jaw = THREE.MathUtils.smoothstep(-y, 0.18, 0.96);
+        pos.setXYZ(i, x * (1 - jaw * 0.34), y, z + 0.42 * jaw + 0.09 * Math.max(z,0) * (1 - y*y));
+      }
+      geometry.computeVertexNormals();
+    }
+    put(geometry, color, p, new THREE.Quaternion(), size);
   }
   function limb(a, b, r1, r2, color, width = 1) {
     const dir = vector(b).sub(vector(a));
@@ -129,9 +138,9 @@ export function makeRacingTack(spec, articulated = false) {
   jacket.limb([0,2.072,0.268], [0,2.122,0.305], 0.088, 0.065, white);
   const headStart = jacket.vertexCount;
   jacket.limb([0,2.094,0.289], [0,2.162,0.342], 0.069, 0.061, skin);
-  jacket.joint([0,2.206,0.363], [0.102,0.133,0.105], skin, true);
-  jacket.joint([0,2.182,0.455], [0.022,0.027,0.039], skin);
-  jacket.joint([0,2.151,0.448], [0.025,0.006,0.010], '#965f50');
+  jacket.joint([0,2.206,0.363], [0.089,0.124,0.103], skin, 'face');
+  jacket.limb([0,2.18,0.477],[0,2.216,0.456],0.014,0.009,skin);
+  jacket.joint([0,2.15,0.465], [0.022,0.004,0.009], '#875240');
   jacket.joint([0,2.239,0.362], [0.105,0.034,0.111], '#362d29', true);
   jacket.joint([0,2.275,0.355], [0.118,0.092,0.124], accent, true);
   jacket.joint([0,2.267,0.438], [0.116,0.021,0.092], '#282723', true);
@@ -139,20 +148,24 @@ export function makeRacingTack(spec, articulated = false) {
   headRanges.push([headStart, jacket.vertexCount]);
   for (const side of [-1, 1]) {
     const eyewearStart = jacket.vertexCount;
-    jacket.limb([side*.102,2.238,.358],[side*.083,2.16,.384],.007,.007,'#332c29');
-    jacket.limb([side*.083,2.16,.384],[side*.025,2.102,.398],.007,.007,'#332c29');
-    jacket.joint([side*0.092,2.197,0.344], [0.023,0.037,0.022], skin);
-    jacket.joint([side*0.052,2.224,0.449], [0.052,0.032,0.033], '#262c2f');
-    jacket.joint([side*0.052,2.228,0.468], [0.039,0.019,0.017], '#65747b');
-    jacket.joint([side*.057,2.234,.481], [.027,.003,.003], '#bdc6c7');
+    jacket.limb([side*.106,2.238,.334],[side*.086,2.16,.386],.009,.007,'#291e17');
+    jacket.limb([side*.086,2.16,.386],[side*.025,2.096,.418],.007,.009,'#291e17');
+    jacket.joint([side*0.089,2.19,0.347], [0.014,0.027,0.017], skin);
+    jacket.limb([side*.103,2.235,.31],[side*.095,2.217,.448],.014,.016,'#151b24');
+    jacket.joint([side*0.052,2.217,0.442], [0.056,0.032,0.038], '#171b24');
+    jacket.joint([side*0.052,2.217,0.456], [0.052,0.025,0.029], '#344d5a');
+    jacket.joint([side*.057,2.227,.48], [.031,.003,.003], '#b3e1ef');
     headRanges.push([eyewearStart, jacket.vertexCount]);
     const hip = [side*0.125,1.75,-0.105];
     const knee = [side*0.294,1.422,0.215];
     const ankle = [side*0.312,1.113,-0.06];
-    legs.limb(hip, knee, 0.115, 0.079, white);
-    legs.joint(knee, [0.077,0.076,0.076], white);
-    legs.limb(knee, [side*0.302,1.36,0.164], 0.078, 0.072, white);
-    legs.limb([side*0.302,1.369,0.17], ankle, 0.077, 0.041, '#322822');
+    const thigh = [side*.242,1.55,.096];
+    legs.limb(hip, thigh, 0.107, 0.088, white);
+    legs.joint(thigh,[0.089,0.089,0.089],white);
+    legs.limb(thigh, knee, 0.088, 0.064, '#e6ddcb');
+    legs.joint(knee, [0.066,0.067,0.068], '#e9dfd0');
+    legs.limb(knee, [side*0.302,1.36,0.164], 0.064, 0.069, white);
+    legs.limb([side*0.302,1.369,0.17], ankle, 0.070, 0.039, '#221d1a');
     legs.limb([side*0.302,1.369,0.17], [side*0.305,1.335,0.135], 0.078, 0.074, '#764733');
     legs.joint([side*0.314,1.098,0.005], [0.059,0.042,0.116], '#302824');
     shape.limb([side*0.265,1.527,0.067], [side*0.336,1.085,-0.012], 0.009,0.008,leather);
@@ -165,9 +178,11 @@ export function makeRacingTack(spec, articulated = false) {
     jacket.joint(shoulder,[0.069,0.068,0.078],accent);
     jacket.limb(shoulder, elbow, 0.065, 0.052, accent);
     jacket.limb([side*0.174,1.990,0.24],[side*0.184,1.966,0.257],0.067,0.065,white);
+    jacket.limb([side*.188,1.955,.264],[side*.191,1.948,.269],.062,.061,white);
     const elbowStart = jacket.vertexCount;
     jacket.joint(elbow,[0.052,0.052,0.054],accent);
-    jacket.limb(elbow, hand, 0.05, 0.032, accent);
+    jacket.limb(elbow, hand, 0.052, 0.029, accent);
+    jacket.limb([side*.208,1.896,.325],[side*.197,1.893,.36],.051,.05,white);
     jacket.limb([side*0.155,1.88,0.495], hand,0.037,0.033,white);
     const gloveStart = jacket.vertexCount;
     jacket.joint(hand,[0.037,0.036,0.059],'#372d28');

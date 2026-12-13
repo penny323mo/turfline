@@ -8,7 +8,9 @@ import { racingDistance } from "../src/racing-line.js";
 
 test("the closing crowd swells with the live lead battle and fades after the finish", () => {
   const level = (remaining, gap, t) => crowdLevel({ remaining, ds: [501 - gap, 501, 315], order: [1, 0, 2], t }, 65);
-  assert.equal(level(241, 1, 50), 0);
+  assert.ok(level(241, 1, 50) > 0);
+  assert.ok(level(1100, 2, 1) > level(500, 2, 32));
+  assert.ok(level(241, 1, 50) < level(200, 1, 54));
   assert.ok(level(200, 1, 54) < level(100, 1, 60));
   assert.ok(level(100, 1, 60) > level(100, 9, 60));
   assert.ok(level(100, 9, 60) > 0);

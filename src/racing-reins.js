@@ -85,7 +85,7 @@ export function fitRacingReins(mount,body,rider) {
   const grip = new THREE.Vector3(), goal = new THREE.Vector3(), mouth = new THREE.Vector3();
   const tangent = new THREE.Vector3(), normal = new THREE.Vector3(), across = new THREE.Vector3();
   const arcs = Array.from({length: stations},(_,i) => Math.sin(Math.PI*i/(stations-1)));
-  function update(weight,fit = false,walking = false) {
+  function update(weight,fit = false,walking = false,push = 0) {
     mount.updateMatrixWorld(true);
     invMount.copy(mount.matrixWorld).invert();
     jacket.multiplyMatrices(invMount,rider.mesh.matrixWorld);
@@ -119,7 +119,7 @@ export function fitRacingReins(mount,body,rider) {
       grip.x += 0.35*weight*goal.x;
       if (walking) grip.y -= 0.13;
       grip.y += weight*(0.24*goal.y+0.015);
-      grip.z += 0.55*weight*goal.z;
+      grip.z += weight*(0.55*goal.z + 0.063*push);
       grip.x = arm.side*Math.max(arm.side*grip.x,arm.side*outsideAt(guide,grip.z)+0.018);
       grip.applyMatrix4(invJacket);
       reachForRein(arm,grip,goal.copy(mouth).applyMatrix4(invJacket));

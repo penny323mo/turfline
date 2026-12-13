@@ -1,12 +1,14 @@
 // Use the live gap at the front, then let the stands settle after the first nose crosses.
 export function crowdLevel(frame, winnerTime) {
   const approach = Math.max(0, 1 - frame.remaining / 240);
-  if (!approach) return 0;
+  // The field runs past the start enclosure, down the back straight and
+  // alongside the main stand. Keep a distant bed between the two roars.
+  const ambience = 0.095 + 0.12 * Math.max(0, 1 - frame.t / 7);
   const [first, second] = frame.order;
   const gap = Math.abs(frame.ds[first] - frame.ds[second]);
   const contest = Math.max(0, 1 - gap / 8);
   const release = 1 - Math.min(1, Math.max(0, (frame.t - winnerTime) / 6));
-  return approach * (0.19 + 0.36 * contest) * release;
+  return (ambience + approach * (0.16 + 0.34 * contest)) * release;
 }
 
 export function grandstand(ctx) {

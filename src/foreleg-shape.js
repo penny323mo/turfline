@@ -43,7 +43,42 @@ export function shapeForelegs(geometry, scale, ground) {
     n.crossVectors(tangent, bitangent).normalize();
     normal.setXYZ(i, n.x, n.y, n.z);
   }
+  softenShoulder(geometry, scale, ground);
   position.needsUpdate = normal.needsUpdate = true;
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
+}
+
+// Diffuse abrupt changes of normal across the narrow edge loops over the
+// breast. Duplicated vertices on texture seams share one shading normal.
+function softenShoulder(geometry, scale, ground) {
+  const { position, normal } = geometry.attributes;
+  const weld = new Map(), points = [], ids = [];
+  for (let i = 0; i < position.count; i++) {
+    const x = -position.getX(i)*scale, y = (position.getY(i)+ground)*scale;
+    if (x < 0.1 || x > 0.9 || y < 0.58 || y > 1.45) continue;
+    const key = [position.getX(i),position.getY(i),position.getZ(i)].join(",");
+    if (!weld.has(key)) {
+      const point = { n: new Vector3().fromBufferAttribute(normal,i), avg: new Vector3(), neighbours: new Set(),
+        blend: ramp(y,0.58,0.81) * (1-ramp(y,1.24,1.45)) * ramp(x,0.1,0.23) * (1-ramp(x,0.74,0.9)) };
+      weld.set(key,point);
+      points.push(point);
+    }
+    ids[i] = weld.get(key);
+  }
+  const index = geometry.index.array;
+  for (let i = 0; i < index.length; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const a = ids[index[i+j]], b = ids[index[i+(j+1)%3]];
+      if (a && b) { a.neighbours.add(b); b.neighbours.add(a); }
+    }
+  }
+  for (let pass = 0; pass < 12; pass++) {
+    for (const p of points) {
+      p.avg.copy(p.n);
+      for (const q of p.neighbours) p.avg.add(q.n);
+    }
+    for (const p of points) p.n.lerp(p.avg.normalize(),p.blend*0.8).normalize();
+  }
+  ids.forEach(({ n }, i) => normal.setXYZ(i,n.x,n.y,n.z));
 }
