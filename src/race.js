@@ -1,7 +1,7 @@
 import { courseLength, courseOval, courseStart, LENGTH, venueForRace } from "./course.js";
 import { planLeadChanges } from "./gallop-lead.js";
 import { planRacingLines } from "./traffic.js";
-import { meetNumber, meetRound, racesPerMeet } from "./meet.js";
+import { duelCard, meetNumber, meetRound, racesPerMeet } from "./meet.js";
 import { paceForRace, racePace } from "./race-pace.js";
 import { distanceWeights, metresForRace } from "./race-distance.js";
 import { bendPickDeadline, bendPickOpen, bendPickRewards, bendPickStart, latePickEnd, latePickOpen, latePickRewards } from "./late-pick.js";
@@ -392,6 +392,32 @@ export function bendPickRank(race) {
   const pick = race.latePick;
   return pick.checkpointRank ?? snapshotAt(race, leaderTimeAt(race.plan, courseOval(race).near)).order.indexOf(pick.runner) + 1;
 }
+export const duelEnd = 80;
+const duels = new WeakMap();
+export function duelWindow(race) {
+  // Fix the pair at the crossing, independent of rendering speed and tab visibility.
+  if (!duels.has(race.plan)) {
+    const opens = leaderTimeAt(race.plan, LENGTH - latePickEnd);
+    const closes = leaderTimeAt(race.plan, LENGTH - duelEnd);
+    const { order, ds } = snapshotAt(race, opens);
+    let nearest = 0;
+    const gap = i => ds[order[i]] - ds[order[i + 1]];
+    for (let i = 1; i < order.length - 1; i++) if (gap(i) < gap(nearest)) nearest = i;
+    duels.set(race.plan, { opens, closes, pair: order.slice(nearest, nearest + 2) });
+  }
+  return duels.get(race.plan);
+}
+export function lockDuel(game, runner, now = Date.now()) {
+  const r = game.race;
+  if (game.dailyChallenge || fixedWallet(game) || r.phase !== "running")
+    throw Error("單挑只喺正賽同賽季進行時開放。");
+  if (r.duel) throw Error("今場已揀單挑馬。");
+  const { opens, closes, pair } = duelWindow(r);
+  const raceTime = elapsed(r, now);
+  if (!(raceTime >= opens && raceTime < closes)) throw Error("單挑喺餘下 200 米開放，80 米截止。");
+  if (!pair.includes(runner)) throw Error("請揀其中一匹單挑馬。");
+  r.duel = { runner, rival: pair.find(i => i !== runner), raceTime };
+}
 export function settle(game, now = Date.now()) {
   const r = game.race;
   if (
@@ -425,6 +451,11 @@ export function settle(game, now = Date.now()) {
     pick.paid = won ? pick.reward : 0;
   }
   game.balance += totals.paid + (fixedWallet(game) ? 0 : pick?.paid ?? 0);
+  if (r.duel) {
+    const { runner, rival } = r.duel;
+    r.duel.points = order.indexOf(runner) < order.indexOf(rival)
+      ? duelCard(game.history, meetNumber(r.number)).reward : 0;
+  }
   const last400 = LENGTH - 400;
   const before = snapshotAt(r, leaderTimeAt(r.plan, last400)).order;
   if (!game.season) recordCareers(game, order);
@@ -446,6 +477,7 @@ export function settle(game, now = Date.now()) {
     tickets: structuredClone(r.tickets),
     ...(carry && { carry }),
     ...(r.latePick && { latePick: { ...r.latePick } }),
+    ...(r.duel && { duel: { ...r.duel } }),
   });
   game.history = game.history.slice(0, game.season ? seasonRaces : 20);
   return true;

@@ -159,12 +159,29 @@
             <div class="late-heading">
               <h3 id="late-pick-title">尾段預測</h3>
               <span id="late-clock" hidden></span>
+              <span id="duel-soon" hidden>200 米單挑</span>
               <button type="button" id="straight-assist" aria-pressed="false" hidden>直路轉 1×</button>
               <button type="button" id="late-collapse" aria-expanded="true" aria-controls="late-options" hidden>收起</button>
               <p id="late-status" aria-live="polite"></p>
               <button id="review-pick" type="button" hidden>回看揀馬一刻</button>
             </div>
             <div id="late-options" role="group" aria-labelledby="late-pick-title" hidden></div>
+            <div id="duel-live" hidden>
+              <div class="duel-heading">
+                <h3 id="duel-title">衝線單挑</h3>
+                <span id="duel-clock"></span>
+                <button type="button" id="duel-fold" aria-controls="duel-contest" aria-expanded="true">收起</button>
+              </div>
+              <div id="duel-contest">
+                <p id="duel-prompt" role="status"></p>
+                <div id="duel-options" role="group" aria-label="估邊匹馬先過線"></div>
+                <div class="duel-timer" aria-hidden="true"><i></i></div>
+              </div>
+            </div>
+            <div id="duel-verdict" hidden>
+              <div><strong id="duel-outcome"></strong><p id="duel-margin"></p></div>
+              <button type="button" id="review-duel">單挑重播　↺</button>
+            </div>
           </section>
           <section id="race-report" aria-labelledby="report-title" hidden>
             <div class="report-heading">
@@ -196,8 +213,9 @@
               <button type="button" class="start-btn" id="watch-replay" hidden>賽事重播　↺</button>
             </div>
           </div>
+          <button id="duel-strip" type="button" hidden aria-haspopup="dialog"></button>
           <div class="replay-deck" id="replay-deck" aria-label="賽事重播控制" hidden>
-            <div class="replay-clock"><select id="replay-scope" aria-label="重播片段"><option value="finish">終點慢鏡</option><option value="moment">分段精華</option><option value="pick" hidden disabled>揀馬回看</option><option value="full">全場重播</option><option value="stride">步姿慢鏡</option><option value="pullup">過線收步</option></select><output id="replay-time"></output></div>
+            <div class="replay-clock"><select id="replay-scope" aria-label="重播片段"><option value="finish">終點慢鏡</option><option value="moment">分段精華</option><option value="pick" hidden disabled>揀馬回看</option><option value="duel" hidden disabled>衝線單挑</option><option value="full">全場重播</option><option value="stride">步姿慢鏡</option><option value="pullup">過線收步</option></select><output id="replay-time"></output></div>
             <input id="replay-scrub" type="range" step="0.01" aria-label="重播賽事時間" />
             <div class="replay-keys">
               <button type="button" id="replay-play">暫停</button>

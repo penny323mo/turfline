@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { duelWindow } from "../src/race.js";
 
 const base = process.env.TURFLINE_URL || "http://127.0.0.1:4174/";
 const realtime = process.env.TURFLINE_REALTIME === "1";
@@ -644,6 +645,29 @@ try {
     await waitText(page, "#hero-name", "海風奏鳴");
     assert.equal(await page.locator("#pick").inputValue(), "0");
     await waitText(page, "#ticket-count", "0 張");
+    await page.locator("#start").click();
+    await waitText(page, "#phase", "賽事進行中");
+    const { origins } = await context.storageState({ indexedDB: true });
+    const db = origins.find(item => item.origin === origin).indexedDB.find(item => item.name === "turfline-arcade");
+    const race = db.stores.find(store => store.name === "save").records.find(row => row.key === "season").value.race;
+    const { opens, pair } = duelWindow(race);
+    await context.clock.setFixedTime(Math.ceil(race.anchor + (opens + 1) * 1000));
+    const duel = page.locator("#duel-options button:enabled");
+    await duel.first().waitFor();
+    assert.deepEqual(await duel.evaluateAll(items => items.map(b => Number(b.dataset.runner))), pair);
+    await duel.first().click();
+    await waitText(page, "#duel-clock", "已鎖定");
+    await waitText(page, "#hero-bib", String(pair[0] + 1).padStart(2, "0"));
+    await context.clock.setFixedTime(race.anchor + 100000);
+    await waitText(page, "#phase", "賽事完成");
+    await waitText(page, "#balance", "1,000");
+    const won = race.plan[pair[0]].finish < race.plan[pair[1]].finish;
+    await page.locator("#duel-outcome").filter({ hasText: won ? "估中 +10" : "未中" }).waitFor();
+    await page.locator("#review-duel").click();
+    await waitText(page, "#phase", "單挑重播");
+    assert(Math.abs(Number(await page.locator("#replay-scrub").getAttribute("min")) - opens) < 0.0001);
+    await page.locator("#replay-exit").click();
+    console.log("Season finish duel, score and paired replay verified.");
   }
   await page.locator('nav a[href*="studio.html"]').click();
   await page.waitForSelector("#stage[data-ready=true]", {

@@ -1838,3 +1838,92 @@
   #season-panel { gap: 5px; padding: 8px; }
   .doubles-grid small { font-size: 10px; }
 }
+
+/* Finish duel shares the broadcast prediction rail, after the winner pick closes. */
+#duel-strip, .duel-board, #duel-verdict, .duel-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 12px; font-variant-numeric: tabular-nums;
+}
+#duel-strip {
+  background: linear-gradient(105deg, #1c3435, #112225 72%);
+  padding: 9px 14px; text-align: left; border-top: 1px solid #354b4d;
+}
+#duel-strip:hover { background: #223d3e; }
+#duel-strip strong, .duel-board strong, #duel-title, #duel-outcome, #duel-soon { color: #ffda92; }
+#duel-strip small { display: block; color: #c1d3d3; font-size: 11px; margin-top: 2px; }
+#duel-strip > span:last-child { font-size: 20px; color: #c1d3d3; }
+.duel-scores { display: grid; grid-template-columns: repeat(6, 1fr); margin-left: auto; gap: 4px; }
+.duel-scores > span {
+  display: grid; place-items: center; height: 23px; min-width: 22px;
+  background: #0c181b; color: #9cb0b0; border: 1px solid #335153; border-radius: 4px;
+}
+.duel-scores .hit { color: #17221a; background: var(--green); font-weight: 700; }
+.duel-scores .miss { color: #ffb493; background: #3c2821; }
+.duel-board {
+  flex-wrap: wrap; padding: 12px; margin: 10px 0; border-radius: 7px; background: #182a2c; color: #cae0df;
+}
+.duel-board .duel-scores { flex: 1 0 100%; }
+.duel-board p { font-size: 12px; line-height: 1.6; margin: 0; }
+#duel-soon { font-size: 11px; }
+#duel-fold, #review-duel {
+  font-size: 12px; padding: 5px 9px; color: #dfefed; background: #0c191d;
+  border: 1px solid #536864; border-radius: 5px; min-height: 34px; white-space: nowrap;
+}
+#duel-title { font-size: 14px; }
+#duel-clock { color: var(--green); margin-right: auto; font-weight: 700; }
+#duel-clock.urgent { color: #ffbd84; }
+#duel-prompt { color: #dce8e6; font-size: 12px; margin: 2px 0 7px; }
+#duel-options { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#duel-options::after {
+  content: "VS"; display: grid; place-items: center; position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%) skew(-9deg); width: 25px; height: 23px;
+  pointer-events: none; border: 2px solid #18292c; border-radius: 4px;
+  font: 700 15px/1 var(--display); color: #111f20; background: #ffda92;
+}
+#duel-options button {
+  display: grid; justify-items: center; gap: 2px; padding: 5px 3px 7px;
+  border: 1px solid #4b6263; border-top: 3px solid var(--silk); border-radius: 7px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--silk) 14%, #0c171a), #0c171a);
+  color: var(--white); font-size: 13px; font-variant-numeric: tabular-nums; opacity: 1;
+}
+#duel-options button:is(:enabled:hover,:focus-visible,.chosen) {
+  border-color: var(--green); background: #253822;
+}
+#duel-options .duel-name { display: flex; align-items: center; font-weight: 700; gap: 4px; }
+#duel-options .silk { display: block; width: 23px; height: 23px; margin: 0; }
+#duel-options small { font-size: 11px; color: #bfcecf; }
+#duel-options .duel-gap { color: var(--green); font-weight: 700; }
+.duel-timer { margin-top: 7px; height: 3px; background: #3f5250; }
+.duel-timer i { display: block; height: 100%; background: #ffda92; transform-origin: left; }
+#duel-verdict { padding: 4px 0; }
+#duel-verdict[data-won=true] strong { color: var(--green); }
+#duel-margin { margin: 3px 0 0; color: #c1d3d3; }
+.viewer-box:has(> .replay-deck:not([hidden]) option[value="duel"]:checked) > .stage { order: -2; }
+.viewer-box > .replay-deck:has(option[value="duel"]:checked) { order: -1; }
+@media (max-width: 600px) {
+  .stage[data-shot="duel"]:not(:fullscreen, .expanded) .race-bug { display: grid; }
+}
+@media (max-width: 480px) {
+  #duel-strip { padding-inline: 9px; gap: 5px; }
+  #duel-strip small { font-size: 10px; }
+  #duel-strip .duel-scores { gap: 2px; }
+  #duel-strip .duel-scores > span { font-size: 11px; min-width: 18px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .viewer-box:has(> .late-pick #duel-live:not([hidden])) > .stage { order: -2; }
+  .viewer-box > .late-pick:has(#duel-live:not([hidden])) { order: -1; padding: 5px 8px; }
+  .viewer-box > .late-pick #duel-live { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; }
+  .viewer-box > .late-pick #duel-contest { display: contents; }
+  .viewer-box > .late-pick #duel-prompt { align-self: center; margin: 0; }
+  .viewer-box > .late-pick :is(#duel-options, .duel-timer) { grid-column: 1 / -1; }
+  .viewer-box > .late-pick .duel-timer { margin-top: 0; }
+  .viewer-box > .late-pick #duel-options button {
+    grid-template-columns: 1fr 1fr; align-items: center; padding: 3px 8px; min-height: 48px;
+  }
+  .viewer-box > .late-pick .duel-name { grid-row: span 2; }
+  .stage:is(:fullscreen, .expanded) .late-pick:has(#duel-live:not([hidden])) { top: 55px; bottom: auto; }
+  #duel-fold { min-height: 29px; padding: 2px 7px; }
+  #duel-prompt { margin: 1px 0 4px; font-size: 11px; }
+  #duel-options button { font-size: 12px; padding-block: 3px; gap: 0; }
+  #duel-options .silk { width: 19px; height: 19px; }
+}

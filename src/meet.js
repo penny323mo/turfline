@@ -6,6 +6,22 @@ export const pointsByRank = [10, 6, 4, 3, 2, 1];
 export const meetNumber = raceNumber => Math.ceil(raceNumber / racesPerMeet);
 export const meetRound = raceNumber => (raceNumber - 1) % racesPerMeet + 1;
 
+export function duelCard(history, day) {
+  // Undefined is a future round. A skipped (null) or missed (0) round breaks the streak.
+  const rounds = Array(racesPerMeet).fill(undefined);
+  for (const race of history) {
+    if (meetNumber(race.number) === day) rounds[meetRound(race.number) - 1] = race.duel?.points ?? null;
+  }
+  let points = 0, streak = 0, best = 0;
+  for (const score of rounds) {
+    if (score === undefined) continue;
+    points += score ?? 0;
+    streak = score ? streak + 1 : 0;
+    best = Math.max(best, streak);
+  }
+  return { rounds, points, streak, best, reward: Math.min(20, 10 + 5 * streak) };
+}
+
 export function playerCard(game, day) {
   const rounds = Array.from({ length: racesPerMeet }, (_, i) => {
     const number = (day - 1) * racesPerMeet + i + 1;

@@ -6,8 +6,8 @@ export async function openGameSave(key = "player", initial = newGame, report = (
   let db;
   try {
     db = await new Promise((resolve, reject) => {
-      // Older tabs cannot replay the runner-specific acceleration and bend costs.
-      const request = indexedDB.open("turfline-arcade", 8);
+      // Older tabs would settle a race without recording its finish duel.
+      const request = indexedDB.open("turfline-arcade", 9);
       request.onblocked = () => report("blocked");
       request.onupgradeneeded = event => {
         if (event.oldVersion === 0) request.result.createObjectStore("save");
