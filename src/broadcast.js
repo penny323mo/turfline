@@ -1,6 +1,6 @@
 import { cameras, horses, riderCamera } from "./data.js";
 import { distance, LENGTH, RUN_OUT_SECONDS } from "./race.js";
-import { courseOval, coursePoint, raceOval } from "./course.js";
+import { courseOval, coursePoint, raceOval, RAIL_OFFSET } from "./course.js";
 import { linePose } from "./racing-line.js";
 
 export const liveCameras = [...cameras,
@@ -51,6 +51,15 @@ export function trackingLens(d, start, oval) {
   const radius = 6.2 + pursuit * 0.7 - drive * 0.48;
   return { width: radius * Math.cos(angle), forward: radius * Math.sin(angle),
     height: 1.58 + pursuit * 0.52 - drive * 0.32 };
+}
+
+// In the course's tangent frame, the sightline to the nearest hoof must pass
+// above the 1.06 m top rail. Raise only the shots that would cross the fence.
+export function railCameraHeight(eyeX, eyeY, focusX) {
+  const outside = Math.abs(eyeX) - RAIL_OFFSET;
+  if (outside <= 0) return eyeY;
+  const hoofGap = Math.max(0.5, RAIL_OFFSET - Math.sign(eyeX) * focusX - 0.4);
+  return Math.max(eyeY, 1.12 * (1 + outside / hoofGap));
 }
 
 export function raceShot(mode, frame, runner) {

@@ -2,9 +2,9 @@ import * as THREE from "three";
 import { createLandscape } from "./landscape.js";
 import { loadAyanHorse, makeAyanHorse } from "./horse-ayan.js";
 import { horses, duration, laneX } from "./data.js";
-import { raceShot, chaseRival, fieldCamera, tracksideSide, trackingLens } from "./broadcast.js";
+import { raceShot, chaseRival, fieldCamera, tracksideSide, trackingLens, railCameraHeight } from "./broadcast.js";
 import { predictionView } from "./prediction-view.js";
-import { bayOval, bendLean, coursePoint, LENGTH, raceOval } from "./course.js";
+import { bayOval, bendLean, coursePoint, LENGTH, raceOval, RAIL_OFFSET } from "./course.js";
 import { linePose, racingDistance } from "./racing-line.js";
 import { turfKick } from "./turf-kick.js";
 
@@ -413,7 +413,9 @@ export async function startStage(canvas, state, refresh) {
       look.copy(focus).add(new THREE.Vector3(0.4, 0.65, -0.2));
       fov = 46;
     } else {
-      eye.copy(focus).add(new THREE.Vector3(-7.8, 2.48, 17 * screenWidthBias));
+      // Keep the long lens low by moving it closer to the rail on inside runs.
+      const lateral = race ? Math.min(7.8, 2.4 * (RAIL_OFFSET + focus.x)) : 7.8;
+      eye.copy(focus).add(new THREE.Vector3(-lateral, 2.48, 17 * screenWidthBias));
       look.copy(focus).add(new THREE.Vector3(0.35, 1.12, -0.25));
       fov = 11.8;
     }
@@ -428,17 +430,17 @@ export async function startStage(canvas, state, refresh) {
     const a = cut ? 1 : 1 - Math.exp(-15 * Math.max(dt, 1 / 60));
     cameraEye.lerp(eye, a);
     cameraAim.lerp(look, a);
+    const following = shot === "track" || shot === "tele" || shot === "rider";
     camera.position.copy(cameraEye);
+    if (race && following) camera.position.y = railCameraHeight(cameraEye.x, cameraEye.y, focus.x);
     aim.copy(cameraAim);
     if (!venue && shot !== "line") {
       camera.position.applyMatrix4(cameraFrame);
       aim.applyMatrix4(cameraFrame);
     }
     camera.lookAt(aim);
-    const following = shot === "track" || shot === "tele" || shot === "rider";
     const speed = !race || state.staticPose || state.studyMode ? 0 : race.speeds[state.selected];
-    scenery.land.setLens(axis.heading, following ? speed : 0, race && following && z - start > 15 && Math.abs(cameraEye.x) > 10.9
-      ? Math.max(0, camera.position.distanceTo(aim) - 0.6) : 0);
+    scenery.land.setLens(axis.heading, following ? speed : 0);
     if (shot === "line") camera.layers.disable(housingLayer);
     else camera.layers.enable(housingLayer);
     let near = 0.08;

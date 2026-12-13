@@ -1,4 +1,5 @@
 export const LENGTH = 1200;
+export const RAIL_OFFSET = 11;
 
 function venue(id, name, straight, radius) {
   const near = LENGTH - straight;

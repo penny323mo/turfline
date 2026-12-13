@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { courseVisibility } from './course-visibility.js';
 import { addCourseDetail, railFinish, turfShader } from './course-detail.js';
 import { laneX } from './data.js';
-import { bayOval, coursePoint, raceOval, studioOval } from './course.js';
+import { bayOval, coursePoint, raceOval, RAIL_OFFSET, studioOval } from './course.js';
 import { LENGTH } from './race.js';
 
 const CHUNK = 120;
@@ -185,7 +185,7 @@ function grassTufts(tiled) {
     const tone = greens[Math.floor(rand() * greens.length)];
     for (let j = 0; j < n; j++) {
       const xx = x + rand() * 0.085, zz = z + rand() * 0.08;
-      const height = (0.012 + rand() * 0.025) * (Math.abs(x) > 11 ? 2 : 1);
+      const height = (0.012 + rand() * 0.025) * (Math.abs(x) > RAIL_OFFSET ? 2 : 1);
       b.tri([xx, -0.015, zz], [xx + 0.012 + rand() * 0.008, -0.015, zz + 0.009],
         [xx + rand() * 0.06 - 0.018, height, zz + rand() * 0.038], tone);
     }
@@ -297,7 +297,7 @@ function paddockTrees(group) {
   return { group, oakLocations };
 }
 
-const FILES = ['rail', 'starters-rostrum', 'winning-post', 'finish-mirror', 'grandstand-tier', 'grandstand-canopy', 'course-tractor'];
+const FILES = ['starters-rostrum', 'winning-post', 'finish-mirror', 'grandstand-tier', 'grandstand-canopy', 'course-tractor'];
 const venuePalette = {
   charcoal: '#585f55', gravel: '#c6c2ae', steel: '#84948d', white: '#f0ecda',
   green: '#658773', red: '#bc6450', yellow: '#dfb257', timber: '#9d8162', glass: '#9eb5b4',
@@ -333,12 +333,15 @@ function ovalPoint(distance, radius, oval) {
   return [oval.radius + radius * Math.cos(a), oval.near - radius * Math.sin(a)];
 }
 
+// The two beams run from -4 m to +4 m. The posts extend another 6 cm
+// at each end, so the model's bounding box is too wide for the repeat pitch.
+const RAIL_SPAN = 8;
 function courseEdges(offset, oval) {
   const radius = oval.radius + offset, straight = oval.far - oval.near, arc = Math.PI * radius;
   const points = [];
   let travelled = 0;
   for (const segment of [straight, arc, straight, arc]) {
-    const count = Math.ceil(segment / 8.12);
+    const count = Math.ceil(segment / RAIL_SPAN);
     for (let i = 0; i < count; i++) points.push(ovalPoint(travelled + segment * i / count, radius, oval));
     travelled += segment;
   }
@@ -351,7 +354,7 @@ function ovalTurf(oval) {
   const mowing = oval === bayOval ? ['#92b9c5', '#80adb9'] : ['#a1bcb4', '#94b0aa'];
   for (let i = 0; i < count; i++) {
     const d = i / count * length, a = ovalPoint(d, oval.radius, oval), n = ovalPoint(d + 0.05, oval.radius, oval);
-    const dx = n[0] - a[0], dz = n[1] - a[1], factor = 11 / Math.hypot(dx, dz);
+    const dx = n[0] - a[0], dz = n[1] - a[1], factor = RAIL_OFFSET / Math.hypot(dx, dz);
     points.push([[a[0] - dz * factor, -0.01, a[1] + dx * factor], [a[0] + dz * factor, -0.01, a[1] - dx * factor]]);
   }
   points.forEach(([left, right], i) => {
@@ -464,9 +467,9 @@ export function attachStartingStalls(group, scene) {
 }
 
 let venueGeometry;
-async function addVenue(group, gateFrame, oval, clearance) {
+async function addVenue(group, gateFrame, oval) {
   venueGeometry ??= Promise.all(FILES.map(loadVenueGeometry));
-  const pieces = await venueGeometry;
+  const [pieces, rail] = await Promise.all([venueGeometry, loadVenueFile('rail')]);
   const models = Object.fromEntries(FILES.map((name, i) => [name, pieces[i]]));
   function place(name, x, z, angle = 0, sx = 1, sy = sx, sz = sx, frame = group) {
     if (!models[name]) return;
@@ -522,13 +525,23 @@ async function addVenue(group, gateFrame, oval, clearance) {
       place('grandstand-canopy', -29, centre + section, -Math.PI / 2, 0.985, 0.73, 0.98, frame);
     }
   }
-  const railPaint = railFinish(clearance);
-  for (const offset of [-11, 11]) {
+  attachRunningRails(group, rail.scene, oval);
+}
+
+export function attachRunningRails(group, scene, oval) {
+  const run = batch();
+  venueTriangles(scene, (_, a, b, c, tone) => {
+    // The next section supplies the shared post and end caps at this joint.
+    if (Math.min(a[0], b[0], c[0]) > RAIL_SPAN / 2 - 0.1) return;
+    run.tri(a, b, c, tone);
+  });
+  const geometry = run.mesh().geometry, railPaint = railFinish();
+  for (const offset of [-RAIL_OFFSET, RAIL_OFFSET]) {
     const edge = courseEdges(offset, oval), tr = new THREE.Object3D();
     // Subdivide the long rail into independently culled lengths.
     for (let first = 0; first < edge.length; first += 16) {
       const take = Math.min(16, edge.length - first);
-      const rail = new THREE.InstancedMesh(models.rail, railPaint, take);
+      const rail = new THREE.InstancedMesh(geometry, railPaint, take);
       rail.castShadow = true;
       rail.receiveShadow = true;
       rail.name = 'running-rail';
@@ -536,7 +549,7 @@ async function addVenue(group, gateFrame, oval, clearance) {
         const [x, z] = edge[first + k], [nx, nz] = edge[(first + k + 1) % edge.length];
         tr.position.set((x + nx) / 2, -0.01, (z + nz) / 2);
         tr.rotation.y = -Math.atan2(nz - z, nx - x);
-        tr.scale.set(Math.hypot(nx - x, nz - z) / 8.12, 0.92, 1);
+        tr.scale.set(Math.hypot(nx - x, nz - z) / RAIL_SPAN, 0.92, 1);
         tr.updateMatrix();
         rail.setMatrixAt(k, tr.matrix);
       }
@@ -615,15 +628,14 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   }
   align(gateFrame, 0);
   const track = ovalTurf(oval);
-  const travel = { value: new THREE.Vector2() }, shutter = { value: 0 }, clearance = { value: 0 };
+  const travel = { value: new THREE.Vector2() }, shutter = { value: 0 };
   if (!software) {
     turfShader(floor.material, travel);
     turfShader(track.material, travel);
   }
-  function setLens(heading, speed, clip) {
+  function setLens(heading, speed) {
     shutter.value = software ? 0 : Math.min(1.2, speed / 17);
     travel.value.set(-Math.sin(heading), Math.cos(heading)).multiplyScalar(0.049 * shutter.value);
-    clearance.value = clip;
   }
   group.add(floor, mountains, grass, secondGrass, gateFrame, track, ...chunks.map(chunk => chunk.group));
   if (oval === bayOval) group.add(bayWaterfront());
@@ -657,7 +669,7 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   setWet(false);
   return { group, update, setWet, setLens,
     prepareVisibility: () => courseVisibility(group,[grass,secondGrass],new Set([floor,track,...mountains.children])),
-    ready: Promise.all([grassReady, addOaks(treeGroups), addVenue(group, gateFrame, oval, clearance),
+    ready: Promise.all([grassReady, addOaks(treeGroups), addVenue(group, gateFrame, oval),
     onRaceCourse && addCourseDetail(group, oval, paradeGroup, shutter),
     loadVenueFile('starting-stalls').then(({ scene }) => { setGates = attachStartingStalls(gateFrame, scene); })]) };
 }

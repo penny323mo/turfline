@@ -88,18 +88,15 @@ export function turfShader(material, travel) {
   };
 }
 
-// A virtual rail camera can move through the near fence. Clip only that rail,
-// leaving the far one, competitors and all photo-judgement geometry intact.
-export function railFinish(clearance) {
+// Paint the lower supports green and keep the white top rail continuous.
+export function railFinish() {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   material.onBeforeCompile = shader => {
-    shader.uniforms.clearance = clearance;
     shader.vertexShader = "varying float railHeight;\n" + shader.vertexShader.replace("#include <project_vertex>", `
       #include <project_vertex>
       railHeight = position.y;
     `);
-    shader.fragmentShader = "uniform float clearance; varying float railHeight;\n" + shader.fragmentShader.replace("#include <color_fragment>", `
-      if (vViewPosition.z < clearance) discard;
+    shader.fragmentShader = "varying float railHeight;\n" + shader.fragmentShader.replace("#include <color_fragment>", `
       #include <color_fragment>
       diffuseColor.rgb *= mix(vec3(0.09, 0.25, 0.22), vec3(1.0), smoothstep(0.52, 0.92, railHeight));
     `);

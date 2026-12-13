@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PerspectiveCamera, Vector3 } from "three";
-import { cameraShot, chaseRival, fieldCamera, raceShot, tracksideSide, trackingLens } from "../src/broadcast.js";
+import { cameraShot, chaseRival, fieldCamera, raceShot, tracksideSide, trackingLens, railCameraHeight } from "../src/broadcast.js";
 import { linePose } from "../src/racing-line.js";
 import { newGame, start, snapshotAt } from "../src/race.js";
-import { coursePoint, raceOval, bayOval } from "../src/course.js";
+import { coursePoint, raceOval, bayOval, RAIL_OFFSET } from "../src/course.js";
 
 test("director cuts follow the selected horse's distance and manual shots remain fixed", () => {
   const distances = [0, 150, 550, 720, 930, 1199, 1222];
@@ -26,6 +26,23 @@ test("the pursuit camera sweeps behind the selected horse and closes at the line
     assert.ok(trackingLens(start + 122, start, oval).forward < -5);
     assert.ok(trackingLens(1200, start, oval).height < 1.3);
   }
+});
+
+test("tracking shots clear the near rail without a height jump as the eye crosses it", () => {
+  for (const side of [-1, 1]) {
+    const runner = side < 0 ? -9 : 8;
+    const hoof = runner + side * 0.4;
+    let last = 1.26;
+    for (let n = -100; n <= 800; n++) {
+      const eye = side * (RAIL_OFFSET + n / 100);
+      const height = railCameraHeight(eye, 1.26, runner);
+      if (n <= 0) assert.equal(height, 1.26);
+      else assert.ok(height * (side * RAIL_OFFSET - hoof) / (eye - hoof) > 1.06);
+      assert.ok(Math.abs(height - last) < 0.008);
+      last = height;
+    }
+  }
+  assert.equal(railCameraHeight(-13.8, 6, -9), 6);
 });
 
 test("duel coverage follows the next racing position and looks back from the lead", () => {

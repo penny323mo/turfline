@@ -9,9 +9,9 @@ import { strideCount, strideLength } from "../src/stride.js";
 import { prepareHorseDetail } from "../src/horse-detail.js";
 import { hoofContacts } from "../src/race-audio.js";
 import { newGame, start, distance, RUN_OUT_SECONDS, stopDistance } from "../src/race.js";
-import { bendEntry, bendExit, bendLean, coursePoint, laneTravel } from "../src/course.js";
+import { bendEntry, bendExit, bendLean, coursePoint, laneTravel, bayOval, raceOval } from "../src/course.js";
 import { linePose, racingDistance } from "../src/racing-line.js";
-import { attachStartingStalls } from "../src/landscape.js";
+import { attachRunningRails, attachStartingStalls } from "../src/landscape.js";
 import { ayanViewBox, mountedViewBounds, placeRunnerFrame } from "../src/stage.js";
 import { loadAyanHorse, makeAyanHorse } from "../src/horse-ayan.js";
 import { turfKick } from "../src/turf-kick.js";
@@ -26,6 +26,32 @@ globalThis.document = {
 globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
 
 const asset = (name) => readFile(new URL("../public/models/" + name, import.meta.url));
+
+test("the actual white beams meet end to end on both sides of both tracks, including the bends", async () => {
+  const bytes = await asset("scenery-rail.glb");
+  const { scene } = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
+  for (const oval of [raceOval, bayOval]) {
+    const group = new Group(), matrix = new Matrix4();
+    attachRunningRails(group, scene, oval);
+    const { geometry, material } = group.children[0];
+    const pos = geometry.attributes.position, top = new Box3();
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) > 1.15) top.expandByPoint(new Vector3().fromBufferAttribute(pos, i));
+    }
+    // Measure the beam centreline, excluding the posts that stick out beyond it.
+    const starts = [], ends = [];
+    for (const mesh of group.children) for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      starts.push(new Vector3(top.min.x, top.max.y, 0).applyMatrix4(matrix));
+      ends.push(new Vector3(top.max.x, top.max.y, 0).applyMatrix4(matrix));
+    }
+    assert.ok(ends.length > 400);
+    for (const end of ends) assert.ok(starts.some(start => start.distanceTo(end) < 0.001), oval.name);
+    const shader = { uniforms: {}, vertexShader: "#include <project_vertex>", fragmentShader: "#include <color_fragment>" };
+    material.onBeforeCompile(shader);
+    assert.doesNotMatch(shader.fragmentShader, /\bdiscard\b/);
+  }
+});
 
 test("both forelegs blend into the chest without overstretching the skin through a running stride", async () => {
   const bytes = await asset("horse-ayan.glb");
