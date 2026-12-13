@@ -162,6 +162,19 @@
             <p id="live-caption"></p>
             <div class="live-chase-row">
               <p id="live-chase"></p>
+              <div id="straight-battle" hidden>
+                <div class="battle-readout">
+                  <strong><b id="battle-focus"></b><span id="battle-focus-name"></span><span id="battle-relation"></span><b id="battle-rival"></b><span id="battle-rival-name"></span><span id="battle-gap"></span></strong>
+                  <span id="battle-trend"></span>
+                </div>
+                <span class="battle-key">近 4 秒<br>領先差距</span>
+                <svg viewBox="0 0 90 36" preserveAspectRatio="none" role="img" aria-label="近四秒走勢，線高過中線代表焦點馬領先">
+                  <path d="M2 18H88" stroke="currentColor" stroke-dasharray="3 3" opacity=".5"></path>
+                  <polyline id="battle-line" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"></polyline>
+                  <circle id="battle-dot" cx="85" r="3" fill="currentColor"></circle>
+                </svg>
+                <button type="button" id="lock-battle" aria-pressed="false">鎖定兩駒</button>
+              </div>
               <button id="follow-ticket" type="button" hidden></button>
             </div>
           </div>

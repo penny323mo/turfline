@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PerspectiveCamera, Vector3 } from "three";
-import { cameraShot, chaseRival, fieldCamera, raceShot, tracksideSide, trackingLens, railCameraHeight } from "../src/broadcast.js";
+import { battleTrace, cameraShot, chaseRival, fieldCamera, raceShot, straightBattle, tracksideSide, trackingLens, railCameraHeight } from "../src/broadcast.js";
 import { linePose } from "../src/racing-line.js";
-import { newGame, start, snapshotAt } from "../src/race.js";
+import { newGame, start, snapshotAt, leaderTimeAt } from "../src/race.js";
 import { coursePoint, raceOval, bayOval, RAIL_OFFSET } from "../src/course.js";
 
 test("director cuts follow the selected horse's distance and manual shots remain fixed", () => {
@@ -54,13 +54,75 @@ test("duel coverage follows the next racing position and looks back from the lea
   assert.equal(cameraShot("duel", 0, false), "pack");
 });
 
-test("the director shows the final duel only while following one of the two contenders", () => {
-  const frame = { ds: [1022, 1026, 1019, 1028, 1014, 1010], order: [3, 1, 0, 2, 4, 5], start: 0, finishDuel: true };
-  assert.equal(raceShot("auto", frame, 1), "duel");
-  assert.equal(raceShot("auto", frame, 3), "duel");
-  assert.equal(raceShot("auto", frame, 0), "track");
-  assert.equal(raceShot("aerial", frame, 3), "aerial");
-  assert.equal(raceShot("auto", { ...frame, finishDuel: false }, 3), "track");
+function straightFixture(seed, venue = 1) {
+  const rng = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const game = newGame(rng, venue);
+  start(game, 0, rng);
+  const { race } = game;
+  const at = (left, runner = 0) => {
+    const frame = snapshotAt(race, leaderTimeAt(race.plan, 1200 - left));
+    frame.battle = straightBattle(race, frame, runner);
+    return frame;
+  };
+  return { race, at };
+}
+
+test("the director spots a faster horse behind and holds it through the pass and replay seeks", () => {
+  const { at } = straightFixture(1);
+  assert.equal(at(321).battle, undefined);
+  assert.equal(at(320).battle.rival, 3);
+  const before = at(200);
+  assert.deepEqual(before.order.slice(0, 3), [3, 0, 2]);
+  assert.deepEqual(before.battle, { rival: 2, tight: true });
+  assert.equal(raceShot("auto", before, 0), "duel");
+  assert.equal(raceShot("aerial", before, 0), "aerial");
+  const after = at(163);
+  assert.deepEqual(after.order.slice(0, 3), [2, 3, 0]);
+  assert.equal(after.battle.rival, 2);
+  assert.equal(at(140).battle.rival, 1);
+  assert.equal(at(80).battle.rival, 5);
+  assert.equal(at(1).battle.rival, 5);
+  assert.deepEqual(at(199).battle, before.battle);
+  assert.deepEqual(straightFixture(1).at(163).battle, before.battle);
+});
+
+test("a runaway leader gets a close tracking shot even after a tight 200 m split", () => {
+  const { at } = straightFixture(121);
+  assert.equal(raceShot("auto", at(200, 2), 2), "duel");
+  const clear = at(80, 2);
+  assert.equal(clear.order[0], 2);
+  assert.deepEqual(clear.battle, { rival: 3, tight: false });
+  assert.equal(raceShot("auto", clear, 2), "track");
+});
+
+test("gap traces describe the selected runner, including reversals, and freeze at the first nose", () => {
+  const { at, race } = straightFixture(1);
+  const before = battleTrace(race, at(200), 0, 2);
+  assert.ok(before.gap > 0 && before.points[8] > before.gap);
+  assert.match(before.trend, /^被追近/);
+  const after = battleTrace(race, at(163), 0, 2);
+  assert.equal(after.trend, "被反超");
+  assert.equal(battleTrace(race, at(163), 2, 0).trend, "反超前");
+  const finish = snapshotAt(race, race.plan[2].finish);
+  assert.equal(battleTrace(race, finish, 0, 2).crossed, true);
+  const done = snapshotAt(race, Math.max(...race.plan.map(h => h.finish)) + 6);
+  assert.deepEqual(battleTrace(race, done, 0, 2), battleTrace(race, finish, 0, 2));
+  assert.equal(straightBattle(race, done, 0), undefined);
+});
+
+test("both venues hold each selected horse's pair for the whole shot", () => {
+  for (const venue of [1, 2]) for (let seed = 1; seed <= 6; seed++) {
+    const { at } = straightFixture(seed, venue);
+    for (const left of [320, 260, 200, 140, 80]) {
+      for (let i = 0; i < 6; i++) {
+        const frame = at(left, i);
+        const { rival, tight } = frame.battle;
+        assert.equal(Math.abs(frame.order.indexOf(i) - frame.order.indexOf(rival)), 1);
+        assert.equal(tight, Math.abs(frame.ds[i] - frame.ds[rival]) <= 6);
+        assert.deepEqual(at(left === 80 ? 1 : left - 59, i).battle, frame.battle);
+      }
+    }
+  }
 });
 
 test("whole-field perspective fits all six mounted silhouettes on desktop, portrait and old race plans", () => {

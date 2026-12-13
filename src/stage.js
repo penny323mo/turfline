@@ -175,7 +175,7 @@ export async function startStage(canvas, state, refresh) {
     lastRaceTime,
     lastShot;
   const canvasBox = canvas.parentElement;
-  let fullAspect = camera.aspect;
+  let fullAspect = camera.aspect, viewWidth, viewHeight;
   let clearFrame = null;
   const predictionPanel = document.getElementById("late-pick");
   if (predictionPanel) {
@@ -194,6 +194,8 @@ export async function startStage(canvas, state, refresh) {
     const w = canvasBox.clientWidth,
       h = canvasBox.clientHeight;
     if (!w || !h) return;
+    viewWidth = w;
+    viewHeight = h;
     renderer.setSize(w, h, false);
     fullAspect = camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -230,13 +232,24 @@ export async function startStage(canvas, state, refresh) {
       if (runner !== undefined) state.onPick(runner);
     });
   }
-  let lastTrackSide, lastParade;
+  let lastTrackSide, lastParade, lastRival;
   function placeMarker(marker, runner) {
-    markerPoint.copy(runnerPositions[runner]);
-    markerPoint.y = 2.8;
+    if (lastShot === "duel" && !state.photoPair) {
+      // Point at the jockey, so the tag doesn't float over the next lane.
+      markerPoint.copy(actors[runner].group.position);
+      markerPoint.y = 2.24;
+      markerPoint.z += 0.32;
+      markerPoint.applyMatrix4(runnerFrames[runner].matrixWorld);
+    } else {
+      markerPoint.copy(runnerPositions[runner]);
+      markerPoint.y = 2.8;
+    }
     markerPoint.project(camera);
-    marker.style.left = (markerPoint.x + 1) * 50 + "%";
-    marker.style.top = "max(20px, " + (1 - markerPoint.y) * 50 + "%)";
+    const x = (markerPoint.x + 1) * viewWidth / 2;
+    const y = Math.max(22, (1 - markerPoint.y) * viewHeight / 2);
+    marker.style.left = x + "px";
+    marker.style.top = y + "px";
+    return { x, y };
   }
   function place(dt) {
     const t = state.time;
@@ -252,7 +265,9 @@ export async function startStage(canvas, state, refresh) {
     const z = race ? race.ds[state.selected] : 10 + t * (1190 / duration);
     const shot = raceShot(state.cam, race, state.selected);
     const rival = shot === "duel"
-      ? state.ticketPartner ?? chaseRival(race.order, race.order.indexOf(state.selected)) : undefined;
+      ? state.ticketPartner ?? race.battle?.rival ?? chaseRival(race.order, race.order.indexOf(state.selected)) : undefined;
+    if (rival !== lastRival) cut = true;
+    lastRival = rival;
     const groupShot = shot === "pack" || shot === "duel";
     if (shot !== lastShot) {
       cut = true;
@@ -526,11 +541,12 @@ export async function startStage(canvas, state, refresh) {
     }
     sun.position.set(aim.x - 20, 20, aim.z + 29);
     sun.target.position.copy(aim);
+    let focusTag;
     if (trackingMark) {
       trackingMark.hidden = !photoPair && (Boolean(venue) || !!crossing || shot === "track" || shot === "rider");
       if (!trackingMark.hidden) {
         if (photoPair) trackingMark.textContent = String(horses[state.selected].number).padStart(2, "0");
-        placeMarker(trackingMark, state.selected);
+        focusTag = placeMarker(trackingMark, state.selected);
       }
     }
     if (rivalMark) {
@@ -539,7 +555,11 @@ export async function startStage(canvas, state, refresh) {
       if (!rivalMark.hidden) {
         const bib = String(horses[marked].number).padStart(2, "0");
         if (rivalMark.textContent !== bib) rivalMark.textContent = bib;
-        placeMarker(rivalMark, marked);
+        const tag = placeMarker(rivalMark, marked);
+        if (focusTag && Math.abs(tag.x - focusTag.x) < 28 && Math.abs(tag.y - focusTag.y) < 23) {
+          if (tag.y >= 45) trackingMark.style.top = (tag.y - 23) + "px";
+          else rivalMark.style.top = (focusTag.y + 23) + "px";
+        }
       }
     }
     cut = false;

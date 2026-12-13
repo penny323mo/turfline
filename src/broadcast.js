@@ -1,5 +1,5 @@
 import { cameras, horses, riderCamera } from "./data.js";
-import { distance, LENGTH, RUN_OUT_SECONDS } from "./race.js";
+import { distance, leaderTimeAt, LENGTH, RUN_OUT_SECONDS, snapshotAt } from "./race.js";
 import { courseOval, coursePoint, raceOval, RAIL_OFFSET } from "./course.js";
 import { linePose } from "./racing-line.js";
 
@@ -63,12 +63,61 @@ export function railCameraHeight(eyeX, eyeY, focusX) {
 }
 
 export function raceShot(mode, frame, runner) {
-  if (mode === "auto" && frame?.finishDuel && frame.order.slice(0, 2).includes(runner)) return "duel";
+  if (mode === "auto" && frame?.battle?.tight) return "duel";
   return cameraShot(mode, frame?.ds[runner] ?? 0, !!frame, frame?.start, frame?.oval);
 }
 
 export function chaseRival(order, rank) {
   return order[rank === 0 ? 1 : rank - 1];
+}
+
+// Pick on course marks, not render frames. Holding each shot through a pass
+// keeps the same two silks in view even when replaying or seeking backwards.
+const battles = new WeakMap();
+export function straightBattle(race, frame, runner) {
+  if (frame.remaining > 320 || frame.ds.every(d => d >= LENGTH)) return;
+  const mark = Math.max(80, 320 - 60 * Math.floor((320 - frame.remaining) / 60));
+  if (!battles.has(race.plan)) battles.set(race.plan, new Map());
+  const cuts = battles.get(race.plan);
+  if (!cuts.has(mark)) {
+    const time = leaderTimeAt(race.plan, LENGTH - mark);
+    const { order, ds } = snapshotAt(race, time);
+    const before = snapshotAt(race, time - 2).ds;
+    cuts.set(mark, ds.map((d, i) => {
+      const rank = order.indexOf(i);
+      const candidates = [order[rank - 1], order[rank + 1]].filter(j => j !== undefined);
+      // Closing by up to two metres can outweigh a smaller static gap.
+      const score = j => {
+        const gap = Math.abs(d - ds[j]);
+        const gain = Math.sign(d - ds[j]) * (before[i] - before[j]) - gap;
+        return gap - Math.min(2, Math.max(0, gain));
+      };
+      const rival = candidates.sort((a, b) => score(a) - score(b))[0];
+      return { rival, tight: Math.abs(d - ds[rival]) <= 6 };
+    }));
+  }
+  const battle = cuts.get(mark)[runner];
+  if (frame.ds[runner] < LENGTH || frame.ds[battle.rival] < LENGTH) return battle;
+}
+
+// Positive is always the chosen horse in front. Stop measuring at the first
+// crossing so deceleration past the post cannot look like an overtake.
+export function battleTrace(race, frame, runner, rival) {
+  const a = race.plan[runner], b = race.plan[rival];
+  const end = Math.min(frame.t, a.finish, b.finish);
+  const points = Array.from({ length: 17 }, (_, i) => {
+    const t = end - (16 - i) / 4;
+    return distance(a, t) - distance(b, t);
+  });
+  const gap = points[16], before = points[8];
+  const gain = Math.abs(gap) - Math.abs(before);
+  const crossed = frame.t >= Math.min(a.finish, b.finish);
+  const trend = crossed ? "先過線" : Math.abs(gap) < 0.1 ? "並排爭先"
+    : gap * before < 0 ? (gap > 0 ? "反超前" : "被反超")
+    : Math.abs(gain) < 0.1 ? "差距持平"
+    : (gap > 0 ? (gain > 0 ? "拉開 " : "被追近 ") : (gain > 0 ? "再落後 " : "追近 ")) +
+      Math.abs(gain).toFixed(1) + " 米";
+  return { points, gap, trend, crossed };
 }
 
 // Use the screen's long axis for the length of the field. Fit the full box in

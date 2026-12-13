@@ -1,7 +1,7 @@
 import { courseOval, LENGTH } from "./course.js";
 import { fieldOf } from "./roster.js";
 import { markets, snapshotAt, twoRunnerMarket } from "./race.js";
-import { chaseRival } from "./broadcast.js";
+import { battleTrace, chaseRival } from "./broadcast.js";
 
 
 const calls = [
@@ -36,12 +36,51 @@ function chaseStatus(race, frame, runner) {
   return prefix + " · " + margin + trend;
 }
 
-export function createLiveCommentary(onFollow) {
+function createBattleReadout(onLock) {
+  const panel = document.getElementById("straight-battle");
+  const button = document.getElementById("lock-battle");
+  const focus = document.getElementById("battle-focus");
+  const other = document.getElementById("battle-rival");
+  const focusName = document.getElementById("battle-focus-name");
+  const otherName = document.getElementById("battle-rival-name");
+  const relation = document.getElementById("battle-relation");
+  const margin = document.getElementById("battle-gap");
+  const trend = document.getElementById("battle-trend");
+  const line = document.getElementById("battle-line");
+  const dot = document.getElementById("battle-dot");
+  const bib = h => String(h.number).padStart(2, "0");
+  const write = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+  return (race, frame, runner, rival, locked) => {
+    panel.hidden = rival === undefined;
+    if (panel.hidden) return;
+    const field = fieldOf(race);
+    const { points, gap, crossed, trend: change } = battleTrace(race, frame, runner, rival);
+    write(focus, bib(field[runner]));
+    write(other, bib(field[rival]));
+    write(focusName, field[runner].name);
+    write(otherName, field[rival].name);
+    const level = Math.abs(gap) < 0.1;
+    write(relation, level ? "並排" : gap > 0 ? "領先" : "落後");
+    write(margin, level ? "" : Math.abs(gap).toFixed(1) + " 米");
+    write(trend, crossed ? field[gap >= 0 ? runner : rival].name + "先過線" : "近 2 秒 · " + change);
+    const scale = 14 / Math.max(1, ...points.map(Math.abs));
+    panel.classList.toggle("behind", gap < 0);
+    line.setAttribute("points", points.map((d, i) => (5 + 5 * i) + "," + (18 - d * scale).toFixed(2)).join(" "));
+    dot.setAttribute("cy", 18 - gap * scale);
+    button.setAttribute("aria-pressed", String(locked));
+    write(button, locked ? "解除鎖定" : "鎖定兩駒");
+    button.setAttribute("aria-label", button.textContent + "，" + field[runner].name + "同" + field[rival].name);
+    button.onclick = () => onLock(runner, rival);
+  };
+}
+
+export function createLiveCommentary(onFollow, onLock) {
   const panel = document.getElementById("live-story");
   const caption = document.getElementById("live-caption");
   const chase = document.getElementById("live-chase");
   const follow = document.getElementById("follow-ticket");
   const sound = document.getElementById("commentary");
+  const showBattle = createBattleReadout(onLock);
   const speech = window.speechSynthesis;
   let watchedPair;
   let voice, raceNumber, section, leader, contender, contenderSince, wasReplay = false, lastSpoken = -Infinity;
@@ -86,7 +125,7 @@ export function createLiveCommentary(onFollow) {
     if (important) speech.cancel();
     speak(message);
   }
-  return (race, frame, runner, replay, ticket) => {
+  return (race, frame, runner, replay, ticket, rival, locked) => {
     panel.hidden = replay || !frame || frame.t < 0;
     if (replay && !wasReplay) cancelSpeech();
     wasReplay = replay;
@@ -120,6 +159,8 @@ export function createLiveCommentary(onFollow) {
         leader = first;
       }
     }
+    showBattle(race, frame, runner, rival, locked);
+    chase.hidden = rival !== undefined;
     let update;
     if (ticket) {
       const ranks = ticket.picks.map(i => frame.order.indexOf(i) + 1);
@@ -129,8 +170,8 @@ export function createLiveCommentary(onFollow) {
         state = ticket.market === "exacta" ? (ranks[0] === 1 ? " · 次序吻合" : " · 次序相反") : " · 兩駒暫入前二";
       }
       update = markets[ticket.market] + " · " + positions.join(" ／ ") + state;
-    } else update = chaseStatus(race, frame, runner);
-    if (chase.textContent !== update) chase.textContent = update;
+    } else if (!chase.hidden) update = chaseStatus(race, frame, runner);
+    if (!chase.hidden && chase.textContent !== update) chase.textContent = update;
     const latest = race.tickets.at(-1);
     const pick = race.latePick?.runner ?? latest?.picks[0];
     watchedPair = !race.latePick && twoRunnerMarket(latest?.market) ? latest : undefined;

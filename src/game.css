@@ -1444,6 +1444,58 @@
 #live-caption { color: #f1f6f3; font-weight: 650; }
 .live-chase-row { display: flex; align-items: center; gap: 4px 9px; flex-wrap: wrap; }
 #live-chase { color: #ccd9c4; font-size: 11px; font-variant-numeric: tabular-nums; }
+#straight-battle {
+  display: flex;
+  flex: 1 1 265px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 4px;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+#straight-battle.behind { color: #f3e2ba; }
+.battle-readout { white-space: nowrap; }
+.battle-readout strong { display: flex; align-items: center; gap: 6px; color: #f5faf7; }
+.battle-readout b {
+  padding: 3px 5px;
+  border-radius: 3px;
+  color: #12201c;
+  background: var(--green);
+  font: italic 750 15px/1 var(--display);
+}
+#battle-rival { background: #f3e2ba; }
+#battle-trend { display: block; margin-top: 3px; color: #c4d6ce; font-size: 11px; }
+#straight-battle svg { flex: 1; min-width: 0; max-width: 100px; height: 36px; margin-left: auto; }
+.battle-key, #battle-focus-name, #battle-rival-name { display: none; }
+@media (min-width: 820px) {
+  .order-strip + .live-story :is(#battle-focus-name, #battle-rival-name) { display: inline; }
+  .order-strip + .live-story .battle-key {
+    display: block;
+    margin-left: auto;
+    padding-left: 12px;
+    border-left: 1px solid #48605e;
+    color: #bdd0ca;
+    font-size: 11px;
+  }
+  .order-strip + .live-story #straight-battle svg { max-width: 150px; margin-left: 4px; }
+}
+#lock-battle {
+  pointer-events: auto;
+  white-space: nowrap;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 4px 11px;
+  border: 1px solid #bbed6e80;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--green);
+  background: #263931;
+}
+#lock-battle[aria-pressed="true"] { background: var(--green); color: #152224; }
+.stage .live-chase-row:has(#straight-battle:not([hidden])) { flex-wrap: wrap; }
+.stage #straight-battle { min-width: min(270px, 100%); }
 #follow-ticket {
   pointer-events: auto;
   min-height: 30px;
@@ -1737,6 +1789,10 @@
 .stage .late-pick #late-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (orientation: portrait) {
   .stage:is(:fullscreen, .expanded) .live-story { max-width: min(420px, calc(100vw - 125px)); }
+  .stage:is(:fullscreen, .expanded) .live-story:has(#straight-battle:not([hidden])) {
+    width: min(420px, calc(100vw - 40px));
+    max-width: none;
+  }
   .stage .late-pick #late-options button {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -1744,6 +1800,15 @@
   }
   .stage .late-pick .pick-horse { grid-column: 1 / -1; }
   .stage .late-pick #late-options small { white-space: nowrap; }
+}
+@media (orientation: portrait) and (max-width: 540px) {
+  .stage:has(#straight-battle:not([hidden])) #course-inset { display: none; }
+  .stage:has(#straight-battle:not([hidden])) .runner-graphic { display: none; }
+  .stage #straight-battle { margin-top: 2px; }
+  .stage:is(:fullscreen, .expanded) .late-pick:has(#duel-live:not([hidden])) { padding: 5px 8px; }
+  .stage #duel-options button { padding-block: 4px; gap: 0; font-size: 12px; }
+  .stage #duel-prompt { font-size: 11px; margin: 1px 0 4px; }
+  .stage .duel-timer { margin-top: 4px; }
 }
 @media (orientation: portrait) and (max-height: 600px) {
   .stage:has(.late-pick #late-options:not([hidden])) .runner-graphic {
