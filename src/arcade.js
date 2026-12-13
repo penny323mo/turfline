@@ -2,6 +2,7 @@ import { horses as classicHorses, cameras } from "./data.js";
 import { fieldOf, runnerId, startsFor } from "./roster.js";
 import { dayScore, seasonComplete } from "./season.js";
 import { mountSeason } from "./season-ui.js";
+import { mountPodiumSlip, mountPodiumWatch, podiumVerdict, replaceRunner } from "./podium-ui.js";
 import { version } from "../package.json";
 import { courseLength, courseOval, courseStart } from "./course.js";
 import { cameraShot, liveCameras, raceShot, readView, saveView } from "./broadcast.js";
@@ -19,6 +20,8 @@ import {
   BUDGET_GOAL,
   markets,
   twoRunnerMarket,
+  podiumMarket,
+  podiumScore,
   styles,
   odds,
   returns,
@@ -75,6 +78,10 @@ const matchValue = address.searchParams.get("match");
 const match = challenge ? null : matchValue === "new" ? makeMatchCode() : validMatch(matchValue) ? matchValue : null;
 const budget = !challenge && !match && address.searchParams.get("mode") === "budget";
 const season = !challenge && !match && address.searchParams.get("mode") === "season";
+if (!challenge && !match && !budget) {
+  $("market-tabs").classList.add("with-podium");
+  for (const tab of $("market-tabs").children) tab.hidden = false;
+}
 const showMeetTools = !challenge && !match;
 const predictionUnit = challenge || budget || match ? "分" : "枚";
 const renderCarry = !challenge && !budget && !match && !season ? mountCarry($("carry-ticket"), act) : null;
@@ -147,11 +154,15 @@ const marketHints = {
   place: "選中頭兩名其中一匹",
   pair: "選中頭兩名馬匹，次序不限",
   exacta: "揀中頭馬同第二名，兩匹次序都要啱",
+  trio: "揀中頭三匹，次序不限",
+  trifecta: "順序揀中第一、第二同第三名",
 };
 const picksText = ({ picks, market }, field = horses) =>
-  picks.map((i) => field[i].number + " " + field[i].name).join(market === "exacta" ? " → " : " ＋ ");
-const ticketFinish = (ticket, order) => ticket.picks.map(i =>
-  horses[i].number + " 號第 " + (order.indexOf(i) + 1) + " 名").join(" · ");
+  picks.map((i) => field[i].number + " " + field[i].name).join(market === "exacta" || market === "trifecta" ? " → " : " ＋ ");
+function ticketFinish(ticket, order) {
+  const ranks = ticket.picks.map(i => horses[i].number + " 號第 " + (order.indexOf(i) + 1) + " 名").join(" · ");
+  return podiumMarket(ticket.market) ? podiumVerdict(podiumScore(ticket, order), true) + " ｜ " + ranks : ranks;
+}
 const status = (msg) => {
   $("message").textContent = msg;
 };
@@ -286,6 +297,16 @@ const options = horses
   .join("");
 for (const key of ["pick", "second", "fs-horse"]) $(key).innerHTML = options;
 $("second").value = "1";
+let third = 2;
+function setPodiumPicks(picks) {
+  $("pick").value = String(picks[0]);
+  $("second").value = String(picks[1]);
+  third = picks[2];
+  pickMarket(market);
+}
+const showPodiumSlip = mountPodiumSlip(setPodiumPicks);
+const podiumWatch = mountPodiumWatch(runner =>
+  updateCamera(runner, cameraState.cam === "pack" ? "track" : cameraState.cam, null));
 const pairPrices = horses.map(horse => {
   const button = document.createElement("button");
   button.type = "button";
@@ -454,6 +475,7 @@ function field() {
 }
 function selectedPicks() {
   const first = Number($("pick").value);
+  if (podiumMarket(market)) return [first, Number($("second").value), third];
   return twoRunnerMarket(market) ? [first, Number($("second").value)] : [first];
 }
 function quote() {
@@ -479,6 +501,7 @@ function quote() {
 }
 function pickMarket(key) {
   market = key;
+  $("first-field").hidden = podiumMarket(market);
   $("pick").style.setProperty("--silk", horses[Number($("pick").value)].color);
   $("second-field").hidden = !twoRunnerMarket(market);
   $("pick-label").textContent = market === "exacta" ? "第一名" : "投注馬匹";
@@ -487,6 +510,11 @@ function pickMarket(key) {
     opt.disabled = opt.value === $("pick").value;
   if ($("second").value === $("pick").value)
     $("second").value = String((Number($("pick").value) + 1) % 6);
+  if (podiumMarket(market)) {
+    const [first, second] = selectedPicks();
+    if (third === first || third === second)
+      third = horses.findIndex((_, i) => i !== first && i !== second);
+  }
   for (const b of $("market-tabs").children)
     b.setAttribute("aria-pressed", String(b.dataset.market === market));
   $("market-hint").textContent = marketHints[key];
@@ -494,6 +522,7 @@ function pickMarket(key) {
   quote();
 }
 function showForm() {
+  showPodiumSlip(game.race, market, selectedPicks());
   $("pair-board").hidden = !twoRunnerMarket(market);
   if (twoRunnerMarket(market)) {
     const [first, second] = selectedPicks();
@@ -623,6 +652,7 @@ function display() {
     opened = r.phase === "open",
     done = r.phase === "settled";
   if (season) syncSeasonField(r);
+  podiumWatch.setRace(r);
   const oval = courseOval(r);
   if (stage && stageOval !== oval) prepareStageVenue(oval);
   if (forceMap) $("stage").dataset.venue = oval.id;
@@ -869,7 +899,10 @@ function tick() {
     if (replay) renderReplayClock(snap.t);
     const count = Math.ceil(-snap.t);
     const stripKind = replay ? "重播走位" : !live ? "賽果" : count > 0 ? "檔位" : "走位";
-    showOrder(!replay && r.settlement ? r.settlement.order : snap.order, stripKind);
+    const order = replay ? snap.order : r.settlement?.order ?? snap.order;
+    showOrder(order, stripKind);
+    const podiumPhase = count > 0 ? "gates" : replay ? "replay" : r.phase;
+    podiumWatch.update(order, podiumPhase, cameraState.selected);
     $("countdown").hidden = (!live && !replay) || count <= 0;
     if (count > 0) $("countdown").textContent = count;
     $("distance-label").textContent =
@@ -887,8 +920,7 @@ function tick() {
     }
     $("progress").style.width =
       ((metres - snap.remaining) / metres) * 100 + "%";
-    const order = replay ? snap.order : r.settlement?.order ?? snap.order,
-      k = order.join("-");
+    const k = order.join("-");
     if (live || replay) {
       const leader = snap.ds[snap.order[0]];
       const oval = courseOval(r);
@@ -1037,8 +1069,12 @@ $("challenge-share").onclick = () => {
   return copyGameLink(address.href, $("challenge-url"), $("challenge-status"), "挑戰連結已複製。");
 };
 $("ticket-start").onclick = () => startWatching(game.race.tickets.at(-1));
+function focusSlip() {
+  const active = podiumMarket(market) ? $("podium-slots").querySelector('[aria-pressed="true"]') : $("pick");
+  active.focus({ preventScroll: true });
+}
 $("open-slip").onclick = () => {
-  $("pick").focus({ preventScroll: true });
+  focusSlip();
   document.querySelector(".slip").scrollIntoView({ block: "start" });
 };
 $("speed").onclick = () => {
@@ -1308,7 +1344,7 @@ function fullInfo() {
     $("stage").append($("order-strip"), $("late-pick"), $("audio-controls"));
     $("fullscreen-call").before($("live-story"));
   } else {
-    $("stage").after($("order-strip"), $("live-story"), $("late-pick"));
+    $("stage").after($("order-strip"), $("live-story"), $("podium-watch"), $("late-pick"));
     quickFocus.after($("audio-controls"));
   }
   const actionAnchor = full ? $("fs-replay") : $("watch-replay");
@@ -1345,11 +1381,14 @@ function showHorseGuide(first, second) {
   dialog(game.race.phase === "settled" ? "賽後拆局" : "馬房情報", '<div id="form-comparison"></div>');
   renderForm = mountFormGuide($("form-comparison"), () => game, first, runner => {
     if (game.race.phase !== "open") return;
-    $("pick").value = String(runner);
-    pickMarket(market);
+    if (podiumMarket(market)) setPodiumPicks(replaceRunner(selectedPicks(), 0, runner));
+    else {
+      $("pick").value = String(runner);
+      pickMarket(market);
+    }
     updateCamera(runner);
     $("dialog").close();
-    $("pick").focus({ preventScroll: true });
+    focusSlip();
   }, {
     second,
     onPin: budget || match ? null : runner => act(g => {
@@ -1429,7 +1468,8 @@ $("rules-button").onclick = () =>
     "<li><b>賽季生涯</b><span>每季 12 個賽日，24 匹馬輪流出賽。撳賽季橫額揀主力馬，同日由下一場開跑計分，選定一場攞雙倍積分。主力得分獨立於投注同六場心水卡，唔落注都可以升級。</span></li>" +
     "<li><b>馬房情報</b><span>比較兩匹馬嘅出閘、爆發、耐力同末段。適性按途程同步速計算，最近五場名次亦會影響新賽事嘅開盤權重。撳星號可設定正賽下一場預設跟拍馬，投注選擇維持不變。</span></li>" +
     "<li><b>賽後拆局</b><span>完場後喺賽果撳「賽後拆局」，揀兩匹馬比較分段名次、實跑路程同最後 400 米時間。撳走位圖下方嘅分段就可以重播。</span></li>" +
-    "<li><b>四種玩法</b><span>獨贏揀頭馬，位置揀頭兩名其中一匹，連贏揀頭兩匹而不分先後，二重彩要順序揀中第一名同第二名。派彩按落注時顯示嘅賠率計算，包含本金。</span></li>" +
+    "<li><b>基本玩法</b><span>獨贏揀頭馬，位置揀頭兩名其中一匹，連贏揀頭兩匹而不分先後，二重彩要順序揀中第一名同第二名。派彩按落注時顯示嘅賠率計算，包含本金。</span></li>" +
+    "<li><b>三甲玩法</b><span>正賽同賽季可揀單T或三重彩。單T揀中頭三匹就得，三重彩要連次序都啱。撳上排揀位置，再撳下排換馬，已選嘅馬可以互調。開跑後撳注單馬號跟拍，✓ 代表當刻符合該格要求。</span></li>" +
     "<li><b>封盤及觀賽</b><span>確認投注後可撳注單下方嘅跟拍掣開跑。純觀賽可撳「不投注開跑」。點走位列馬號揀焦點。按 1 至 3 切換跟拍、俯視或長鏡，4 睇全場並可點馬，5 開自動導播，8 用雙駒跟拍睇焦點馬同對手。可選 2× 轉播。</span></li>" +
     "<li><b>賽程與心水卡</b><span>六場有 1,000、1,200 同 1,400 米，途程同地況都會影響賠率。心水卡可預排本賽日未開跑嘅場次，每匹馬只可用一次。</span></li>" +
     "<li><b>兩關過關券</b><span>連續兩場揀位置。首關中咗可以兌現，亦可以帶住回報續攻，兩關都中嘅派彩加 10%。第二場直接開跑會自動兌現未續攻嘅回報。</span></li>" +

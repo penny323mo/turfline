@@ -6,8 +6,8 @@ export async function openGameSave(key = "player", initial = newGame, report = (
   let db;
   try {
     db = await new Promise((resolve, reject) => {
-      // Older tabs would settle a race without recording its finish duel.
-      const request = indexedDB.open("turfline-arcade", 9);
+      // Older tabs cannot settle three-runner tickets. Keep all existing records.
+      const request = indexedDB.open("turfline-arcade", 10);
       request.onblocked = () => report("blocked");
       request.onupgradeneeded = event => {
         if (event.oldVersion === 0) request.result.createObjectStore("save");

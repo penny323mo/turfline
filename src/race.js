@@ -19,8 +19,9 @@ export const BUDGET_START = 300;
 export const BUDGET_GOAL = 360;
 export const MATCH_START = 150;
 export const MATCH_RACES = 3;
-export const markets = { win: "獨贏", place: "位置", pair: "連贏", exacta: "二重彩" };
+export const markets = { win: "獨贏", place: "位置", pair: "連贏", exacta: "二重彩", trio: "單T", trifecta: "三重彩" };
 export const twoRunnerMarket = market => market === "pair" || market === "exacta";
+export const podiumMarket = market => market === "trio" || market === "trifecta";
 export const styles = ["領放", "跟前", "後上", "前置", "留後", "跟前"];
 const names = [
   "翠谷短途盃",
@@ -117,10 +118,20 @@ export function restartBudget(game, rng = uniform) {
   delete game.careers;
   delete game.meetPicks;
 }
+// The first three draws use the same weights without replacement as drawPlan.
+function podiumProbability(p, market, picks) {
+  const ordered = (a, b, c) => p[a] * p[b] / (1 - p[a]) * p[c] / (1 - p[a] - p[b]);
+  if (market === "trifecta") return ordered(...picks);
+  // Keep the sum (and its price rounding) identical for every ordering of a trio.
+  const [a, b, c] = [...picks].sort((x, y) => x - y);
+  return ordered(a, b, c) + ordered(a, c, b) + ordered(b, a, c) +
+    ordered(b, c, a) + ordered(c, a, b) + ordered(c, b, a);
+}
 export function odds(race, market, picks) {
   if (
     !Object.hasOwn(markets, market) ||
-    picks.length !== (twoRunnerMarket(market) ? 2 : 1) ||
+    !Array.isArray(picks) || picks.includes(undefined) ||
+    picks.length !== (podiumMarket(market) ? 3 : twoRunnerMarket(market) ? 2 : 1) ||
     new Set(picks).size !== picks.length ||
     picks.some((n) => !Number.isInteger(n) || n < 0 || n >= 6)
   )
@@ -138,6 +149,8 @@ export function odds(race, market, picks) {
     probability = p[a] * p[b] * (1 / (1 - p[a]) + 1 / (1 - p[b]));
   if (market === "exacta")
     probability = p[a] * p[b] / (1 - p[a]);
+  if (podiumMarket(market))
+    probability = podiumProbability(p, market, picks);
   return Math.max(1.1, Math.floor(9.2 / probability) / 10);
 }
 export const returns = (stake, price) =>
@@ -154,6 +167,8 @@ export function wager(game, { market, picks, stake, id }) {
   const race = game.race;
   if (race.tickets.some((t) => t.id === id)) return;
   requireOpen(race);
+  if (podiumMarket(market) && (game.dailyChallenge || fixedWallet(game)))
+    throw Error("單T同三重彩只喺正賽同賽季開放。");
   const price = odds(race, market, picks);
   requireStake(game, stake);
   if (race.tickets.length >= 100) throw Error("每場最多 100 張注單。");
@@ -418,6 +433,18 @@ export function lockDuel(game, runner, now = Date.now()) {
   if (!pair.includes(runner)) throw Error("請揀其中一匹單挑馬。");
   r.duel = { runner, rival: pair.find(i => i !== runner), raceTime };
 }
+export function podiumScore({ market, picks }, order) {
+  const ranks = picks.map(i => order.indexOf(i) + 1);
+  const placed = ranks.filter(rank => rank > 0 && rank <= 3).length;
+  const hits = ranks.map((rank, i) => market === "trifecta" ? rank === i + 1 : rank > 0 && rank <= 3);
+  return { ranks, placed, hits, won: hits.every(Boolean) };
+}
+function ticketWon(ticket, order) {
+  if (podiumMarket(ticket.market)) return podiumScore(ticket, order).won;
+  if (ticket.market === "win") return ticket.picks[0] === order[0];
+  if (ticket.market === "exacta") return ticket.picks.every((i, rank) => i === order[rank]);
+  return ticket.picks.every(i => i === order[0] || i === order[1]);
+}
 export function settle(game, now = Date.now()) {
   const r = game.race;
   if (
@@ -430,14 +457,7 @@ export function settle(game, now = Date.now()) {
     .sort((a, b) => r.plan[a].finish - r.plan[b].finish);
   const totals = { stake: 0, paid: 0 };
   for (const ticket of r.tickets) {
-    const firstTwo = order.slice(0, 2);
-    const won =
-      ticket.market === "win"
-        ? ticket.picks[0] === order[0]
-        : ticket.market === "exacta"
-          ? ticket.picks[0] === order[0] && ticket.picks[1] === order[1]
-          : ticket.picks.every((i) => firstTwo.includes(i));
-    ticket.paid = won ? returns(ticket.stake, ticket.price) : 0;
+    ticket.paid = ticketWon(ticket, order) ? returns(ticket.stake, ticket.price) : 0;
     totals.stake += ticket.stake;
     totals.paid += ticket.paid;
   }

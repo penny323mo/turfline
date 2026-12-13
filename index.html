@@ -155,6 +155,14 @@
               <button id="follow-ticket" type="button" hidden></button>
             </div>
           </div>
+          <section id="podium-watch" aria-label="三甲注單追蹤" hidden>
+            <div class="podium-status">
+              <strong id="podium-market"></strong>
+              <span id="podium-verdict"></span>
+              <button type="button" id="podium-next" hidden></button>
+            </div>
+            <div id="podium-runners" role="group" aria-label="點選注單馬匹跟拍"></div>
+          </section>
           <section class="late-pick" id="late-pick" aria-labelledby="late-pick-title" hidden>
             <div class="late-heading">
               <h3 id="late-pick-title">尾段預測</h3>
@@ -273,9 +281,15 @@
               ><button type="button" data-market="exacta" aria-pressed="false">
                 二重彩
               </button>
+              <button type="button" data-market="trio" aria-pressed="false" hidden>
+                單T
+              </button>
+              <button type="button" data-market="trifecta" aria-pressed="false" hidden>
+                三重彩
+              </button>
             </div>
             <p id="market-hint" class="hint">選中第一名馬匹</p>
-            <label class="bet-field"
+            <label id="first-field" class="bet-field"
               ><span id="pick-label">投注馬匹</span><select id="pick" aria-labelledby="pick-label"></select>
             </label>
             <label id="second-field" class="bet-field" hidden
@@ -285,6 +299,11 @@
               <button id="swap-order" type="button" hidden></button>
               <p id="pair-heading">配搭賠率</p>
               <div id="pair-prices" role="group" aria-labelledby="pair-heading"></div>
+            </div>
+            <div id="podium-board" hidden>
+              <div id="podium-slots" role="group" aria-label="選擇要更換嘅位置"></div>
+              <p id="podium-instruction" aria-live="polite"></p>
+              <div id="podium-options" role="group" aria-labelledby="podium-instruction"></div>
             </div>
             <div class="form-guide" id="form-guide" hidden></div>
             <div class="stake-row">
