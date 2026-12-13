@@ -1,7 +1,7 @@
 import { courseLength, courseOval, courseStart, LENGTH, venueForRace } from "./course.js";
 import { planLeadChanges } from "./gallop-lead.js";
 import { planRacingLines } from "./traffic.js";
-import { duelCard, meetNumber, meetRound, racesPerMeet } from "./meet.js";
+import { duelCard, meetNumber, meetRound, pointsByRank, racesPerMeet } from "./meet.js";
 import { paceForRace, racePace } from "./race-pace.js";
 import { distanceWeights, metresForRace } from "./race-distance.js";
 import { bendPickDeadline, bendPickOpen, bendPickRewards, bendPickStart, latePickEnd, latePickOpen, latePickRewards } from "./late-pick.js";
@@ -359,6 +359,32 @@ export function leaderTimeAt(plan, marker) {
   }
   return hi;
 }
+// A handover locks when the leader reaches the mark. Time each runner from
+// its own crossing, so an early lead gives no head start in the next leg.
+const splitsByPlan = new WeakMap();
+export function relaySplits(race) {
+  if (splitsByPlan.has(race.plan)) return splitsByPlan.get(race.plan);
+  const metres = courseLength(race);
+  let starts = race.plan.map(() => 0);
+  const legs = [1, 2, 3].map(part => {
+    const end = Math.round(metres * part / 3);
+    const times = race.plan.map(h => leaderTimeAt([h], courseStart(race) + end));
+    const seconds = times.map((t, i) => t - starts[i]);
+    const ranks = seconds.map(t => 1 + seconds.filter(other => other < t).length);
+    const leg = { starts, times, seconds, ranks, end, lock: Math.min(...times), official: Math.max(...times) };
+    starts = times;
+    return leg;
+  });
+  splitsByPlan.set(race.plan, legs);
+  return legs;
+}
+export function relayResults(race, t) {
+  return relaySplits(race).map((leg, i) => {
+    if (t < leg.official) return null;
+    const runner = race.relay.runners[i], rank = leg.ranks[runner];
+    return { runner, rank, seconds: leg.seconds[runner], points: pointsByRank[rank - 1] };
+  });
+}
 export function snapshot(race, now = Date.now()) {
   return snapshotAt(race, elapsed(race, now));
 }
@@ -476,6 +502,7 @@ export function settle(game, now = Date.now()) {
     r.duel.points = order.indexOf(runner) < order.indexOf(rival)
       ? duelCard(game.history, meetNumber(r.number)).reward : 0;
   }
+  if (r.relay) r.relay.results = relayResults(r, Infinity);
   const last400 = LENGTH - 400;
   const before = snapshotAt(r, leaderTimeAt(r.plan, last400)).order;
   if (!game.season) recordCareers(game, order);
@@ -498,6 +525,7 @@ export function settle(game, now = Date.now()) {
     ...(carry && { carry }),
     ...(r.latePick && { latePick: { ...r.latePick } }),
     ...(r.duel && { duel: { ...r.duel } }),
+    ...(r.relay && { relay: structuredClone(r.relay) }),
   });
   game.history = game.history.slice(0, game.season ? seasonRaces : 20);
   return true;

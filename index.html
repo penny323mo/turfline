@@ -191,6 +191,24 @@
               <button type="button" id="review-duel">單挑重播　↺</button>
             </div>
           </section>
+          <div id="relay-home">
+            <section id="relay-panel" aria-labelledby="relay-title" hidden>
+              <div class="relay-head">
+                <h3 id="relay-title"><i data-icon="flag"></i>三段接力</h3>
+                <span id="relay-status"></span>
+                <button id="relay-join" type="button" aria-expanded="false" aria-controls="relay-editor">免費組隊</button>
+                <button id="relay-follow" type="button" aria-pressed="false" hidden>跟棒</button>
+                <button id="relay-switch" type="button" hidden>睇競猜</button>
+              </div>
+              <div id="relay-editor" hidden>
+                <div id="relay-legs" role="group" aria-label="接力陣容"></div>
+                <div id="relay-meter" hidden><i></i></div>
+                <p id="relay-hint"></p>
+                <div id="relay-options" role="group" aria-labelledby="relay-hint"></div>
+                <p id="relay-feedback" role="status"></p>
+              </div>
+            </section>
+          </div>
           <section id="race-report" aria-labelledby="report-title" hidden>
             <div class="report-heading">
               <h3 id="report-title">分段戰報</h3>
@@ -223,7 +241,7 @@
           </div>
           <button id="duel-strip" type="button" hidden aria-haspopup="dialog"></button>
           <div class="replay-deck" id="replay-deck" aria-label="賽事重播控制" hidden>
-            <div class="replay-clock"><select id="replay-scope" aria-label="重播片段"><option value="finish">終點慢鏡</option><option value="moment">分段精華</option><option value="pick" hidden disabled>揀馬回看</option><option value="duel" hidden disabled>衝線單挑</option><option value="full">全場重播</option><option value="stride">步姿慢鏡</option><option value="pullup">過線收步</option></select><output id="replay-time"></output></div>
+            <div class="replay-clock"><select id="replay-scope" aria-label="重播片段"><option value="finish">終點慢鏡</option><option value="moment">分段精華</option><option value="pick" hidden disabled>揀馬回看</option><option value="duel" hidden disabled>衝線單挑</option><option value="relay" hidden disabled>接力重播</option><option value="full">全場重播</option><option value="stride">步姿慢鏡</option><option value="pullup">過線收步</option></select><output id="replay-time"></output></div>
             <input id="replay-scrub" type="range" step="0.01" aria-label="重播賽事時間" />
             <div class="replay-keys">
               <button type="button" id="replay-play">暫停</button>

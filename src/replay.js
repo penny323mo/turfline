@@ -1,4 +1,4 @@
-import { duelWindow, GATES, runOutEnd } from "./race.js";
+import { duelWindow, GATES, relaySplits, runOutEnd } from "./race.js";
 import { hoofContacts } from "./race-audio.js";
 import { raceMoments } from "./race-moments.js";
 
@@ -9,8 +9,14 @@ export function finishReplay(race, clock = () => performance.now() / 1000, scope
   const pickTime = race.latePick?.raceTime;
   if (scope === "pick" && !Number.isFinite(pickTime)) scope = "finish";
   if (scope === "duel" && !race.duel) scope = "finish";
+  if (scope === "relay" && !race.relay?.results?.[momentIndex]) scope = "finish";
   let from = -GATES, to = runOutEnd(race);
-  if (scope === "duel") {
+  if (scope === "relay") {
+    const runner = race.relay.runners[momentIndex];
+    const leg = relaySplits(race)[momentIndex];
+    from = leg.starts[runner];
+    to = leg.times[runner] + 0.65;
+  } else if (scope === "duel") {
     const { runner, rival } = race.duel;
     from = duelWindow(race).opens;
     to = Math.max(race.plan[runner].finish, race.plan[rival].finish) + 0.65;

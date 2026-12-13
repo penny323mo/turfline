@@ -57,6 +57,8 @@ import { racePace } from "./race-pace.js";
 import { distanceLabel, suitedRunners } from "./race-distance.js";
 import { createLatePick, describeLatePick } from "./late-pick-ui.js";
 import { mountFinishDuel, duelBoard, duelMargin } from "./finish-duel-ui.js";
+import { mountRelay, relayBoard, relaySummary } from "./relay-ui.js";
+import { relayNames } from "./relay.js";
 import { latePickEnd, latePickForm, trendSeconds } from "./late-pick.js";
 import { createLiveCommentary } from "./live-commentary.js";
 import { challengeDay, localChallengeDay, newChallenge, startChallenge } from "./challenge.js";
@@ -262,6 +264,13 @@ const showDuel = showMeetTools && !budget ? mountFinishDuel(async runner => {
   $("stage").focus({ preventScroll: true });
   return "";
 }) : null;
+const showRelay = showDuel && mountRelay(act, runner => {
+  updateCamera(runner, cameraState.cam === "pack" ? "track" : cameraState.cam, null);
+}, index => {
+  if (replay) playScope("relay", false, index);
+  else beginReplay("relay", index);
+  $("stage").scrollIntoView({ block: "nearest" });
+}, tick);
 const showRaceReport = createRaceReport(index => {
   if (game.race.phase !== "settled") return;
   if (replay) playScope("moment", false, index);
@@ -725,6 +734,7 @@ function display() {
   $("start").textContent = challenge ? "開始挑戰　▶" : lastTicket ? "封盤開跑　▶" : "不投注開跑　▶";
   if (!challenge && !lastTicket && cardPick != null) $("start").textContent = "跟拍心水馬開跑　▶";
   if (today?.pick && cardPick == null && !lastTicket) $("start").textContent = "跟拍主力馬開跑　▶";
+  if (r.relay && !lastTicket && cardPick == null && !today?.pick) $("start").textContent = "接力開跑　▶";
   if (!lastTicket && carryLeg(game)) $("start").textContent = "跟拍過關馬開跑　▶";
   if (!lastTicket && canChooseCarry(game) && game.carry.status === "offer") $("start").textContent = "兌現過關回報並開跑　▶";
   $("ticket-start").hidden = !opened || !(lastTicket || carryLeg(game));
@@ -739,7 +749,7 @@ function display() {
   }
   $("speed").hidden = r.phase !== "running";
   $("phase").textContent = replay
-    ? { finish: "終點重播", moment: "分段精華", pick: "揀馬回看", duel: "單挑重播", full: "全場重播", stride: "步姿慢鏡", pullup: "過線收步" }[replay.scope]
+    ? { finish: "終點重播", moment: "分段精華", pick: "揀馬回看", duel: "單挑重播", relay: "接力重播", full: "全場重播", stride: "步姿慢鏡", pullup: "過線收步" }[replay.scope]
     : opened
     ? challenge ? "最後一彎待播" : "接受投注"
     : done
@@ -993,6 +1003,7 @@ function tick() {
   showLiveCommentary(r, snap, cameraState.selected, !!replay, cameraState.watchedTicket);
   if (!showDuel?.(game, snap, !!replay, ready && !busy))
     showLatePick(r, snap, !!replay, ready && !busy);
+  showRelay?.(game, snap, replay, ready && !busy, cameraState.selected);
   syncSound(snap);
   paintInset(r, live || replay ? snap : null, cameraState.selected);
   drawRadar(snap);
@@ -1058,6 +1069,8 @@ async function startWatching(ticket) {
     updateCamera(game.meetPicks[game.race.number], cameraState.cam, null);
   else if (!game.race.tickets.length && season && dayScore(game).pick)
     updateCamera(dayScore(game).pick.runner, cameraState.cam, null);
+  else if (!game.race.tickets.length && game.race.relay)
+    updateCamera(game.race.relay.runners[0], cameraState.cam, null);
   $("stage").focus({ preventScroll: true });
   if (!$("stage").contains($("speed"))) $("stage").scrollIntoView({ block: "nearest" });
 }
@@ -1136,6 +1149,8 @@ function showReplayControls() {
   pick.hidden = pick.disabled = !pickAvailable;
   const duel = $("replay-scope").querySelector('[value="duel"]');
   duel.hidden = duel.disabled = !available || !game.race.duel;
+  const relay = $("replay-scope").querySelector('[value="relay"]');
+  relay.hidden = relay.disabled = !available || !game.race.relay;
   $("review-pick").hidden = !pickAvailable || !!replay;
   $("watch-replay").hidden = $("fs-replay").hidden = !available || !!replay;
   $("replay-deck").hidden = !replay;
@@ -1155,7 +1170,7 @@ function renderReplayClock(t) {
   if (replay.scope !== "stride")
     $("subject-label").textContent = crossing ? "終點判讀" : replay.scope === "moment"
       ? checkpoints[replay.momentIndex].label : replay.scope === "pick" ? "揀馬回看"
-        : replay.scope === "duel" ? "衝線單挑" : "RACE REPLAY";
+        : replay.scope === "duel" ? "衝線單挑" : replay.scope === "relay" ? relayNames[replay.momentIndex] : "RACE REPLAY";
   if (replay.scope === "stride") {
     const {previous,current,next} = replay.footsteps(cameraState.selected,t);
     $("previous-hoof").disabled = !previous;
@@ -1200,12 +1215,17 @@ function playScope(scope, first = false, momentIndex = 0) {
   $("replay-scrub").max = replay.to;
   $("replay-rate").value = String(replay.rate);
   const pickNote = $("replay-pick-note");
-  pickNote.hidden = scope !== "pick" && scope !== "duel";
+  pickNote.hidden = scope !== "pick" && scope !== "duel" && scope !== "relay";
   if (scope === "moment") {
     updateCamera(raceMoments(game.race)[momentIndex].leader, checkpoints[momentIndex].camera);
   } else if (scope === "duel") {
     pickNote.textContent = "你揀嘅" + duelMargin(game.race);
     updateCamera(game.race.duel.runner, "duel", null);
+  } else if (scope === "relay") {
+    const result = game.race.relay.results[momentIndex];
+    pickNote.textContent = relayNames[momentIndex] + " · " + horses[result.runner].name + " · " +
+      result.seconds.toFixed(3) + " 秒 · 第 " + result.rank + " 快 · +" + result.points + " 分";
+    updateCamera(result.runner, "track", null);
   } else if (scope === "pick") {
     const race = game.race;
     const { runner, rank, raceTime, checkpointRank } = race.latePick;
@@ -1412,7 +1432,7 @@ function showMeet(event) {
     '<label for="meet-select" class="sr-only">選擇賽日</label><select id="meet-select"></select>' +
     '<p id="meet-summary" role="status"></p></div>' +
     '<details id="player-card" class="player-card"></details>' +
-    '<div id="duel-board"></div>' +
+    '<div id="duel-board"></div><div id="relay-board"></div>' +
     '<table aria-label="馬匹賽日積分"><thead><tr>' +
     '<th scope="col">名次</th><th scope="col">馬匹</th><th scope="col">頭馬</th><th scope="col">積分</th>' +
     '</tr></thead><tbody id="meet-rows"></tbody></table>' +
@@ -1441,6 +1461,7 @@ function renderMeet() {
   picker.value = String(selection);
   renderPlayerCard(game, selection);
   if (showDuel) $("duel-board").innerHTML = duelBoard(game.history, selection);
+  if (showRelay) $("relay-board").innerHTML = relayBoard(game.history, selection);
   const { rows, completed, champion } = meetStandings(game.history, selection);
   const horses = fieldOf(game.history.find(result => meetNumber(result.number) === selection) ?? game.race);
   const summary = champion
@@ -1465,6 +1486,7 @@ $("rules-button").onclick = () =>
   dialog(
     "遊戲玩法 · v" + version,
     "<ul><li><b>賽前落注</b><span>起始有 1,000 枚虛擬代幣。可以先睇本場步速，再選馬同注碼。每注由 10 枚起，以 10 枚為單位。同場可落多張注單，開跑前可取消。</span></li>" +
+    "<li><b>三段接力</b><span>正賽同賽季撳「免費組隊」，三棒用三匹唔同嘅馬。開跑後可改下一棒，領放馬過分段線即鎖定。按每駒跑該段嘅用時排名，由快至慢得 10、6、4、3、2、1 分。每場 12 分銅牌、18 分銀牌、24 分金牌。只計接力分，唔影響代幣。</span></li>" +
     "<li><b>賽季生涯</b><span>每季 12 個賽日，24 匹馬輪流出賽。撳賽季橫額揀主力馬，同日由下一場開跑計分，選定一場攞雙倍積分。主力得分獨立於投注同六場心水卡，唔落注都可以升級。</span></li>" +
     "<li><b>馬房情報</b><span>比較兩匹馬嘅出閘、爆發、耐力同末段。適性按途程同步速計算，最近五場名次亦會影響新賽事嘅開盤權重。撳星號可設定正賽下一場預設跟拍馬，投注選擇維持不變。</span></li>" +
     "<li><b>賽後拆局</b><span>完場後喺賽果撳「賽後拆局」，揀兩匹馬比較分段名次、實跑路程同最後 400 米時間。撳走位圖下方嘅分段就可以重播。</span></li>" +
@@ -1503,6 +1525,7 @@ $("history-button").onclick = () =>
               (r.latePick ? "<p>" + (r.latePick.kind === "bend" ? "彎位競猜" : "尾段預測") +
                 " · " + describeLatePick(r.latePick, predictionUnit, undefined, fieldOf(r)) + "</p>" : "") +
               (r.duel ? "<p>衝線單挑 · " + duelMargin(r) + " · +" + r.duel.points + " 分</p>" : "") +
+              (r.relay ? "<p>" + relaySummary(r) + "</p>" : "") +
               (r.carry ? "<p>過關券 · " + describeCarry(r.carry, r.number) + "</p>" : "") +
               r.tickets
                 .map(

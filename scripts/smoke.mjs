@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { duelWindow } from "../src/race.js";
+import { duelWindow, relaySplits } from "../src/race.js";
 
 const base = process.env.TURFLINE_URL || "http://127.0.0.1:4174/";
 const realtime = process.env.TURFLINE_REALTIME === "1";
@@ -74,6 +74,7 @@ async function exerciseBudget(p, startTime, playerBalance) {
   await ready(p);
   await waitText(p, "#balance", "300");
   assert.equal(await p.locator("#market-tabs button:visible").count(), 4);
+  assert(await p.locator("#relay-panel").isHidden());
   await p.locator("#budget-status").filter({ hasText: "第 1／6 場 · 餘額 300 枚／目標 360 枚" }).waitFor();
   await p.locator('[data-stake="10"]').click();
   await p.locator("#confirm").click();
@@ -665,6 +666,12 @@ try {
     await waitText(page, "#hero-name", "海風奏鳴");
     assert.equal(await page.locator("#pick").inputValue(), "0");
     await waitText(page, "#ticket-count", "0 張");
+    await page.locator("#relay-join").click();
+    const relayLegs = page.locator("#relay-legs button");
+    const relayChoices = page.locator("#relay-options button");
+    await relayLegs.first().click();
+    await relayChoices.nth(1).click();
+    await relayLegs.first().filter({ hasText: "海風奏鳴" }).waitFor();
     await page.locator('[data-market="trifecta"]').click();
     await page.locator("#podium-slots button").nth(1).filter({ hasText: "海風奏鳴" }).waitFor();
     assert.equal(await page.locator("#podium-slots .silk:visible").count(), 3);
@@ -677,6 +684,22 @@ try {
     const db = origins.find(item => item.origin === origin).indexedDB.find(item => item.name === "turfline-arcade");
     const race = db.stores.find(store => store.name === "save").records.find(row => row.key === "season").value.race;
     const { opens, pair } = duelWindow(race);
+    const splits = relaySplits(race);
+    await context.clock.setFixedTime(race.anchor + 12000);
+    await page.locator("#relay-status").filter({ hasText: "換中棒" }).waitFor();
+    assert(await relayChoices.nth(1).isDisabled());
+    await relayChoices.nth(3).click();
+    await relayLegs.nth(1).filter({ hasText: "青峰快馬" }).waitFor();
+    await page.locator("#relay-follow").click();
+    await waitText(page, "#hero-bib", "02");
+    await context.clock.setFixedTime(Math.ceil(race.anchor + (splits[0].official + 1) * 1000));
+    await waitText(page, "#hero-bib", "04");
+    assert(await relayChoices.nth(3).isDisabled());
+    await relayChoices.nth(2).click();
+    await relayLegs.nth(2).filter({ hasText: "琥珀之光" }).waitFor();
+    await context.clock.setFixedTime(Math.ceil(race.anchor + (splits[1].official + 1) * 1000));
+    await waitText(page, "#hero-bib", "03");
+    assert(await page.locator("#relay-options").isHidden());
     await context.clock.setFixedTime(Math.ceil(race.anchor + (opens + 1) * 1000));
     await waitText(page, "#podium-market", "三重彩 · 直播");
     await page.locator("#podium-runners button").nth(2).click();
@@ -702,7 +725,13 @@ try {
     await waitText(page, "#podium-market", "三重彩 · 重播走位");
     assert(Math.abs(Number(await page.locator("#replay-scrub").getAttribute("min")) - opens) < 0.0001);
     await page.locator("#replay-exit").click();
-    console.log("Season trifecta, finish duel, score and paired replay verified.");
+    await relayLegs.nth(1).click();
+    await waitText(page, "#phase", "接力重播");
+    await waitText(page, "#hero-bib", "04");
+    assert(Math.abs(Number(await page.locator("#replay-scrub").getAttribute("min")) - splits[1].starts[3]) < 0.0001);
+    await page.locator("#replay-exit").click();
+    await waitText(page, "#balance", (950 + paid).toLocaleString("zh-HK"));
+    console.log("Season relay handovers, auto-follow, trifecta, finish duel and replays verified.");
   }
   await page.locator('nav a[href*="studio.html"]').click();
   await page.waitForSelector("#stage[data-ready=true]", {
