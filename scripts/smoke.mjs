@@ -156,7 +156,30 @@ try {
   await page.locator("#close").click();
   const parade = page.locator("#parade-field button");
   assert.equal(await parade.count(), 6);
+  await waitText(page, "#music", "音樂 關");
+  await page.evaluate(() => {
+    // The first connection to the output in the paddock is the score bus.
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (output, ...args) {
+      if (output instanceof AudioDestinationNode) {
+        AudioNode.prototype.connect = connect;
+        window.scoreMeter = this.context.createAnalyser();
+        connect.call(this, window.scoreMeter);
+      }
+      return connect.call(this, output, ...args);
+    };
+  });
   await parade.nth(3).click();
+  await waitText(page, "#music", "音樂 開");
+  await waitText(page, "#sound", "音效 開");
+  await page.waitForFunction(() => {
+    const data = new Float32Array(2048);
+    window.scoreMeter?.getFloatTimeDomainData(data);
+    return data.some(sample => Math.abs(sample) > 0.01);
+  }, undefined, { polling: 100, timeout: 15000 });
+  await page.locator("#sound-master").click();
+  await waitText(page, "#music", "音樂 關");
+  await waitText(page, "#sound", "音效 關");
   await waitText(page, "#hero-bib", "04");
   assert.equal(await parade.nth(3).getAttribute("aria-pressed"), "true");
   assert.equal(await page.locator("#pick").inputValue(), "0", "A camera change must not change the bet");
@@ -283,6 +306,7 @@ try {
   console.log("Nine tickets posted across both tabs.");
   await waitText(page, "#ticket-start", "跟拍連贏兩駒並開跑　▶");
   await page.locator("#ticket-start").click();
+  await waitText(page, "#sound", "音效 關");
   await waitText(page, "#hero-bib", "04");
   await page.locator('#stage[data-shot="duel"] #rival-mark:not([hidden])').filter({ hasText: "02" }).waitFor();
   assert(await page.locator("#ticket-start").isHidden());
@@ -364,11 +388,17 @@ try {
   await page.locator("#stage #sound").click();
   assert((await recording).ok());
   await waitText(page, "#sound", "音效 開");
+  await waitText(page, "#music", "音樂 關");
+  await page.locator("#stage #music").click();
+  await waitText(page, "#music", "音樂 開");
   assert.equal(await peer.locator("#sound").getAttribute("aria-pressed"), "false");
   await waitText(peer, "#hero-bib", "01");
   await page.locator("#full").click();
   await page.locator(".live-controls #sound").click();
   await waitText(page, "#sound", "音效 關");
+  await waitText(page, "#music", "音樂 開");
+  await page.locator("#sound-master").click();
+  await waitText(page, "#music", "音樂 關");
   assert.equal(await page.locator("#field-body tr").count(), 6);
   let lateReward = 0;
   if (!realtime) {

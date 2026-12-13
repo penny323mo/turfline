@@ -3,6 +3,7 @@ import { crowdLevel, grandstand } from "./grandstand.js";
 import { racingDistance } from "./racing-line.js";
 import { rightLead } from "./gallop-lead.js";
 import { raceStride, stanceStarts } from "./stride.js";
+import { raceMusic } from "./race-music.js";
 
 // The skinned hoof takes this fraction of a stride to reach the turf after
 // its leg enters stance. Use the first contact, including on a rolling hoof.
@@ -73,8 +74,8 @@ function turfImpact(ctx, hoof, variant) {
   return sample;
 }
 
-export function raceAudio() {
-  let ctx, buffers, crowd, enabled = false, schedule = null;
+export function raceAudio(onState) {
+  let ctx, buffers, crowd, score, music = false, effects = false, schedule = null;
   const voices = new Set();
 
   function play(source, gain, when, duration) {
@@ -105,7 +106,7 @@ export function raceAudio() {
     voices.clear();
   }
 
-  function reset() {
+  function resetEffects() {
     resetHooves();
     crowd?.stop();
   }
@@ -119,26 +120,55 @@ export function raceAudio() {
     play(source, gain, when);
   }
 
+  function chime(notes, volume, length) {
+    if (!effects || ctx?.state !== "running" || document.hidden) return;
+    for (const [delay, pitch] of notes) {
+      const when = ctx.currentTime + delay, source = ctx.createOscillator(), gain = ctx.createGain();
+      source.frequency.setValueAtTime(pitch, when);
+      source.frequency.exponentialRampToValueAtTime(pitch * 0.96, when + length);
+      gain.gain.setValueAtTime(0.001, when);
+      gain.gain.exponentialRampToValueAtTime(volume, when + 0.009);
+      gain.gain.exponentialRampToValueAtTime(0.001, when + length);
+      play(source, gain, when, length + 0.01);
+    }
+  }
+
   return {
-    async toggle() {
-      ctx ??= new AudioContext();
-      if (!enabled) {
-        await ctx.resume();
+    get active() { return (music || effects) && ctx?.state === "running" && !document.hidden; },
+    async setChannels(playMusic, playEffects) {
+      if (!playEffects) resetEffects();
+      if (!playMusic) score?.stop();
+      if (!playMusic && !playEffects) {
+        music = effects = false;
+        if (ctx) await ctx.suspend();
+        return;
+      }
+      if (!ctx) {
+        ctx = new AudioContext();
+        ctx.onstatechange = onState;
+      }
+      // Request playback within the click itself, before any async save or fetch.
+      const started = ctx.resume();
+      if (playMusic) score ??= raceMusic(ctx);
+      if (playEffects) {
         buffers ??= stanceStarts.map((_, hoof) => [0, 1, 2].map(variant => turfImpact(ctx, hoof, variant)));
         crowd ??= grandstand(ctx);
         crowd.prepare();
-        enabled = true;
-      } else {
-        reset();
-        await ctx.suspend();
-        enabled = false;
       }
-      return enabled;
+      music = playMusic;
+      effects = playEffects;
+      await started;
     },
-    reset,
-    step(race, runner, t, rate, until, replay, frame, crowdMix = 1) {
-      if (!enabled || ctx.state !== "running" || document.hidden || rate <= 0 || t < 0) {
-        if (schedule) reset();
+    step(race, runner, t, rate, until, replay, frame, duck = 1, stride = false) {
+      if (!this.active) return;
+      const live = race.plan ? frame ?? snapshotAt(race, t) : null;
+      if (music) {
+        const part = replay ? (rate > 0 && !stride ? "race" : null)
+          : !live ? "paddock" : !live.remaining ? "finish" : live.remaining <= 240 ? "sprint" : "race";
+        score.update(part, duck);
+      }
+      if (!effects || !live || rate <= 0 || t < 0) {
+        if (schedule) resetEffects();
         return;
       }
       const now = ctx.currentTime;
@@ -149,9 +179,8 @@ export function raceAudio() {
         if (schedule) resetHooves();
         schedule = { race: race.number, runner, replay, rate, t, now, until: t };
       }
-      const live = frame ?? snapshotAt(race, t);
       const finish = race.plan[live.order[0]].finish;
-      crowd.mix(crowdMix * crowdLevel(live, finish), t);
+      crowd.mix(stride ? 0 : duck * crowdLevel(live, finish), t);
       // The output clock corresponds to the frame being heard. An output
       // timestamp can be absent during startup or on a suspended device.
       const stamp = ctx.getOutputTimestamp?.();
@@ -173,16 +202,10 @@ export function raceAudio() {
       schedule.until = to;
     },
     bell() {
-      if (!enabled || ctx.state !== "running" || document.hidden) return;
-      for (const [delay, pitch] of [[0, 720], [0.13, 980]]) {
-        const when = ctx.currentTime + delay, source = ctx.createOscillator(), gain = ctx.createGain();
-        source.frequency.setValueAtTime(pitch, when);
-        source.frequency.exponentialRampToValueAtTime(pitch * 0.96, when + 0.22);
-        gain.gain.setValueAtTime(0.001, when);
-        gain.gain.exponentialRampToValueAtTime(0.08, when + 0.009);
-        gain.gain.exponentialRampToValueAtTime(0.001, when + 0.22);
-        play(source, gain, when, 0.23);
-      }
+      chime([[0, 720], [0.13, 980]], 0.09, 0.22);
+    },
+    cue() {
+      chime([[0, 587], [0.075, 880]], 0.065, 0.15);
     },
   };
 }

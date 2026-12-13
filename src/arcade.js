@@ -46,7 +46,7 @@ import {
   LENGTH,
 } from "./race.js";
 import { openGameSave } from "./game-save.js";
-import { raceAudio } from "./race-audio.js";
+import { soundControls } from "./sound-controls.js";
 import { rightLead } from "./gallop-lead.js";
 import { finishReplay } from "./replay.js";
 import { checkpoints, raceMoments } from "./race-moments.js";
@@ -168,7 +168,6 @@ function ticketFinish(ticket, order) {
 const status = (msg) => {
   $("message").textContent = msg;
 };
-const audio = raceAudio();
 const finishCam = { id: "line", name: "終點定鏡", en: "FINISH LINE" };
 const raceCameras = [...cameras, finishCam, ...liveCameras.slice(cameras.length)];
 const initialView = challenge ? { horse: 0, cam: "pack" } : readView(season);
@@ -247,6 +246,7 @@ const showLiveCommentary = createLiveCommentary((runner, pair) => {
   else updateCamera(runner, cameraState.cam === "pack" ? "duel" : cameraState.cam, null);
   $("stage").focus({ preventScroll: true });
 });
+const { audio, unlock } = soundControls(syncSound, status);
 const showLatePick = createLatePick(async (runner, reward, bend) => {
   if (!ready || busy) return "";
   const lock = bend ? lockBendPick : lockLatePick;
@@ -356,7 +356,10 @@ const paradeButtons = horses.map((horse, runner) => {
   button.style.setProperty("--silk", horse.color);
   button.innerHTML = silk(horse.number) + '<b>' + pad(horse.number) +
     '</b><span>' + horse.name + '</span><small></small>';
-  button.onclick = () => updateCamera(runner);
+  button.onclick = () => {
+    unlock();
+    updateCamera(runner);
+  };
   $("parade-field").append(button);
   return button;
 });
@@ -878,16 +881,13 @@ async function act(change, message = "", guard = game.race.number) {
   }
 }
 function syncSound(frame) {
+  if (!audio.active) return;
   const r = game.race;
-  if (!r.plan) {
-    audio.reset();
-    return;
-  }
   const rate = replay ? (replay.playing ? replay.rate : 0) : cameraState.speed;
-  const end = replay ? replay.to : runOutEnd(r);
+  const end = replay ? replay.to : r.plan ? runOutEnd(r) : 0;
   const current = frame?.t ?? (replay ? replay.position() : elapsed(r));
-  const crowdMix = replay?.scope === "stride" ? 0 : window.speechSynthesis?.speaking ? 0.35 : 1;
-  audio.step(r, cameraState.selected, current, current >= end ? 0 : rate, end, !!replay, frame, crowdMix);
+  const duck = window.speechSynthesis?.speaking ? 0.35 : 1;
+  audio.step(r, cameraState.selected, current, current >= end ? 0 : rate, end, !!replay, frame, duck, replay?.scope === "stride");
 }
 function tick() {
   const r = game.race,
@@ -1012,16 +1012,17 @@ $("closed").addEventListener("click", (e) => {
   const b = e.target.closest("[data-follow]");
   if (b) updateCamera(Number(b.dataset.follow));
 });
-$("bet-form").onsubmit = (e) => {
+$("bet-form").onsubmit = async (e) => {
   e.preventDefault();
   if (challenge) return;
+  unlock();
   const ticket = {
     market,
     picks: selectedPicks(),
     stake: Number($("stake").value),
     id: crypto.randomUUID(),
   };
-  act(
+  const accepted = await act(
     (g) => wager(g, ticket),
     "已落注　" +
       markets[market] +
@@ -1031,6 +1032,7 @@ $("bet-form").onsubmit = (e) => {
       ticket.stake +
       " 枚",
   );
+  if (accepted) audio.cue();
 };
 $("ticket-list").onclick = (e) => {
   const watch = e.target.closest("[data-watch-pair]");
@@ -1054,6 +1056,7 @@ function followPair(ticket) {
 }
 $("refill").onclick = () => { if (!challenge && !fixedWallet(game)) act(refill, "已領取 1,000 枚遊戲代幣。"); };
 async function startWatching(ticket) {
+  unlock();
   const started = await act(g => {
     if (ticket && !g.race.tickets.some(t => t.id === ticket.id))
       throw Error("呢張注單已取消，請重新揀馬。");
@@ -1247,6 +1250,7 @@ function playScope(scope, first = false, momentIndex = 0) {
 }
 function beginReplay(scope = "finish", momentIndex = 0) {
   if (replay || game.race.phase !== "settled") return;
+  unlock();
   const picker = $("crossing-rank");
   picker.replaceChildren(...game.race.settlement.order.map((i,rank) =>
     new Option("第 " + (rank+1) + " 名壓線 · " + pad(horses[i].number) + " " + horses[i].name,String(i))));
@@ -1272,6 +1276,7 @@ $("review-pick").onclick = $("review-duel").onclick = event => {
   }
 };
 $("replay-play").onclick = () => {
+  unlock();
   replay.toggle();
   stage?.cut();
   tick();
@@ -1324,23 +1329,6 @@ $("replay-exit").onclick = () => {
   const full = document.fullscreenElement || $("stage").classList.contains("expanded");
   $(full ? "fs-replay" : "watch-replay").focus({ preventScroll: true });
 };
-$("sound").onclick = async () => {
-  const button = $("sound");
-  button.disabled = true;
-  try {
-    const on = await audio.toggle();
-    button.textContent = "音效 " + (on ? "開" : "關");
-    button.setAttribute("aria-pressed", String(on));
-    button.setAttribute("aria-label", on ? "關閉賽場音效" : "開啟賽場音效");
-    if (on) syncSound();
-  } catch {
-    status("此瀏覽器未能播放音效。");
-  } finally {
-    button.disabled = false;
-  }
-};
-document.addEventListener("visibilitychange", () => document.hidden ? audio.reset() : syncSound());
-window.addEventListener("pagehide", () => audio.reset());
 $("full").onclick = async () => {
   const el = $("stage");
   if (document.fullscreenElement) await document.exitFullscreen();
@@ -1486,6 +1474,7 @@ $("rules-button").onclick = () =>
   dialog(
     "遊戲玩法 · v" + version,
     "<ul><li><b>賽前落注</b><span>起始有 1,000 枚虛擬代幣。可以先睇本場步速，再選馬同注碼。每注由 10 枚起，以 10 枚為單位。同場可落多張注單，開跑前可取消。</span></li>" +
+    "<li><b>直播聲音</b><span>撳畫面右上角「開聲」、點亮相馬、確認投注或開跑就有聲。撳「有聲」可全部靜音。鏡頭列可分開開關音樂同音效，開關選擇會保留。報馬要裝置有廣東話聲線，另行開啟。</span></li>" +
     "<li><b>三段接力</b><span>正賽同賽季撳「免費組隊」，三棒用三匹唔同嘅馬。開跑後可改下一棒，領放馬過分段線即鎖定。按每駒跑該段嘅用時排名，由快至慢得 10、6、4、3、2、1 分。每場 12 分銅牌、18 分銀牌、24 分金牌。只計接力分，唔影響代幣。</span></li>" +
     "<li><b>賽季生涯</b><span>每季 12 個賽日，24 匹馬輪流出賽。撳賽季橫額揀主力馬，同日由下一場開跑計分，選定一場攞雙倍積分。主力得分獨立於投注同六場心水卡，唔落注都可以升級。</span></li>" +
     "<li><b>馬房情報</b><span>比較兩匹馬嘅出閘、爆發、耐力同末段。適性按途程同步速計算，最近五場名次亦會影響新賽事嘅開盤權重。撳星號可設定正賽下一場預設跟拍馬，投注選擇維持不變。</span></li>" +

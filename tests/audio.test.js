@@ -48,7 +48,7 @@ test("four-beat sound follows each runner through the break, the finish and adjo
   });
 });
 
-test("a long device output queue keeps four distinct hits and cancels pending hits on a paused replay", async t => {
+function audioHarness(t) {
   const savedContext = globalThis.AudioContext, savedDocument = globalThis.document;
   t.after(() => {
     if (savedContext) globalThis.AudioContext = savedContext;
@@ -57,7 +57,7 @@ test("a long device output queue keeps four distinct hits and cancels pending hi
     else delete globalThis.document;
   });
   let ctx;
-  const hits = [];
+  const hits = [], buses = [];
   globalThis.document = { hidden: false };
   globalThis.AudioContext = class {
     currentTime = 1;
@@ -66,9 +66,14 @@ test("a long device output queue keeps four distinct hits and cancels pending hi
     constructor() { ctx = this; }
     async resume() { this.state = "running"; }
     async suspend() { this.state = "suspended"; }
-    createBuffer() { return { getChannelData: () => new Float32Array(1120) }; }
+    destination = {};
+    createBuffer(channels, frames, rate) {
+      const data = new Float32Array(frames);
+      return { duration: frames / rate, getChannelData: () => data };
+    }
     createGain() {
-      return { gain: { setTargetAtTime() {} }, connect() {}, disconnect() {} };
+      const gain = { setTargetAtTime(value) { this.target = value; } };
+      return { gain, connect: dest => { if (dest === this.destination) buses.push(gain); }, disconnect() {} };
     }
     createBufferSource() {
       return { playbackRate: {}, connect: gain => gain, disconnect() {},
@@ -76,10 +81,16 @@ test("a long device output queue keeps four distinct hits and cancels pending hi
         stop() { this.stopped = true; } };
     }
   };
+  return { hits, buses, clock: () => ctx };
+}
+
+test("a long device output queue keeps four distinct hits and cancels pending hits on a paused replay", async t => {
+  const { hits, clock } = audioHarness(t);
   const game = newGame(() => 0.42);
   start(game, 0, () => 0.42);
   const audio = raceAudio();
-  await audio.toggle();
+  await audio.setChannels(false, true);
+  const ctx = clock();
   for (let i = 0; i < 20; i++) {
     ctx.currentTime = 1 + i / 10;
     audio.step(game.race, 2, 30 + i / 10, 1, 65, true);
@@ -90,4 +101,63 @@ test("a long device output queue keeps four distinct hits and cancels pending hi
   hits.forEach((hit, i) => assert.ok(Math.abs(hit.when + 0.32 + 29 - expected[i].time) < 0.0003));
   audio.step(game.race, 2, 31.9, 0, 65, true);
   assert.ok(hits.every(hit => hit.stopped));
+});
+
+test("music follows the live race once per section and ducks for commentary without rescheduling", async t => {
+  const { hits, buses, clock } = audioHarness(t);
+  const game = newGame(() => 0.42), audio = raceAudio();
+  const update = (remaining, duck = 1) =>
+    audio.step(game.race, 0, 1, 1, 70, false, { remaining }, duck);
+  assert.equal(audio.active, false);
+  await audio.setChannels(true, false);
+  audio.step(game.race, 0, 0, 0, 0, false);
+  assert.equal(buses.length, 1);
+  assert.ok(hits.length > 0);
+  for (const hit of hits) {
+    const data = hit.buffer.getChannelData(0);
+    assert.ok(data.every(Number.isFinite));
+    assert.ok(data.some(value => Math.abs(value) > 0.05));
+  }
+  const intro = hits.slice();
+  start(game, 0, () => 0.42);
+  update(1200);
+  assert.ok(intro.every(hit => hit.stopped));
+  const total = hits.length, full = buses.at(-1).target;
+  update(900, 0.35);
+  assert.equal(buses.at(-1).target, full * 0.35);
+  assert.equal(hits.length, total);
+  update(241);
+  assert.equal(buses.length, 2);
+  update(240);
+  update(1);
+  assert.equal(buses.length, 3);
+  update(0);
+  update(0);
+  assert.equal(buses.length, 4);
+  const prior = hits.length;
+  clock().currentTime += 25;
+  update(0);
+  const resumed = hits.slice(prior);
+  assert.ok(resumed.length > 0 && resumed.length < 24);
+  assert.ok(resumed.every(hit => hit.when >= clock().currentTime));
+  await audio.setChannels(false, false);
+  assert.ok(hits.every(hit => hit.stopped));
+  assert.equal(audio.active, false);
+});
+
+test("replay pause and stride analysis silence the score, even if effects are off", async t => {
+  const { hits } = audioHarness(t);
+  const game = newGame(() => 0.42), audio = raceAudio();
+  start(game, 0, () => 0.42);
+  await audio.setChannels(true, false);
+  const replay = (rate, stride = false) =>
+    audio.step(game.race, 1, 30, rate, 65, true, undefined, 1, stride);
+  replay(0.5);
+  assert.ok(hits.some(hit => !hit.stopped));
+  replay(0);
+  assert.ok(hits.every(hit => hit.stopped));
+  replay(0.25, true);
+  assert.ok(hits.every(hit => hit.stopped));
+  replay(1);
+  assert.ok(hits.some(hit => !hit.stopped));
 });

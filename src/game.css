@@ -764,6 +764,7 @@
   padding: 9px 13px;
 }
 .live-controls {
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--line);
   background: #131e21;
 }
@@ -789,7 +790,31 @@
   border-color: #536740;
   background: #29392a;
 }
+#sound-master {
+  position: absolute;
+  z-index: 2;
+  top: 15px;
+  right: 53px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 9px;
+  color: #14241e;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--green);
+  border: 1px solid #ffffff69;
+  border-radius: 4px;
+}
+#sound-master svg { width: 16px; height: 16px; }
+#sound-master[aria-pressed="true"] { color: var(--green); background: #101e1eed; }
+#sound-master[aria-pressed="true"] .muted,
+#sound-master[aria-pressed="false"] .waves,
+.stage:is(:fullscreen,.expanded) #sound-master { display: none; }
 .audio-controls { display: flex; align-items: center; gap: 3px; }
+.live-controls .audio-controls { margin-left: auto; }
 .stage > .audio-controls {
   position: absolute;
   z-index: 3;
@@ -803,10 +828,20 @@
   border-color: #ffffff55;
 }
 .stage > .audio-controls .sounds[aria-pressed="true"] { color: var(--green); }
+@media (max-width: 690px) {
+  #sound-master { top: 9px; right: 47px; min-height: 34px; }
+  .arcade .stage:not(:fullscreen,.expanded) .feed-id {
+    display: block;
+    max-width: calc(100vw - 248px);
+    line-height: 23px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
 @media (max-width: 600px) {
   .stage > .audio-controls { top: 10px; right: 48px; }
-  .stage:is(:fullscreen, .expanded) .feed-id { max-width: calc(100vw - 245px); overflow: hidden; text-overflow: ellipsis; }
-  .stage:is(:fullscreen, .expanded) .countdown { top: 112px; right: 12px; }
+  .stage:is(:fullscreen, .expanded) .feed-id { display: none; }
 }
 .camera-switch svg {
   width: 14px;
@@ -1053,8 +1088,8 @@
   font: 600 11px/1.2 sans-serif;
   color: #eef2e8;
 }
-@media (max-width: 600px) {
-  .countdown { left: auto; right: 48px; transform: none; top: 8px; }
+@media (max-width: 1030px) {
+  .stage:not(:fullscreen,.expanded) .countdown { top: 52px; right: 12px; left: auto; transform: none; }
 }
 .fs-tools {
   display: none;
@@ -1702,6 +1737,10 @@
   position: absolute; z-index: 2; top: 14px; left: 50%; transform: translateX(-50%);
   width: min(43%, 550px); background: #0b181ee8; border: 1px solid #ffffff35; border-radius: 5px;
 }
+.stage:is(:fullscreen, .expanded) .countdown { top: 62px; }
+@media (orientation: portrait) and (max-width: 720px) {
+  .stage:is(:fullscreen, .expanded) .countdown { top: 116px; right: 12px; left: auto; transform: none; }
+}
 .stage[data-shot="pack"] canvas, #race-map { cursor: crosshair; }
 .stage canvas[hidden], .stage[data-shot="radar"] #tracking-mark,
 .stage:not(.photo-stage):not([data-shot="duel"]) #rival-mark { display: none; }
@@ -1714,13 +1753,10 @@
 @media (max-width: 380px) {
   .replay-keys button, .replay-keys select { padding-inline: 5px; }
 }
-@media (max-width: 1400px) {
-  .arcade .live-controls { flex-wrap: wrap; gap: 6px; }
-  .arcade .camera-switch { flex: 1 1 100%; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
-  .arcade .camera-switch button { justify-content: center; min-height: 35px; }
-  .arcade .camera-switch[hidden] + .quick-focus { margin-left: 0; }
-  .arcade .live-controls .quick-focus { margin-left: 0; min-width: 118px; }
-}
+.arcade .live-controls { gap: 6px; }
+.arcade .camera-switch { flex: 1 1 100%; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.arcade .camera-switch button { justify-content: center; min-height: 35px; }
+.arcade .live-controls .quick-focus { margin-left: 0; min-width: 118px; }
 @media (min-width: 721px) and (max-width: 1030px), (max-width: 600px) {
   .arcade .camera-switch { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .arcade .camera-switch button { font-size: 12px; min-height: 40px; padding-inline: 2px; gap: 3px; }
@@ -1734,6 +1770,9 @@
 @media (max-width: 600px) {
   .arcade .live-controls .quick-focus, .arcade .live-controls .sounds { min-height: 38px; }
   .arcade .live-controls .sounds { padding-inline: 8px; }
+}
+@media (max-width: 380px) {
+  .arcade .live-controls .sounds { padding-inline: 4px; }
 }
 
 /* Keep the landscape prediction rail clear of the camera and speed controls. */
@@ -1791,7 +1830,7 @@
   .stage .late-pick #late-options .pick-horse { grid-column: 1; }
   .stage .late-pick #late-options .pick-gap { justify-self: end; }
   .stage .late-pick #late-options .pick-trend { grid-column: 1; grid-row: 2; }
-  .arcade .stage:is(:fullscreen, .expanded):has(.live-story:not([hidden])) .lower-third {
+  #stage:is(:fullscreen, .expanded):not(.replaying) .lower-third {
     left: 10px;
     bottom: calc(56px + env(safe-area-inset-bottom));
     max-width: calc(100% - clamp(258px, 31vw, 380px) - 30px);
@@ -1801,7 +1840,7 @@
   .stage .live-chase-row { flex-wrap: nowrap; }
   .stage #follow-ticket { min-height: 32px; }
 }
-@media (orientation: landscape) and (max-width: 680px) {
+@media (orientation: landscape) and (max-width: 760px) {
   .stage:is(:fullscreen, .expanded) .order-strip { left: 43%; }
   .stage:is(:fullscreen, .expanded) .sounds { font-size: 10px; }
   .stage:is(:fullscreen, .expanded) .race-bug { display: grid; }

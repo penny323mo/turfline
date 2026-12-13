@@ -105,6 +105,14 @@
             <div class="race-bug" id="race-bug" hidden>
               <strong id="bug-distance"></strong><span id="bug-rank"></span>
             </div>
+            <button id="sound-master" type="button" aria-label="開啟遊戲聲音" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 9h4l5-5v16l-5-5H3z"/>
+                <path class="waves" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+                <path class="muted" d="m16 10 5 5m0-5-5 5"/>
+              </svg>
+              <span>開聲</span>
+            </button>
             <button class="fullscreen" id="full" aria-label="全螢幕">
               <i data-icon="expand"></i>
             </button>
@@ -218,7 +226,9 @@
           </section>
           <div class="live-controls">
             <div class="camera-switch" id="camera-switch"></div>
-            <div class="audio-controls" id="audio-controls">
+            <div class="audio-controls" id="audio-controls" role="group" aria-label="直播聲音">
+              <button class="sounds" id="music" type="button" aria-label="開啟音樂"
+                title="背景音樂" aria-pressed="false">音樂 關</button>
               <button class="sounds" id="sound" type="button" aria-label="開啟賽場音效"
                 title="賽場音效" aria-pressed="false">音效 關</button>
               <button class="sounds" id="commentary" type="button" aria-pressed="false">報馬 關</button>
