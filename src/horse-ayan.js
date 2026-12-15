@@ -10,7 +10,8 @@ import { lateralBalance, sampleLead } from './gallop-lead.js';
 import { hoofPlant } from './hoof-plant.js';
 import { bindShoulderSkin } from './shoulder-skin.js';
 import { shapeForelegs } from './foreleg-shape.js';
-import { coatSurface, coatTone, tailFringe } from './coat.js';
+import { flexMuscles, muscleShapes } from './stride-muscles.js';
+import { coatSurface, coatTone, coatFringe } from './coat.js';
 
 const SCALE = 0.444;
 const REST_GROUND = 2.217;
@@ -44,9 +45,10 @@ export async function loadAyanHorse(url = new URL('models/horse-ayan.glb', docum
       const body = gltf.scene.getObjectByName('Object_11');
       bindShoulderSkin(body, SCALE, REST_GROUND);
       shapeForelegs(body.geometry, SCALE, REST_GROUND);
+      const muscles = muscleShapes(body.geometry, SCALE, REST_GROUND);
       const length = strideLength(1);
       const clips = collections.map(w => makeGallop(gltf.scene, SCALE, REST_GROUND, w, length));
-      asset = { walk: makeWalk(gltf.scene, SCALE, REST_GROUND), scene: gltf.scene, stride: clips[0], clips, byLength: new Map([[length, clips]]), turnClips: new Map() };
+      asset = { muscles, walk: makeWalk(gltf.scene, SCALE, REST_GROUND), scene: gltf.scene, stride: clips[0], clips, byLength: new Map([[length, clips]]), turnClips: new Map() };
       return asset;
     }).catch(error => {
       assetPromise = undefined;
@@ -92,7 +94,10 @@ function finishCoat(body, coat, number) {
   geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
   material.vertexColors = true;
   material.color.set('#ffffff');
+  geometry.morphTargetsRelative = true;
+  geometry.morphAttributes = asset.muscles;
   body.geometry = geometry;
+  body.updateMorphTargets();
   body.material = material;
   // Reuse the bind-pose shading, skeleton and vertex buffer when the field changes.
   function setCoat(value) {
@@ -146,7 +151,7 @@ export function makeAyanHorse(spec) {
   group.updateMatrixWorld(true);
   horse.getObjectByName('spine008_50').attach(tack);
   const followMouth = fitRacingReins(mount,body,rider);
-  const updateTail = tailFringe(mount,horse);
+  const updateHair = coatFringe(mount,horse,body);
   const restPoint = new THREE.Vector3();
   const restNose = Math.max(...muzzleVertices.map(v =>
     body.getVertexPosition(v, restPoint).applyMatrix4(body.matrixWorld).z));
@@ -218,6 +223,7 @@ export function makeAyanHorse(spec) {
     if (walking) walkAction.play();
     walkAction.enabled = walking;
     mixer.setTime(lead?.time ?? phase);
+    flexMuscles(body.morphTargetInfluences, phase, weight, short, walking, lead);
     placeRider(phase, weight, short, walking);
     if (lead) waist.rotation.z *= lateralBalance(lead.kind,lead.time);
     // The boots stay in the irons as the shoulders turn into the running line.
@@ -227,7 +233,7 @@ export function makeAyanHorse(spec) {
     waist.rotation.x += drive * weight * (0.14 + 0.088 * push);
     waist.rotation.y += drive * weight * 0.046 * Math.sin(count * Math.PI);
     followMouth(walking ? 0.8 : weight, false, walking, drive * push);
-    updateTail(count,walking ? 0.18 : weight);
+    updateHair(count,walking ? 0.18 : weight);
   }
   function seekDistance(distance, running, stop, lean = 0, curvature = 0, changes, drive = 0) {
     const step = raceStride(spec.number, distance, stop);

@@ -35,13 +35,28 @@ try {
     const { laneTravel } = await import("/src/course.js");
     await loadAyanHorse();
     const actor = makeAyanHorse(horses[0]), model = actor.group;
+    // Runtime ribbons are rebuilt from the skinned crest and tail every
+    // frame. Export the underlying rigged mane and tail without frozen wisps.
+    model.getObjectByName("Windblown mane and tail").removeFromParent();
+    const coat = model.getObjectByName("Object_11").material;
+    // Already packed as glTF roughness (G), zero metalness (B). Avoid
+    // asking the exporter to composite a raw DataTexture as a DOM image.
+    coat.metalnessMap = coat.roughnessMap;
+    // The runtime pigment tile stores linear intensities. Base colour PNGs
+    // embedded in glTF are always decoded as sRGB by the viewer.
+    const srgb = Uint8ClampedArray.from({length: 256}, (_,i) =>
+      255 * new THREE.Color().setScalar(i/255).convertLinearToSRGB().r);
+    const {data, width, height} = coat.map.image;
+    coat.map = new THREE.DataTexture(data.map((value,i) => i%4 === 3 ? value : srgb[value]), width, height);
+    coat.map.colorSpace = THREE.SRGBColorSpace;
+    coat.map.wrapS = coat.map.wrapT = THREE.RepeatWrapping;
     model.name = "Crimson Comet";
     model.children[0].name = "GroundedHorseAndRider";
     const moving = new Set(["GroundedHorseAndRider", "JockeyLegs", "JockeyWaist", "JockeyUpperBody"]);
     function bake(name, duration, segments, pose) {
       const states = [], times = [];
       model.traverse(node => {
-        if (node.isBone || moving.has(node.name)) states.push({ node, positions: [], rotations: [], morphs: [] });
+        if (node.isBone || moving.has(node.name) || node.morphTargetInfluences) states.push({ node, positions: [], rotations: [], morphs: [] });
       });
       for (let i = 0; i <= segments; i++) {
         const t = duration * i / segments;
@@ -51,7 +66,7 @@ try {
         for (const { node, positions, rotations, morphs } of states) {
           node.position.toArray(positions, 3 * i);
           node.quaternion.toArray(rotations, 4 * i);
-          if (node.morphTargetInfluences) morphs.push(node.morphTargetInfluences[0]);
+          if (node.morphTargetInfluences) morphs.push(...node.morphTargetInfluences);
         }
       }
       const tracks = [];
@@ -61,17 +76,17 @@ try {
       function add(name,values,width,Type) {
         if (!varies(values,width)) return;
         const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), expect = new THREE.Quaternion();
-        const keep = [0], limit = width === 4 ? 0.00032 : 0.00012;
+        const keep = [0], limit = Type === THREE.QuaternionKeyframeTrack ? 0.00032 : 0.00012;
         function reduce(first,last) {
           let worst = limit, split;
-          if (width === 4) {
+          if (Type === THREE.QuaternionKeyframeTrack) {
             q0.fromArray(values,4*first);
             q1.fromArray(values,4*last);
           }
           for (let j=first+1; j<last; j++) {
             const alpha = (j-first)/(last-first);
             let error = 0;
-            if (width === 4) {
+            if (Type === THREE.QuaternionKeyframeTrack) {
               expect.slerpQuaternions(q0,q1,alpha);
               const dot = expect.x*values[4*j] + expect.y*values[4*j+1] +
                 expect.z*values[4*j+2] + expect.w*values[4*j+3];
@@ -98,7 +113,7 @@ try {
       for (const {node,positions,rotations,morphs} of states) {
         add(node.name+".position",positions,3,THREE.VectorKeyframeTrack);
         add(node.name+".quaternion",rotations,4,THREE.QuaternionKeyframeTrack);
-        add(node.name+".morphTargetInfluences",morphs,1,THREE.NumberKeyframeTrack);
+        if (morphs.length) add(node.name+".morphTargetInfluences",morphs,node.morphTargetInfluences.length,THREE.NumberKeyframeTrack);
       }
       return new THREE.AnimationClip(name, duration, tracks).optimize();
     }
@@ -129,7 +144,7 @@ try {
         title: "Crimson Comet — mounted racehorse", horseAuthor: "Ayan",
         horseSource: "https://sketchfab.com/3d-models/animated-rigged-horse-with-saddle-b08743c2c4734fb98a4e0a2f5767c318",
         horseLicense: "https://creativecommons.org/licenses/by/4.0/",
-        adaptation: "Turfline foreleg contours and shoulder skinning, racing saddle, twin reins, articulated jockey, colours, four-beat parade walk, both gallop leads, flying changes, gate break and pull-up. Metres, positive Z forward.",
+        adaptation: "Turfline foreleg contours, shoulder skinning, four muscle morphs, racing saddle, twin reins, articulated jockey, colours, four-beat parade walk, both gallop leads, flying changes, gate break and pull-up. Metres, positive Z forward.",
       };
     } }));
     const bytes = new Uint8Array(await exporter.parseAsync(model, { binary: true, animations: clips }));

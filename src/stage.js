@@ -6,6 +6,7 @@ import { raceShot, chaseRival, fieldCamera, tracksideSide, trackingLens, railCam
 import { predictionView } from "./prediction-view.js";
 import { bayOval, bendLean, coursePoint, LENGTH, raceOval, RAIL_OFFSET } from "./course.js";
 import { linePose, racingDistance } from "./racing-line.js";
+import { groundContact } from "./ground-contact.js";
 import { turfKick } from "./turf-kick.js";
 
 import { paradePoint, ringCentre } from "./parade.js";
@@ -135,27 +136,11 @@ export async function startStage(canvas, state, refresh) {
   const mountedBounds = new THREE.Sphere(new THREE.Vector3(), mountedViewBounds.radius);
   const field = actors.map(() => ({ x: 0, z: 0, angle: 0, lean: 0 }));
   const kick = onRaceCourse && !software ? turfKick(scene, actors.length) : null;
-  // Soft contact occlusion below the belly complements the long sun shadow.
-  const patches = [];
-  {
-    const stamp = document.createElement("canvas");
-    stamp.width = stamp.height = 64;
-    const ctx = stamp.getContext("2d");
-    const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gradient.addColorStop(0, "rgba(22,20,13,.58)");
-    gradient.addColorStop(1, "rgba(35,32,23,0)");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 64, 64);
-    const material = new THREE.MeshBasicMaterial({
-      map: new THREE.CanvasTexture(stamp), transparent: true, depthWrite: false,
-    });
-    const plane = new THREE.PlaneGeometry(1.55, 3.4).rotateX(-Math.PI / 2);
-    for (let i = 0; i < actors.length; i++) {
-      const patch = new THREE.Mesh(plane, material);
-      patches.push(patch);
-      scene.add(patch);
-    }
-  }
+  const shadowVisible = actors.map(() => true);
+  const contact = groundContact(scene, actors.length);
+  // The final nose offset, lean and planted-foot corrections have all reached
+  // the bone world matrices at this point, including after a replay seek.
+  scene.onBeforeRender = () => contact(actors, runnerPositions, field, shadowVisible);
   const eye = new THREE.Vector3(),
     look = new THREE.Vector3(),
     aim = new THREE.Vector3(),
@@ -308,10 +293,7 @@ export async function startStage(canvas, state, refresh) {
       else actors[i].update(dt, true, 15.7);
       if (race) g.position.z = -(race.t < 0 ? actors[i].restNose : actors[i].noseLead);
       frame.localToWorld(runnerPositions[i].copy(g.position));
-      patches[i].position.copy(runnerPositions[i]);
-      patches[i].position.y = 0.012;
-      patches[i].rotation.y = pt.heading;
-      patches[i].visible = frame.visible;
+      shadowVisible[i] = frame.visible;
     }
     wasFreeze = freeze;
     kick?.(state.studyMode || crossing || photoPair || freeze ? null : race, field, runnerPositions, state.wet);
@@ -569,7 +551,7 @@ export async function startStage(canvas, state, refresh) {
         }
         runnerFrames[i].visible = visible;
         // The ground shadow can extend into frame while its horse is outside.
-        patches[i].visible = inPhoto && view.intersectsSphere(mountedBounds);
+        shadowVisible[i] = inPhoto && view.intersectsSphere(mountedBounds);
       }
     }
     sun.position.set(aim.x - 20, 20, aim.z + 29);

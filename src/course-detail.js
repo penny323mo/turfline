@@ -52,14 +52,16 @@ export async function addCourseDetail(group, oval, ring, shutter) {
     const d = i * 44;
     for (const side of [-1, 1]) {
       const home = side === 1 && d > LENGTH - 360;
-      const depth = home ? 46 : side > 0 ? 23 : 19;
+      // Neighbouring sheets overlap. Stagger their depths so the long lens
+      // never resolves two different tree crowns at the same depth.
+      const depth = (home ? 46 : side > 0 ? 23 : 19) + (i % 2 ? 1.4 : 0);
       const height = (home ? 16 : 10.3) + 1.7 * Math.sin(i * 9.1 + side);
       section(d, side * depth, foliage, (i % 2 ? -1 : 1) * (side < 0 ? 55 : 65), -0.45, height);
     }
   }
   for (let d = LENGTH - 310; d < LENGTH + 105; d += 75) {
-    section(d, 24, lower, 76, -0.25, 8.5);
-    section(d, 26.5, upper, 76, 8.05, 8.6);
+    section(d, 24, lower, 75, -0.25, 8.5);
+    section(d, 26.5, upper, 75, 8.05, 8.6);
   }
   if (ring) {
     for (let i = 0; i < 8; i++) {
@@ -82,8 +84,14 @@ export function turfShader(material, travel) {
         turf = (turf + texture2D(map, vMapUv + travel) + texture2D(map, vMapUv - travel)
           + texture2D(map, vMapUv + travel * 0.5) + texture2D(map, vMapUv - travel * 0.5)) * 0.2;
       }
-      float growth = clamp(0.79 + broad.g * 1.05, 0.72, 1.3);
-      diffuseColor.rgb *= turf.rgb * growth;
+      // The blade tips scatter warm light at a low viewing angle. Vary it
+      // with the turf itself, so a tracking shot never drags the grain along.
+      float height = abs(inverseTransformDirection(normalize(vViewPosition), viewMatrix).y);
+      float tips = 1.0 - smoothstep(0.05, 0.55, height);
+      float growth = clamp(0.81 + broad.g * 1.3, 0.78, 1.37);
+      vec3 blades = turf.rgb + vec3(0.24, 0.075, 0.035) * turf.g;
+      blades += tips * vec3(0.065, 0.044, 0.008) * growth;
+      diffuseColor.rgb *= blades * growth;
     `);
   };
 }

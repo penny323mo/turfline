@@ -15,6 +15,8 @@ import { attachRunningRails, attachStartingStalls } from "../src/landscape.js";
 import { ayanViewBox, mountedViewBounds, placeRunnerFrame } from "../src/stage.js";
 import { loadAyanHorse, makeAyanHorse } from "../src/horse-ayan.js";
 import { turfKick } from "../src/turf-kick.js";
+import { groundContact } from "../src/ground-contact.js";
+import { muzzleVertices, soleVertices } from "../src/gallop.js";
 
 // Geometry checks use real meshes, skeletons and animations. The headless
 // texture surfaces stand in for number plates and the source's embedded image.
@@ -103,6 +105,75 @@ test("both forelegs blend into the chest without overstretching the skin through
     });
   }
   assert.ok(stretch < 2.10, "Maximum chest edge stretch " + stretch.toFixed(2) + "×");
+});
+
+test("muscle relief follows each support, swaps sides on the bend and rewinds with the mane", async () => {
+  const bytes = await asset("horse-ayan.glb");
+  await loadAyanHorse("data:model/gltf-binary;base64," + bytes.toString("base64"));
+  const runner = makeAyanHorse(horses[0]), body = runner.group.getObjectByName("Object_11");
+  const other = makeAyanHorse(horses[1]).group.getObjectByName("Object_11");
+  assert.equal(body.material.map, other.material.map);
+  assert.notEqual(body.material.map, body.material.bumpMap);
+  assert.equal(body.geometry.morphAttributes, other.geometry.morphAttributes);
+  assert.notEqual(body.morphTargetInfluences, other.morphTargetInfluences);
+  const shapes = body.geometry.morphAttributes;
+  assert.equal(shapes.position.length, 4);
+  for (const [foot, shape] of shapes.position.entries()) {
+    let peak = 0;
+    for (let i=0; i<shape.count; i++) {
+      const offset = shape.getZ(i) * 0.444;
+      if (!offset) continue;
+      const side = Math.sign(body.geometry.attributes.position.getZ(i));
+      assert.equal(side > 0, foot % 2 === 1);
+      assert.ok(side * offset >= -0.008, "groove deeper than 8 mm");
+      assert.equal(body.geometry.attributes.position.getX(i) < 0, foot >= 2);
+      peak = Math.max(peak, side * offset);
+      const normal = new Vector3().fromBufferAttribute(body.geometry.attributes.normal,i)
+        .add(new Vector3().fromBufferAttribute(shapes.normal[foot],i));
+      assert.ok(Math.abs(normal.length()-1) < 0.0001);
+    }
+    assert.ok(peak > 0.012 && peak < 0.03);
+    for (const i of [...muzzleVertices, ...soleVertices])
+      assert.equal(new Vector3().fromBufferAttribute(shape,i).lengthSq(), 0);
+  }
+  const hair = runner.group.getObjectByName("Windblown mane and tail").geometry.attributes.position;
+  function sample(cycle) {
+    runner.seekDistance((cycle-strideCount(1,0))*strideLength(1), true, Infinity, 0, 0, [40,90]);
+    return [...body.morphTargetInfluences];
+  }
+  const left = sample(20.43), before = hair.array.slice();
+  assert.ok(left[2] > 0.99 && left[2] > left[3] && left[1] > left[0]);
+  const right = sample(55.43);
+  right.forEach((v,i) => assert.ok(Math.abs(v-left[i^1]) < 1e-6));
+  sample(39.76);
+  assert.notDeepEqual(before, hair.array);
+  assert.deepEqual(sample(20.43), left);
+  assert.ok(before.every((v,i) => Math.abs(v-hair.array[i]) < 1e-5));
+  runner.waitAt(-1);
+  assert.deepEqual(body.morphTargetInfluences, other.morphTargetInfluences);
+});
+
+test("one contact pass tracks the soles, softens with height and skips hidden rivals", () => {
+  const scene = new Group(), update = groundContact(scene, 2);
+  const patches = scene.children[0], transform = new Matrix4();
+  const tint = patches.geometry.attributes.color;
+  const runner = { hoofPosition: (foot, p) => p.set(2+foot, [0,0.13,0.45,0.62][foot], 15) };
+  const draw = visible => update([runner,runner], [new Vector3(),new Vector3()],
+    [{angle: 0.7},{angle: 0}], visible);
+  draw([true,false]);
+  assert.equal(patches.count, 3);
+  assert.ok(tint.getW(1) > tint.getW(2) && tint.getW(2) > 0);
+  patches.getMatrixAt(1,transform);
+  assert.equal(transform.elements[12],2);
+  assert.equal(transform.elements[14],15);
+  const planted = transform.elements[10];
+  patches.getMatrixAt(2,transform);
+  assert.equal(transform.elements[12],3);
+  assert.ok(transform.elements[10] > planted);
+  draw([true,true]);
+  assert.equal(patches.count, 6);
+  draw([false,false]);
+  assert.equal(patches.count, 0);
 });
 
 test("all six lanes turn continuously and measure the length of their own racing line", () => {
@@ -416,6 +487,11 @@ test("mounted download reproduces the in-game hooves, nose and jockey when sampl
   playback.clipAction(clip).play();
   function samples(group) {
     const body = group.getObjectByName("Object_11");
+    if (group === baked.scene) {
+      const live = runner.group.getObjectByName("Object_11").morphTargetInfluences;
+      live.forEach((v,i) => assert.ok(Math.abs(v-body.morphTargetInfluences[i]) < 0.001,
+        "Baked muscle differs at foot " + i));
+    }
     const points = [11901,13645,12585,14273,3998,7064,1600,10801,3716,4751,4743,8591,8579].map(i => body.getVertexPosition(i,new Vector3()).applyMatrix4(body.matrixWorld));
     const jacket = group.getObjectByName("JockeyUpperBody"), reins = group.getObjectByName("RacingReins");
     for (const side of ["Right","Left"]) {

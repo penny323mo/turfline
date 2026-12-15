@@ -1,32 +1,75 @@
 import * as THREE from "three";
 
-let fibre;
-// The UVs are fixed to the standing mesh. Grooming direction changes over the
-// neck and croup, and bends down the legs without sliding over a moving joint.
-export function coatSurface(material, geometry) {
-  if (!fibre) {
-    const size = 512, texels = new Uint8Array(size * size * 4);
-    let seed = 6793;
-    for (let y = 0; y < size; y++) {
-      let strand = 0;
-      for (let x = 0; x < size; x++) {
-        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-        strand = 0.74 * strand + ((seed >>> 24) - 128) * 0.25;
-        const grain = Math.min(255, Math.max(0, 211 + strand));
-        texels.set([grain, grain, grain, 255], (y * size + x) * 4);
-      }
-    }
-    fibre = new THREE.DataTexture(texels, size, size);
-    fibre.wrapS = fibre.wrapT = THREE.RepeatWrapping;
-    fibre.magFilter = THREE.LinearFilter;
-    fibre.minFilter = THREE.LinearMipmapLinearFilter;
-    fibre.generateMipmaps = true;
-    fibre.anisotropy = 4;
-    fibre.needsUpdate = true;
+let pigment, surface;
+function coatMap(bytes, size) {
+  const map = new THREE.DataTexture(bytes, size, size);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 4;
+  map.needsUpdate = true;
+  return map;
+}
+
+// Short overlapping guard hairs on a softer undercoat. The same two tiles
+// serve the entire field. Only the vertex colours vary with the runner.
+function groom() {
+  const size = 512, colour = new Uint8ClampedArray(size*size*4);
+  const detail = new Uint8ClampedArray(colour.length);
+  let seed = 6793;
+  const random = () => ((seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296) - 0.5;
+  const hair = new Float32Array(size*size);
+  for (let i = 0; i < hair.length; i++) {
+    const length = 3 + Math.floor((random()+0.5)*9);
+    const value = random();
+    const row = i & ~(size-1);
+    for (let k = 0; k < length; k++)
+      hair[row + ((i+k) % size)] += value * (1-k/length);
   }
-  material.map = material.bumpMap = material.roughnessMap = fibre;
-  material.bumpScale = 0.005;
-  material.roughness = 0.87;
+  const clouds = Float32Array.from({length: 32*32}, random);
+  const sample = (x,y) => clouds[(y%32)*32+x%32];
+  const lerp = THREE.MathUtils.lerp;
+  for (let i = 0; i < hair.length; i++) {
+    const u = i%size/16, v = Math.floor(i/size)/16, x = Math.floor(u), y = Math.floor(v);
+    const mottling = lerp(lerp(sample(x,y), sample(x+1,y), u-x),
+      lerp(sample(x,y+1), sample(x+1,y+1), u-x), v-y);
+    const strand = hair[i], tone = 211 + 42*strand + 55*mottling;
+    colour.set([tone, tone + 14*mottling, tone + 24*mottling, 255], 4*i);
+    // Three reads height from red and roughness from green. High strands
+    // catch the light while the darker roots scatter it more broadly.
+    detail.set([128 + 64*strand, 181 - 48*strand + 38*mottling, 0, 255], 4*i);
+  }
+  pigment = coatMap(new Uint8Array(colour.buffer), size);
+  surface = coatMap(new Uint8Array(detail.buffer), size);
+}
+
+export function coatSurface(material, geometry) {
+  if (!pigment) groom();
+  material.map = pigment;
+  material.bumpMap = material.roughnessMap = surface;
+  material.bumpScale = 0.0022;
+  material.roughness = 0.76;
+  // A broad sky reflection on the short nap. Use the skinned, perturbed
+  // normal so the highlight rolls over the muscle as the joint flexes.
+  material.onBeforeCompile = shader => {
+    const sky = "varying float coatExposure;\n";
+    shader.vertexShader = sky + shader.vertexShader.replace("#include <begin_vertex>", `
+      #include <begin_vertex>
+      // The inner thigh and underside stay occluded when a leg folds up.
+      float outer = smoothstep(-0.03, 0.43, normal.z * sign(position.z));
+      coatExposure = max(smoothstep(0.70, 1.36, position.y),
+        outer * smoothstep(-0.84, -0.12, normal.y));
+    `);
+    shader.fragmentShader = sky + shader.fragmentShader.replace("#include <opaque_fragment>", `
+      vec3 skyNormal = inverseTransformDirection(normal, viewMatrix);
+      float grazing = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+      float nap = smoothstep(-0.15, 0.75, skyNormal.y) * grazing * (2.0 - grazing);
+      outgoingLight -= (1.0 - coatExposure) * (0.78 * totalSpecular + 0.28 * reflectedLight.directDiffuse);
+      outgoingLight += (vec3(0.056, 0.062, 0.074) + 0.29 * diffuseColor.rgb) * nap * coatExposure;
+      #include <opaque_fragment>
+    `);
+  };
   const uv = new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count * 2), 2);
   geometry.setAttribute("uv", uv);
   return uv;
@@ -35,14 +78,16 @@ export function coatSurface(material, geometry) {
 const smooth = THREE.MathUtils.smoothstep;
 const ridge = (v, radius) => Math.exp(-((v / radius) ** 2));
 
-// Strands follow the actual tail joints, including in the parade ring. Derive
-// the wind from stride count so a replay can go backwards without a physics reset.
-export function tailFringe(mount, horse) {
+// Attach short locks to the skinned ridge between the withers and the ears.
+// Both fringes use one draw and derive wind from stride, even in reverse.
+const crestVertices = [2060, 7911, 1744, 7398, 1780, 7439, 1826, 7473, 1844];
+export function coatFringe(mount, horse, body) {
   const bones = ["spine004_5", "spine003_4", "spine002_3", "spine001_2", "spine_1"]
     .map(name => horse.getObjectByName(name));
   const points = bones.map(() => new THREE.Vector3()), inverse = new THREE.Matrix4();
   const tangent = new THREE.Vector3(), center = new THREE.Vector3();
-  const strands = 42, steps = 10, indices = [], colors = [];
+  const crest = crestVertices.map(() => new THREE.Vector3());
+  const tail = 42, mane = 72, strands = tail + mane, steps = 10, indices = [], colors = [];
   const geometry = new THREE.BufferGeometry();
   const positions = new THREE.BufferAttribute(new Float32Array(strands * steps * 6), 3)
     .setUsage(THREE.DynamicDrawUsage);
@@ -60,7 +105,7 @@ export function tailFringe(mount, horse) {
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geometry.setAttribute("position", positions);
   const fringe = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-  fringe.name = "Tail strands";
+  fringe.name = "Windblown mane and tail";
   fringe.frustumCulled = false;
   mount.add(fringe);
   return (count, wind) => {
@@ -71,7 +116,7 @@ export function tailFringe(mount, horse) {
       const start = points[joint], end = points[joint+1];
       tangent.subVectors(end, start).normalize();
       const width = 0.010 * (1 - t * t);
-      for (let i = 0; i < strands; i++) {
+      for (let i = 0; i < tail; i++) {
         const lock = locks[i];
         const along = k === steps - 1 ? 1 + lock.length * (0.66 + 0.34 * wind) : k / 2 - joint;
         center.lerpVectors(start, end, along);
@@ -85,6 +130,24 @@ export function tailFringe(mount, horse) {
         positions.setXYZ(offset + 1, x + width, y - tangent.z * width, z + tangent.y * width);
       }
     }
+    inverse.multiply(body.matrixWorld);
+    crestVertices.forEach((v,i) => body.getVertexPosition(v, crest[i]).applyMatrix4(inverse));
+    for (let i = 0; i < mane; i++) {
+      const along = (crest.length - 1) * i / mane, j = Math.floor(along);
+      center.lerpVectors(crest[j], crest[j+1], along-j);
+      const lock = locks[tail+i], length = lock.length * (0.11 + wind*0.047);
+      const flutter = wind * Math.sin(count * 2*Math.PI - along*1.2 + lock.y*0.6);
+      for (let k = 0; k < steps; k++) {
+        const t = k / (steps-1);
+        const width = 0.010 * (1 - t);
+        const x = center.x + lock.x * (0.012 + t * (0.085-0.05*wind));
+        const y = center.y - 0.014 + length*t*(0.95 + 0.12*lock.y + 0.08*lock.x - t*(1.54 - wind*0.77 - 0.15*flutter));
+        const z = center.z - length*t*(0.48 + wind*0.68);
+        const offset = ((tail+i)*steps+k)*2;
+        positions.setXYZ(offset, x-width, y-width, z-width*0.4);
+        positions.setXYZ(offset+1, x+width, y+width, z+width*0.4);
+      }
+    }
     positions.needsUpdate = true;
   };
 }
@@ -94,12 +157,15 @@ export function coatTone(uv, index, fore, height, side) {
   const leg = 1 - smooth(height, 0.52, 1.05);
   uv.setXY(index, fore * 0.86 + side * 0.4 + leg * height,
     1.48 * (height - 0.63 * fore * neck + 0.29 * side + 0.13 * Math.cos(5 * fore) - leg * fore));
-  const blade = fore - 0.45 + (height - 1.25) * 0.45;
-  const shoulder = (0.26 * ridge(blade, 0.115) - 0.25 * ridge(blade + 0.16, 0.055)) * ridge(height - 1.26, 0.31);
-  const quarter = (0.25 * ridge(fore + 0.69, 0.15) - 0.22 * ridge(fore + 0.48, 0.065)) * ridge(height - 1.24, 0.29);
+  const blade = fore - 0.49 + (height - 1.19) * 0.46;
+  const shoulder = (0.38 * ridge(blade, 0.113) - 0.35 * ridge(blade + 0.15, 0.066)) * ridge(height - 1.26, 0.31);
+  const thigh = fore + 0.63 + 0.40*(height-1.19);
+  const quarter = (0.35 * ridge(thigh, 0.14) - 0.28 * ridge(thigh - 0.18, 0.077)) * ridge(height - 1.24, 0.29);
   const throat = height - 1.03 - 0.76 * fore;
   const crest = (0.19 * ridge(throat - 0.18, 0.09) - 0.22 * ridge(throat, 0.07)) * neck;
   const flank = 0.16 * ridge(height - 1.32, 0.11) - 0.26 * ridge(height - 0.97, 0.13);
-  const shade = 0.66 + 0.48 * smooth(height, 0.78, 1.59);
-  return shade + shoulder + quarter + crest + flank;
+  const jaw = ridge(fore - 0.98, 0.098) * ridge(height - 1.86, 0.096);
+  const tendon = ridge(Math.abs(side) - 0.265, 0.028) * ridge(height - 0.56, 0.25);
+  const shade = 0.56 + 0.55 * smooth(height, 0.76, 1.58);
+  return Math.max(0.24, shade + shoulder + quarter + crest + flank + 0.32*jaw + 0.19*tendon);
 }
