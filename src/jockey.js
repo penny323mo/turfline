@@ -1,7 +1,25 @@
 import * as THREE from 'three';
 
-// All geometry stays in one draw. Rigid weights at the spherical shoulder,
-// elbow and glove joints preserve sleeve width as the rider gives rein.
+// A brief glance at a runner drawing level. Weight both sides continuously
+// so a change of nearest rival never snaps the head across the track.
+export function rivalGlance(frame, positions, i, heading) {
+  const ramp = THREE.MathUtils.smoothstep;
+  const pulse = ramp(Math.cos(frame.t*2.26 + i*3.77), 0.26, 0.96);
+  if (!pulse || frame.t < 3 || frame.remaining <= 35) return 0;
+  const origin = positions[i], sin = Math.sin(heading), cos = Math.cos(heading);
+  let turn = 0;
+  for (let j=0; j<positions.length; j++) {
+    if (i === j) continue;
+    const p = positions[j];
+    const side = (p.x-origin.x)*cos - (p.z-origin.z)*sin;
+    const level = 1 - ramp(Math.abs(frame.ds[j]-frame.ds[i]),0.35,3.3);
+    turn += level * THREE.MathUtils.clamp(side,-1,1) * (1-ramp(Math.abs(side),1.9,4.6));
+  }
+  return 0.34 * THREE.MathUtils.clamp(turn,-1,1) * pulse * ramp(frame.t,3,5) * ramp(frame.remaining,35,70);
+}
+
+// A swept sleeve blends into the chest and through the elbow. The glove
+// stays rigid at the wrist to keep the rein contact exact.
 export function skinJockey(source, sleeves, headRanges) {
   const mesh = new THREE.SkinnedMesh(source.geometry, source.material);
   mesh.castShadow = mesh.receiveShadow = true;
@@ -29,6 +47,17 @@ export function skinJockey(source, sleeves, headRanges) {
     const arm = bone(prefix+'Shoulder',root,shoulder,[[s.start,s.elbowStart]]);
     const fore = bone(prefix+'Elbow',arm,elbow.clone().sub(shoulder),[[s.elbowStart,s.gloveStart]]);
     const wrist = bone(prefix+'Hand',fore,hand.clone().sub(elbow),[[s.gloveStart,s.end]]);
+    const upper = bones.indexOf(arm), lower = bones.indexOf(fore);
+    for (let i=s.start; i<s.gloveStart; i++) {
+      const along = Math.floor((i-s.start)/s.stride)*s.stride / (s.elbowStart-s.start);
+      const shoulderBlend = along < 0.75;
+      const blend = shoulderBlend ? THREE.MathUtils.smoothstep(along,0,0.375)
+        : THREE.MathUtils.smoothstep(along,0.75,1.25);
+      indices[i*4] = shoulderBlend ? 0 : upper;
+      indices[i*4+1] = shoulderBlend ? upper : lower;
+      weights[i*4] = 1-blend;
+      weights[i*4+1] = blend;
+    }
     return { side: s.side, arm, fore, wrist, hand, upperLength: fore.position.length(), foreLength: wrist.position.length() };
   });
   mesh.geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(indices, 4));

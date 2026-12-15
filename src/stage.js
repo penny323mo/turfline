@@ -7,6 +7,7 @@ import { predictionView } from "./prediction-view.js";
 import { bayOval, bendLean, coursePoint, LENGTH, raceOval, RAIL_OFFSET } from "./course.js";
 import { linePose, racingDistance } from "./racing-line.js";
 import { groundContact } from "./ground-contact.js";
+import { rivalGlance } from "./jockey.js";
 import { turfKick } from "./turf-kick.js";
 
 import { paradePoint, ringCentre } from "./parade.js";
@@ -134,7 +135,8 @@ export async function startStage(canvas, state, refresh) {
   const view = new THREE.Frustum(), viewProjection = new THREE.Matrix4();
   const localView = new THREE.Frustum(), localProjection = new THREE.Matrix4();
   const mountedBounds = new THREE.Sphere(new THREE.Vector3(), mountedViewBounds.radius);
-  const field = actors.map(() => ({ x: 0, z: 0, angle: 0, lean: 0 }));
+  const field = actors.map(() => ({ angle: 0, lean: 0 }));
+  const framed = actors.map(() => ({ x: 0, z: 0, angle: 0, lean: 0 }));
   const kick = onRaceCourse && !software ? turfKick(scene, actors.length) : null;
   const shadowVisible = actors.map(() => true);
   const contact = groundContact(scene, actors.length);
@@ -296,6 +298,10 @@ export async function startStage(canvas, state, refresh) {
       shadowVisible[i] = frame.visible;
     }
     wasFreeze = freeze;
+    if (race && race.t > 0 && !parade && !state.studyMode && !photoPair) {
+      for (let i=0; i<actors.length; i++)
+        actors[i].glance?.(rivalGlance(race,runnerPositions,i,field[i].angle));
+    }
     kick?.(state.studyMode || crossing || photoPair || freeze ? null : race, field, runnerPositions, state.wet);
     const cameraDistance = rival !== undefined ? (z + race.ds[rival]) / 2
       : shot === "pack" && race ? (Math.min(...race.ds) + Math.max(...race.ds)) / 2 : z;
@@ -348,11 +354,13 @@ export async function startStage(canvas, state, refresh) {
       const indices = rival === undefined ? field.keys() : [state.selected, rival];
       for (const i of indices) {
         look.copy(runnerPositions[i]).applyMatrix4(inverseFrame);
-        field[i].x = look.x;
-        field[i].z = look.z;
-        field[i].angle -= axis.heading;
+        // The contact pass still needs world headings after the camera solve.
+        framed[i].x = look.x;
+        framed[i].z = look.z;
+        framed[i].angle = field[i].angle - axis.heading;
+        framed[i].lean = field[i].lean;
       }
-      const subjects = rival === undefined ? field : [field[state.selected], field[rival]];
+      const subjects = rival === undefined ? framed : [framed[state.selected], framed[rival]];
       const frame = fieldCamera(subjects, camera.aspect, !!unobstructed || shot === "duel");
       look.set(frame.x, frame.y, frame.z);
       eye.set(frame.eyeX, frame.eyeY, frame.eyeZ);
@@ -439,6 +447,7 @@ export async function startStage(canvas, state, refresh) {
     scene.fog.density = fogDensity;
     const wet = !!state.wet;
     scenery.land.setWet(wet);
+    scenery.land.cheer?.(race);
     sun.intensity = wet ? 2.05 : 3.35;
     sun.color.setHex(wet ? 0xe0ecff : 0xffe1b4);
     scene.backgroundIntensity = wet ? 0.71 : 0.92;

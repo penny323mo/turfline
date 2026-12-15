@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { AnimationMixer, Box3, Group, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three";
+import { AnimationMixer, Box3, Group, Matrix4, PerspectiveCamera, Quaternion, Raycaster, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { laneX, horses } from "../src/data.js";
 import { walkStride, walkSpeed, walkBeats, walkSupport, paradePoint } from "../src/parade.js";
@@ -17,6 +17,8 @@ import { loadAyanHorse, makeAyanHorse } from "../src/horse-ayan.js";
 import { turfKick } from "../src/turf-kick.js";
 import { groundContact } from "../src/ground-contact.js";
 import { muzzleVertices, soleVertices } from "../src/gallop.js";
+import { rivalGlance } from "../src/jockey.js";
+import { addSpectators, crowdCue } from "../src/spectators.js";
 
 // Geometry checks use real meshes, skeletons and animations. The headless
 // texture surfaces stand in for number plates and the source's embedded image.
@@ -366,6 +368,86 @@ test("the fitted jockey keeps shared vertices across adjacent triangles", async 
   }
 });
 
+test("six distinct silks flex on the jacket and sleeves, rewind exactly and stay off the face and hands", async () => {
+  const bytes = await asset("horse-ayan.glb");
+  await loadAyanHorse("data:model/gltf-binary;base64," + bytes.toString("base64"));
+  const prints = new Set();
+  for (const spec of horses) {
+    const actor = makeAyanHorse(spec), jacket = actor.group.getObjectByName("JockeyUpperBody");
+    const {attributes,morphAttributes} = jacket.geometry;
+    const {skinIndex,skinWeight} = attributes;
+    const pixel = jacket.material.map.image.data;
+    prints.add(pixel.reduce((hash,byte) => Math.imul(hash^byte,16777619),2166136261));
+    const moving = new Set();
+    for (let i=0; i<skinIndex.count; i++) {
+      assert.ok(Math.abs(skinWeight.getX(i)+skinWeight.getY(i)-1) < 1e-6);
+      const offset = Math.hypot(...morphAttributes.position.map(p => new Vector3().fromBufferAttribute(p,i).length()));
+      assert.ok(offset < .009);
+      if (offset > .001) {
+        const slot = skinWeight.getX(i) > .5 ? skinIndex.getX(i) : skinIndex.getY(i);
+        moving.add(jacket.skeleton.bones[slot].name);
+      }
+    }
+    assert.deepEqual([...moving].sort(),["JockeyChest","JockeyLeftElbow","JockeyLeftShoulder","JockeyRightElbow","JockeyRightShoulder"]);
+    actor.seekDistance(156,true);
+    const phase = jacket.morphTargetInfluences.slice();
+    actor.seekDistance(157,true);
+    assert.notDeepEqual(jacket.morphTargetInfluences,phase);
+    actor.seekDistance(156,true);
+    assert.deepEqual(jacket.morphTargetInfluences,phase);
+    actor.waitAt(-1);
+    assert.ok(jacket.morphTargetInfluences.every(x => x===0));
+  }
+  assert.equal(prints.size,6);
+});
+
+test("the number area clears the moving hindquarters through a complete stride on both sides", async () => {
+  const bytes = await asset("horse-ayan.glb");
+  await loadAyanHorse("data:model/gltf-binary;base64," + bytes.toString("base64"));
+  const actor = makeAyanHorse(horses[2]), body = actor.group.getObjectByName("Object_11");
+  const cloth = actor.group.getObjectByName("Racecloth"), point = new Vector3(), cast = new Raycaster();
+  const transform = new Matrix4(), sides = new Set();
+  for (let k=0; k<24; k++) {
+    actor.seekDistance(60+k*strideLength(3)/24,true);
+    actor.group.updateMatrixWorld(true);
+    transform.copy(cloth.matrixWorld).invert().multiply(body.matrixWorld);
+    for (let i=0; i<body.geometry.attributes.position.count; i++) {
+      body.getVertexPosition(i,point).applyMatrix4(transform);
+      if (point.z < -.46 || point.z > -.25 || point.y < 1.28 || point.y > 1.45 || Math.abs(point.x)<.25) continue;
+      const side=Math.sign(point.x);
+      sides.add(side);
+      cast.ray.origin.copy(point).applyMatrix4(cloth.matrixWorld);
+      cast.ray.direction.set(side,0,0).transformDirection(cloth.matrixWorld);
+      assert.ok(cast.intersectObject(cloth,false).length, "coat exposed at stride sample "+k+" vertex "+i);
+    }
+  }
+  assert.equal(sides.size,2);
+});
+
+test("a rider only glances towards a nearby rival and looks ahead for the line", () => {
+  const frame={t: 20*Math.PI/2.26, ds:[700,700.2],remaining:500};
+  const pair=[new Vector3(),new Vector3(1.8,0,.2)];
+  const turn = rivalGlance(frame,pair,0,0);
+  assert.ok(turn>0.25 && turn<0.35);
+  assert.equal(rivalGlance(frame,pair,0,Math.PI),-turn);
+  assert.equal(rivalGlance({...frame,remaining:35},pair,0,0),0);
+  assert.equal(rivalGlance({...frame,ds:[700,705]},pair,0,0),0);
+});
+
+test("the home crowd responds to the lead battle and resets on reverse seeks and course changes", () => {
+  const frame={t:65,ds:[1190,1189],order:[0,1],remaining:10,plan:[{finish:66},{finish:66.1}]};
+  for (const oval of [raceOval,bayOval]) {
+    const group = new Group(), update = addSpectators(group,oval);
+    assert.ok(group.children.length && group.children.every(c => c.position.z-18 >= oval.near));
+    const near=update(frame).clone();
+    assert.ok(update({...frame,ds:[1190,1160]}).z < near.z);
+    assert.equal(update({...frame,t:72}).z,0);
+    assert.deepEqual(update(frame),near);
+    assert.deepEqual(update(null),new Vector3());
+    assert.deepEqual(crowdCue({...frame,t:-1},new Vector3()),new Vector3());
+  }
+});
+
 test("software detail selects and restores the original fittings as the camera zooms", async () => {
   const bytes = await asset("horse-ayan.glb");
   await loadAyanHorse("data:model/gltf-binary;base64," + bytes.toString("base64"));
@@ -491,6 +573,9 @@ test("mounted download reproduces the in-game hooves, nose and jockey when sampl
       const live = runner.group.getObjectByName("Object_11").morphTargetInfluences;
       live.forEach((v,i) => assert.ok(Math.abs(v-body.morphTargetInfluences[i]) < 0.001,
         "Baked muscle differs at foot " + i));
+      const jacket=group.getObjectByName("JockeyUpperBody");
+      runner.group.getObjectByName("JockeyUpperBody").morphTargetInfluences.forEach((v,i) =>
+        assert.ok(Math.abs(v-jacket.morphTargetInfluences[i]) < 0.002, "Baked sleeve motion differs"));
     }
     const points = [11901,13645,12585,14273,3998,7064,1600,10801,3716,4751,4743,8591,8579].map(i => body.getVertexPosition(i,new Vector3()).applyMatrix4(body.matrixWorld));
     const jacket = group.getObjectByName("JockeyUpperBody"), reins = group.getObjectByName("RacingReins");

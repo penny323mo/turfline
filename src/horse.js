@@ -1,3 +1,5 @@
+import { tailor, silkMaterial, fitSilks } from './silks.js';
+import { fitHelmet } from './jockey-head.js';
 import { skinJockey } from './jockey.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -31,34 +33,31 @@ const reinSegment = new THREE.CylinderGeometry(0.009, 0.009, 1, 5);
 
 // Bake each rigid assembly into one vertex-coloured mesh so six jockeys cost
 // the same number of draw calls regardless of how their silks and boots are cut.
-function sculpt() {
-  const parts = [];
+function sculpt(material = actorMaterial) {
+  const parts = [], panels = [];
   let vertexCount = 0;
   function put(geometry, color, position, rotation = new THREE.Quaternion(), scale = [1, 1, 1]) {
     const matrix = new THREE.Matrix4().compose(vector(position), rotation, vector(scale));
     geometry.applyMatrix4(matrix);
-    geometry.deleteAttribute('uv');
     const count = geometry.getAttribute('position').count;
+    if (!material.map) geometry.deleteAttribute('uv');
+    else if (!geometry.hasAttribute('uv') || !geometry.hasAttribute('color')) {
+      const uv = new THREE.BufferAttribute(new Float32Array(count*2),2);
+      for (let i=0; i<count; i++) uv.setXY(i,0.5,0.97);
+      geometry.setAttribute('uv',uv);
+    }
     // Keep the shared sphere and cylinder vertices through skinning and export.
     if (!geometry.index) geometry.setIndex(Array.from({length: count}, (_, i) => i));
     vertexCount += count;
     const c = new THREE.Color(color);
-    const colors = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) c.toArray(colors, i * 3);
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const colors = geometry.attributes.color ?? new THREE.BufferAttribute(new Float32Array(count*3).fill(1),3);
+    for (let i = 0; i < count; i++)
+      colors.setXYZ(i, c.r*colors.getX(i), c.g*colors.getY(i), c.b*colors.getZ(i));
+    geometry.setAttribute('color', colors);
     parts.push(geometry);
   }
-  function joint(p, size, color, head = false) {
-    const geometry = new THREE.SphereGeometry(1, head ? 28 : 20, head ? 16 : 12);
-    if (head === 'face') {
-      const pos = geometry.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-        const jaw = THREE.MathUtils.smoothstep(-y, 0.18, 0.96);
-        pos.setXYZ(i, x * (1 - jaw * 0.34), y, z + 0.42 * jaw + 0.09 * Math.max(z,0) * (1 - y*y));
-      }
-      geometry.computeVertexNormals();
-    }
+  function joint(p, size, color) {
+    const geometry = new THREE.SphereGeometry(1, 20, 12);
     put(geometry, color, p, new THREE.Quaternion(), size);
   }
   function limb(a, b, r1, r2, color, width = 1) {
@@ -67,104 +66,112 @@ function sculpt() {
     const q = new THREE.Quaternion().setFromUnitVectors(up, dir.clone().normalize());
     put(new THREE.CylinderGeometry(r2, r1, dir.length(), 18), color, mid.toArray(), q, [width, 1, 1]);
   }
+  function panel(stations, kind, color = '#ffffff') {
+    const part = tailor(stations,kind);
+    part.start = vertexCount;
+    if (part.ripples.length) panels.push(part);
+    put(part.geometry,color,[0,0,0]);
+    return part;
+  }
   function finish() {
     const geometry = mergeGeometries(parts);
     for (const part of parts) part.dispose();
-    const mesh = new THREE.Mesh(geometry, actorMaterial);
+    const mesh = new THREE.Mesh(geometry, material);
+    if (panels.length) fitSilks(mesh,panels);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     return mesh;
   }
-  return { joint, limb, put, finish, get vertexCount() { return vertexCount; } };
+  return { joint, limb, put, panel, finish, get vertexCount() { return vertexCount; } };
 }
 
-function numberPlate(number, color) {
+// Map both numbers directly onto the fitted cloth. The rear hem clears
+// the outermost folded thigh and the front draws in under the rider's knee.
+function saddlecloth({number, color}) {
   const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
+  canvas.width = 1024;
+  canvas.height = 384;
   const ctx = canvas.getContext('2d');
-  const {r, g, b} = new THREE.Color(color);
-  ctx.fillStyle = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.46 ? '#201f1c' : '#fff7e6';
-  ctx.font = 'italic 900 108px Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(String(number), 64, 68);
+  const {r,g,b} = new THREE.Color(color);
+  const text = 0.2126*r+0.7152*g+0.0722*b > 0.46 ? '#191c28' : '#fff7e6';
+  const positions = [], uvs = [], indices = [];
+  const rows = [
+    [0,1.661,0,0], [.21,1.597,.205,.18], [.36,1.536,.291,.24],
+    [.49,1.475,.342,.267], [.64,1.406,.364,.28], [.82,1.325,.37,.295], [1,1.245,.374,.307],
+  ];
+  for (const side of [-1,1]) {
+    const offset = side < 0 ? 0 : 512;
+    for (const [pad,paint] of [[0,'#202433'],[4,'#fff4df'],[13,color],[19,'#fff4df'],[21,color]]) {
+      ctx.fillStyle = paint;
+      ctx.fillRect(offset+pad,0,512-pad*2,384-pad);
+    }
+    const centre = offset + (side < 0 ? 144 : 368);
+    ctx.fillStyle = text;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'italic 900 156px Arial, sans-serif';
+    ctx.fillText(String(number),centre,274);
+    ctx.font = '900 17px Arial, sans-serif';
+    ctx.fillText('T U R F L I N E',centre,180);
+    for (const [i,[t,y,rear,front]] of rows.entries()) for (let j=0;j<=12;j++) {
+      const u=j/12, v=positions.length/3;
+      const x=THREE.MathUtils.lerp(rear,front,THREE.MathUtils.smoothstep(u,.2,.86));
+      const z=THREE.MathUtils.lerp(-.57+.08*t*t,.225-.019*t,u);
+      positions.push(side*x,y+.025*(1-t)*(1-u),z);
+      uvs.push((offset+1+510*(side>0?1-u:u))/1024,1-t);
+      if (i && j) {
+        if (side > 0) indices.push(v-14,v-13,v-1,v-1,v-13,v);
+        else indices.push(v-14,v-1,v-13,v-1,v,v-13);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  const material = new THREE.MeshBasicMaterial({
-    map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1
-  });
-  return material;
+  map.anisotropy = 4;
+  const cloth = new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({ map, side:THREE.DoubleSide, roughness:.78 }));
+  cloth.name = 'Racecloth';
+  cloth.receiveShadow = cloth.castShadow = true;
+  return cloth;
 }
 
 export function makeRacingTack(spec, articulated = false) {
   const tack = new THREE.Group();
   const shape = sculpt();
-  const jacket = sculpt();
+  const jacket = sculpt(silkMaterial(spec));
   const sleeves = [], headRanges = [];
   const legs = sculpt();
-  const accent = spec.color;
   const skin = ['#e1a47f', '#b77f5e', '#d69971'][((spec.number || 1) - 1) % 3];
-  const panels = [];
-  const uvless = (a, b, c, d) => panels.push(...a, ...b, ...d, ...b, ...c, ...d);
-  const number = numberPlate(spec.number, accent);
   tack.name = 'SaddleAndJockey';
-  for (const side of [-1, 1]) {
-    const back = [[0,1.685,-0.58],[side*0.235,1.62,-0.56],[side*0.317,1.48,-0.55],[side*0.338,1.265,-0.49]];
-    const front = [[0,1.64,0.23],[side*0.218,1.59,0.23],[side*0.28,1.47,0.22],[side*0.302,1.26,0.19]];
-    for (let i = 0; i < back.length - 1; i++) uvless(back[i], front[i], front[i+1], back[i+1]);
-    shape.limb(back[3], front[3], 0.011, 0.011, white);
-    shape.limb(back[2], back[3], 0.009, 0.009, white);
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.2), number);
-    label.rotation.y = side * Math.PI / 2;
-    label.rotation.z = side * 0.012;
-    label.position.set(side * 0.343, 1.375, -0.338);
-    tack.add(label);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(panels, 3));
-  geometry.computeVertexNormals();
-  shape.put(geometry, accent, [0,0,0]);
+  tack.add(saddlecloth(spec));
   shape.joint([0,1.617,-0.075], [0.24,0.079,0.32], leather);
   shape.joint([0,1.66,-0.26], [0.23,0.075,0.134], '#51372a');
 
   // The rider sits in a short-stirrup racing crouch, with both hands at the withers.
   legs.joint([0,1.754,-0.117], [0.165,0.117,0.156], white);
-  jacket.limb([0,1.78,-0.10], [0,1.845,-0.032], 0.115, 0.115, leather, 1.37);
-  jacket.limb([0,1.826,-0.053], [0,1.923,0.071], 0.112, 0.124, accent, 1.35);
-  jacket.limb([0,1.923,0.071], [0,2.045,0.226], 0.124, 0.115, accent, 1.42);
-  jacket.limb([0,1.904,0.063], [0,1.93,0.093], 0.128, 0.128, white, 1.40);
-  jacket.joint([0,2.052,0.223], [0.181,0.105,0.127], accent);
-  jacket.limb([0,2.072,0.268], [0,2.122,0.305], 0.088, 0.065, white);
+  jacket.panel([
+    [0,1.742,-0.137,0.136,0.089], [0,1.803,-0.091,0.159,0.104],
+    [0,1.85,-0.037,0.151,0.108], [0,1.901,0.024,0.143,0.109],
+    [0,1.952,0.089,0.155,0.123], [0,1.999,0.147,0.169,0.125],
+    [0,2.039,0.205,0.183,0.118], [0,2.066,0.244,0.155,0.101],
+    [0,2.091,0.269,0.107,0.083], [0,2.11,0.291,0.072,0.066],
+  ], 'jacket');
+  jacket.limb([0,2.084,0.261], [0,2.12,0.294], 0.079, 0.067, white);
   const headStart = jacket.vertexCount;
-  jacket.limb([0,2.094,0.289], [0,2.162,0.342], 0.069, 0.061, skin);
-  jacket.joint([0,2.206,0.363], [0.089,0.124,0.103], skin, 'face');
-  jacket.limb([0,2.18,0.477],[0,2.216,0.456],0.014,0.009,skin);
-  jacket.joint([0,2.15,0.465], [0.022,0.004,0.009], '#875240');
-  jacket.joint([0,2.239,0.362], [0.105,0.034,0.111], '#362d29', true);
-  jacket.joint([0,2.275,0.355], [0.118,0.092,0.124], accent, true);
-  jacket.joint([0,2.267,0.438], [0.116,0.021,0.092], '#282723', true);
-  jacket.joint([0,2.359,0.348], [0.028,0.015,0.028], white);
-  headRanges.push([headStart, jacket.vertexCount]);
-  for (const side of [-1, 1]) {
-    const eyewearStart = jacket.vertexCount;
-    jacket.limb([side*.106,2.238,.334],[side*.086,2.16,.386],.009,.007,'#291e17');
-    jacket.limb([side*.086,2.16,.386],[side*.025,2.096,.418],.007,.009,'#291e17');
-    jacket.joint([side*0.089,2.19,0.347], [0.014,0.027,0.017], skin);
-    jacket.limb([side*.103,2.235,.31],[side*.095,2.217,.448],.014,.016,'#151b24');
-    jacket.joint([side*0.052,2.217,0.442], [0.056,0.032,0.038], '#171b24');
-    jacket.joint([side*0.052,2.217,0.456], [0.052,0.025,0.029], '#344d5a');
-    jacket.joint([side*.057,2.227,.48], [.031,.003,.003], '#b3e1ef');
-    headRanges.push([eyewearStart, jacket.vertexCount]);
-    const hip = [side*0.125,1.75,-0.105];
-    const knee = [side*0.294,1.422,0.215];
+  fitHelmet(jacket,spec,skin);
+  headRanges.push([headStart,jacket.vertexCount]);
+  for (const side of [-1,1]) {
     const ankle = [side*0.312,1.113,-0.06];
-    const thigh = [side*.242,1.55,.096];
-    legs.limb(hip, thigh, 0.107, 0.088, white);
-    legs.joint(thigh,[0.089,0.089,0.089],white);
-    legs.limb(thigh, knee, 0.088, 0.064, '#e6ddcb');
-    legs.joint(knee, [0.066,0.067,0.068], '#e9dfd0');
-    legs.limb(knee, [side*0.302,1.36,0.164], 0.064, 0.069, white);
+    legs.panel([
+      [side*.079,1.775,-.126,.076,.085], [side*.126,1.724,-.082,.099,.113],
+      [side*.192,1.65,.011,.101,.111], [side*.255,1.557,.112,.09,.091],
+      [side*.29,1.473,.193,.072,.076], [side*.30,1.431,.213,.067,.068],
+      [side*.302,1.391,.193,.062,.067], [side*.302,1.351,.15,.059,.059],
+    ], 'leg', '#f6f2e8');
     legs.limb([side*0.302,1.369,0.17], ankle, 0.070, 0.039, '#221d1a');
     legs.limb([side*0.302,1.369,0.17], [side*0.305,1.335,0.135], 0.078, 0.074, '#764733');
     legs.joint([side*0.314,1.098,0.005], [0.059,0.042,0.116], '#302824');
@@ -175,27 +182,22 @@ export function makeRacingTack(spec, articulated = false) {
     const elbow = [side*0.216,1.898,0.301];
     const hand = [side*0.139,1.876,0.536];
     const sleeveStart = jacket.vertexCount;
-    jacket.joint(shoulder,[0.069,0.068,0.078],accent);
-    jacket.limb(shoulder, elbow, 0.065, 0.052, accent);
-    jacket.limb([side*0.174,1.990,0.24],[side*0.184,1.966,0.257],0.067,0.065,white);
-    jacket.limb([side*.188,1.955,.264],[side*.191,1.948,.269],.062,.061,white);
-    const elbowStart = jacket.vertexCount;
-    jacket.joint(elbow,[0.052,0.052,0.054],accent);
-    jacket.limb(elbow, hand, 0.052, 0.029, accent);
-    jacket.limb([side*.208,1.896,.325],[side*.197,1.893,.36],.051,.05,white);
-    jacket.limb([side*0.155,1.88,0.495], hand,0.037,0.033,white);
+    const sleeve = jacket.panel([
+      [side*.092,2.078,.196,.049,.048], [...shoulder,.076,.08],
+      [side*.184,1.989,.237,.068,.069], [side*.204,1.928,.274,.058,.057],
+      [...elbow,.053,.055], [side*.207,1.89,.35,.053,.054],
+      [side*.185,1.882,.420,.045,.043], [side*.157,1.88,.488,.035,.036],
+      [...hand,.031,.033],
+    ], 'sleeve');
+    const elbowStart = sleeveStart + sleeve.stride*sleeve.steps/2;
     const gloveStart = jacket.vertexCount;
-    jacket.joint(hand,[0.037,0.036,0.059],'#372d28');
-    sleeves.push({ side, shoulder, elbow, hand, start: sleeveStart, elbowStart, gloveStart, end: jacket.vertexCount });
+    jacket.joint(hand,[0.037,0.036,0.052],'#261f1d');
+    jacket.joint([hand[0]-side*.019,1.9,.553],[.014,.016,.031],'#47352d');
+    for (let k=0;k<4;k++)
+      jacket.joint([hand[0]+side*.017,1.859,.509+k*.018],[.018,.019,.011],k%2 ? '#3e3029' : '#352824');
+    sleeves.push({ side, shoulder, elbow, hand, start: sleeveStart, elbowStart, gloveStart,
+      stride: sleeve.stride, end: jacket.vertexCount });
   }
-  const helmetStart = jacket.vertexCount;
-  // Two narrow stripes follow the helmet dome from nape to peak.
-  for (const side of [-1,1]) {
-    const points = [[side*0.025,2.296,0.244],[side*0.026,2.339,0.286],
-      [side*0.027,2.358,0.349],[side*0.027,2.346,0.415],[side*0.025,2.302,0.463]];
-    for (let i=1;i<points.length;i++) jacket.limb(points[i-1],points[i],0.009,0.009,white);
-  }
-  headRanges.push([helmetStart, jacket.vertexCount]);
   const waist = new THREE.Group();
   waist.name = 'JockeyWaist';
   waist.position.set(0,1.78,-0.10);

@@ -11,6 +11,7 @@ import { hoofPlant } from './hoof-plant.js';
 import { bindShoulderSkin } from './shoulder-skin.js';
 import { shapeForelegs } from './foreleg-shape.js';
 import { flexMuscles, muscleShapes } from './stride-muscles.js';
+import { windSilks } from './silks.js';
 import { coatSurface, coatTone, coatFringe } from './coat.js';
 
 const SCALE = 0.444;
@@ -224,6 +225,7 @@ export function makeAyanHorse(spec) {
     walkAction.enabled = walking;
     mixer.setTime(lead?.time ?? phase);
     flexMuscles(body.morphTargetInfluences, phase, weight, short, walking, lead);
+    windSilks(rider.mesh, phase, walking ? 0.1 : weight * (1-0.7*short));
     placeRider(phase, weight, short, walking);
     if (lead) waist.rotation.z *= lateralBalance(lead.kind,lead.time);
     // The boots stay in the irons as the shoulders turn into the running line.
@@ -271,5 +273,9 @@ export function makeAyanHorse(spec) {
   function nosePosition(target) {
     return mount.localToWorld(target.copy(noseTip));
   }
-  return { group, setCoat, nosePosition, update, walk, waitAt, restNose, seek, seekDistance, hoofPosition, get noseLead() { return noseLead; } };
+  // followMouth restores the pose-relative head orientation on every seek.
+  function glance(yaw) {
+    rider.head.rotateY(yaw);
+  }
+  return { group, setCoat, nosePosition, glance, update, walk, waitAt, restNose, seek, seekDistance, hoofPosition, get noseLead() { return noseLead; } };
 }

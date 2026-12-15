@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { courseVisibility } from './course-visibility.js';
 import { addCourseDetail, railFinish, turfShader } from './course-detail.js';
+import { addSpectators } from "./spectators.js";
 import { laneX } from './data.js';
 import { bayOval, coursePoint, raceOval, RAIL_OFFSET, studioOval } from './course.js';
 import { LENGTH } from './race.js';
@@ -628,6 +629,7 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   }
   align(gateFrame, 0);
   const track = ovalTurf(oval);
+  const cheer = onRaceCourse ? addSpectators(group, oval) : null;
   const travel = { value: new THREE.Vector2() }, shutter = { value: 0 };
   if (!software) {
     turfShader(floor.material, travel);
@@ -667,7 +669,7 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
     track.material.color.set(wet ? '#bfd0d1' : '#f2f6ff');
   }
   setWet(false);
-  return { group, update, setWet, setLens,
+  return { group, update, setWet, setLens, cheer,
     prepareVisibility: () => courseVisibility(group,[grass,secondGrass],new Set([floor,track,...mountains.children])),
     ready: Promise.all([grassReady, addOaks(treeGroups), addVenue(group, gateFrame, oval),
     onRaceCourse && addCourseDetail(group, oval, paradeGroup, shutter),
