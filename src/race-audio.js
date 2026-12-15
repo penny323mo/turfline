@@ -1,5 +1,5 @@
 import { distance, snapshotAt, stopDistance } from "./race.js";
-import { crowdLevel, grandstand } from "./grandstand.js";
+import { crowdLevel, grandstand, rainfall } from "./grandstand.js";
 import { racingDistance } from "./racing-line.js";
 import { rightLead } from "./gallop-lead.js";
 import { raceStride, stanceStarts } from "./stride.js";
@@ -75,7 +75,7 @@ function turfImpact(ctx, hoof, variant) {
 }
 
 export function raceAudio(onState) {
-  let ctx, buffers, crowd, score, music = false, effects = false, schedule = null;
+  let ctx, buffers, crowd, rain, score, music = false, effects = false, schedule = null;
   const voices = new Set();
 
   function play(source, gain, when, duration) {
@@ -109,6 +109,7 @@ export function raceAudio(onState) {
   function resetEffects() {
     resetHooves();
     crowd?.stop();
+    rain?.stop();
   }
 
   function strike(event, number, when, strength) {
@@ -153,6 +154,7 @@ export function raceAudio(onState) {
       if (playEffects) {
         buffers ??= stanceStarts.map((_, hoof) => [0, 1, 2].map(variant => turfImpact(ctx, hoof, variant)));
         crowd ??= grandstand(ctx);
+        rain ??= rainfall(ctx);
         crowd.prepare();
       }
       music = playMusic;
@@ -174,13 +176,17 @@ export function raceAudio(onState) {
       const now = ctx.currentTime;
       const cut = !schedule || schedule.race !== race.number || schedule.replay !== replay || schedule.rate !== rate;
       const drift = schedule ? Math.abs(t - (schedule.t + (now - schedule.now) * rate)) : 0;
-      if (cut || drift > 0.4 * rate) crowd.stop();
+      if (cut || drift > 0.4 * rate) {
+        crowd.stop();
+        rain.stop();
+      }
       if (cut || schedule.runner !== runner || drift > 0.045 * rate) {
         if (schedule) resetHooves();
         schedule = { race: race.number, runner, replay, rate, t, now, until: t };
       }
       const finish = race.plan[live.order[0]].finish;
       crowd.mix(stride ? 0 : duck * crowdLevel(live, finish), t);
+      rain.mix(!stride && race.surface === "wet" ? duck * .105 : 0, t);
       // The output clock corresponds to the frame being heard. An output
       // timestamp can be absent during startup or on a suspended device.
       const stamp = ctx.getOutputTimestamp?.();

@@ -11,8 +11,9 @@ export function crowdLevel(frame, winnerTime) {
   return (ambience + approach * (0.16 + 0.34 * contest)) * release;
 }
 
-export function grandstand(ctx) {
-  let buffer, loading, voice;
+// Crowd recordings and rain share a clock, fade envelope and pause behaviour.
+function ambience(ctx, load) {
+  let voice;
   function stop() {
     if (!voice) return;
     const now = ctx.currentTime;
@@ -22,15 +23,9 @@ export function grandstand(ctx) {
     voice = null;
   }
   return {
-    prepare() {
-      if (buffer || loading) return;
-      loading = fetch("./audio/grandstand.mp3").then(async response => {
-        if (!response.ok) throw Error("Crowd recording unavailable");
-        buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-      }).catch(() => {}).finally(() => { loading = null; });
-    },
     mix(level, raceTime) {
-      if (!buffer || level <= 0) { stop(); return; }
+      const buffer = level > 0 && load();
+      if (!buffer) { stop(); return; }
       const now = ctx.currentTime;
       if (!voice) {
         const source = ctx.createBufferSource(), gain = ctx.createGain();
@@ -46,4 +41,42 @@ export function grandstand(ctx) {
     },
     stop,
   };
+}
+
+export function grandstand(ctx) {
+  let buffer, loading;
+  return {
+    ...ambience(ctx, () => buffer),
+    prepare() {
+      if (buffer || loading) return;
+      loading = fetch("./audio/grandstand.mp3").then(async response => {
+        if (!response.ok) throw Error("Crowd recording unavailable");
+        buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      }).catch(() => {}).finally(() => { loading = null; });
+    },
+  };
+}
+
+export function rainfall(ctx) {
+  let sample;
+  return ambience(ctx, () => {
+    if (sample) return sample;
+    // Diffuse hiss under short, randomly spaced splashes. Generate once on
+    // the first wet race and keep it on the effects channel.
+    const rate = ctx.sampleRate;
+    sample = ctx.createBuffer(1, rate * 4, rate);
+    const data = sample.getChannelData(0);
+    let seed = 607, low = 0, high = 0, splash = 0;
+    const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const smooth = hz => 1 - Math.exp(-2 * Math.PI * hz / rate);
+    const bass = smooth(380), treble = smooth(5400), decay = Math.exp(-1 / (.011 * rate));
+    for (let i = 0; i < data.length; i++) {
+      const noise = 2 * rand() - 1;
+      low += bass * (noise - low);
+      high += treble * (noise - high);
+      splash = rand() < 36 / rate ? rand() : splash * decay;
+      data[i] = (high - low) * (.34 + splash * .58);
+    }
+    return sample;
+  });
 }

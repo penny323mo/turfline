@@ -28,6 +28,8 @@ const now = Date.now();
 function observe(page) {
   page.on("pageerror", (e) => faults.push(e.message));
   page.on("console", (m) => {
+    if (m.type() === "error" && /THREE.WebGLProgram: Shader Error|GL_INVALID_OPERATION/.test(m.text()))
+      faults.push(m.text().slice(0, 300));
     if (m.text().includes("3D rendering unavailable")) console.error(m.text());
   });
   page.on("response", (r) => {
@@ -145,6 +147,13 @@ try {
   }));
   await waitText(page, "#subject-label", "亮相圈");
   await waitText(page, "#start", "不投注開跑　▶");
+  const light = page.locator("#race-light");
+  const surface = await page.locator("#ground-label").textContent();
+  for (const mode of ["dusk", "night", "auto"]) {
+    await light.selectOption(mode);
+    assert.equal(await page.locator("#light-picker").getAttribute("data-light"), mode === "auto" ? "day" : mode);
+    assert.equal(await page.locator("#ground-label").textContent(), surface);
+  }
   await page.locator("#compare-horses").click();
   assert.equal(await page.locator(".rating-bars strong").count(), 8);
   assert.equal(await page.locator(".position-chart").count(), 0);
@@ -233,6 +242,7 @@ try {
     });
   await peer.goto(base);
   await ready(peer, dual ? "3d" : "2d");
+  assert.equal(await peer.locator("#race-light").isVisible(), dual);
   if (dual) {
     assert.equal(horseRequests, 2, "Recover from one dropped horse model request in 3D");
     assert.equal(treeRequests, 2, "Retry the tree model once, then keep racing in 3D");

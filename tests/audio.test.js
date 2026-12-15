@@ -99,8 +99,9 @@ test("a long device output queue keeps four distinct hits and cancels pending hi
   }
   assert.ok(hits.length > 18);
   const expected = hoofContacts(game.race.plan[2], 3, 30.32, 32.46);
-  assert.equal(hits.length, expected.length);
-  hits.forEach((hit, i) => assert.ok(Math.abs(hit.when + 0.32 + 29 - expected[i].time) < 0.0003));
+  const strikes = hits.filter(hit => !hit.loop);
+  assert.equal(strikes.length, expected.length);
+  strikes.forEach((hit, i) => assert.ok(Math.abs(hit.when + 0.32 + 29 - expected[i].time) < 0.0003));
   audio.step(game.race, 2, 31.9, 0, 65, true);
   assert.ok(hits.every(hit => hit.stopped));
 });
@@ -162,4 +163,34 @@ test("replay pause and stride analysis silence the score, even if effects are of
   assert.ok(hits.every(hit => hit.stopped));
   replay(1);
   assert.ok(hits.some(hit => !hit.stopped));
+});
+
+test("wet ambience follows the effects switch, commentary, replay pause and stride study", async t => {
+  const { hits, buses } = audioHarness(t);
+  const game = newGame(() => .43, 3, 1200, { surface: "wet" });
+  start(game, 0, () => .43);
+  const audio = raceAudio();
+  await audio.setChannels(false, true);
+  const update = (rate, duck = 1, stride = false) =>
+    audio.step(game.race, 1, 15, rate, 60, true, undefined, duck, stride);
+  update(1);
+  const loops = () => hits.filter(hit => hit.loop && !hit.stopped);
+  assert.equal(loops().length, 1);
+  const voice = loops()[0], bus = buses[hits.indexOf(voice)], gain = bus.target;
+  assert.ok(voice.buffer.getChannelData(0).some(v => Math.abs(v) > .05));
+  update(1, .35);
+  assert.equal(bus.target, gain * .35);
+  assert.deepEqual(loops(), [voice]);
+  update(0);
+  assert.equal(loops().length, 0);
+  update(.25, 1, true);
+  assert.equal(loops().length, 0);
+  update(1);
+  assert.equal(loops()[0].buffer, voice.buffer);
+  await audio.setChannels(false, false);
+  assert.equal(loops().length, 0);
+  await audio.setChannels(false, true);
+  delete game.race.surface;
+  update(1);
+  assert.equal(loops().length, 0);
 });

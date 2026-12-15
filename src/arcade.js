@@ -3,6 +3,7 @@ import { fieldOf, runnerId, startsFor } from "./roster.js";
 import { dayScore, seasonComplete } from "./season.js";
 import { mountSeason } from "./season-ui.js";
 import { mountPodiumSlip, mountPodiumWatch, podiumVerdict, replaceRunner } from "./podium-ui.js";
+import { lightForRace, lightNames } from "./race-light.js";
 import { version } from "../package.json";
 import { courseLength, courseOval, courseStart } from "./course.js";
 import { cameraShot, chaseRival, liveCameras, raceShot, readView, saveView, straightBattle } from "./broadcast.js";
@@ -188,6 +189,21 @@ let game = season ? newSeasonGame() : match ? newMatch(match) : budget ? newBudg
   straightLock = null,
   replay = null,
   previousView = null;
+const lightPicker = $("race-light");
+try {
+  const saved = sessionStorage.getItem("turfline.light");
+  lightPicker.value = Object.hasOwn(lightNames, saved) ? saved : "auto";
+} catch { /* Storage is optional. */ }
+function showLight() {
+  const number = game.race.number;
+  lightPicker.options[0].textContent = "自動 · " + lightNames[lightForRace(number)];
+  $("light-picker").dataset.light = lightForRace(number, lightPicker.value);
+}
+lightPicker.addEventListener("change", () => {
+  try { sessionStorage.setItem("turfline.light", lightPicker.value); } catch { /* Keep the tab override. */ }
+  showLight();
+  stage?.cut();
+});
 const cameraState = {
   selected: initialView.horse,
   cam: initialView.cam,
@@ -230,6 +246,7 @@ const cameraState = {
   speed: 1,
   get field() { return horses; },
   get oval() { return courseOval(game.race); },
+  get light() { return lightForRace(game.race.number, lightPicker.value); },
   get wet() { return surfaceOf(game.race).id === "wet"; },
   get parade() { return game.race.phase === "open"; },
   get paradeTime() { return Date.now() / 1000; },
@@ -742,6 +759,7 @@ function display() {
   $("meet-name").textContent = r.name;
   $("meet-number").textContent = "R" + pad(r.number);
   $("meet-distance").textContent = distanceLabel(courseLength(r));
+  showLight();
   $("ground-label").textContent = surfaceOf(r).name;
   $("ground-label").dataset.ground = surfaceOf(r).id;
   $("parade-field").hidden = !opened || !!challenge;
@@ -1639,6 +1657,7 @@ function enableMap(err) {
   note.textContent = "2D 走位圖 · 3D 未能載入，可重新整理再試";
   $("stage").append(note);
   $("stage").dataset.render = "2d";
+  $("light-picker").hidden = true;
   $("camera-switch").hidden = true;
   $("fs-camera").disabled = true;
 }
@@ -1697,6 +1716,7 @@ async function init() {
     stageOval = courseOval(game.race);
     stage = await startStage($("race-canvas"), cameraState, () => {});
     $("stage").dataset.render = "3d";
+    $("light-picker").hidden = false;
     $("stage").dataset.venue = stageOval.id;
     const canvas = $("race-canvas");
     canvas.addEventListener("webglcontextlost", () => {

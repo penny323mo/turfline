@@ -2,6 +2,7 @@ import { courseOval, courseStart, LENGTH } from "./course.js";
 import { horses } from "./data.js";
 import { PHOTO_FPS, photoFinish } from "./photo-finish.js";
 import { distance, snapshotAt, stopDistance } from "./race.js";
+import { lightForRace } from "./race-light.js";
 import { surfaceOf } from "./turf-surface.js";
 
 const $ = id => document.getElementById(id);
@@ -16,6 +17,7 @@ const state = {
   get photoPair() { return clip.pair; },
   get finishReview() { return { other: clip.pair[1] }; },
   get oval() { return courseOval(clip.race); },
+  get light() { return lightForRace(clip.race.number); },
   get wet() { return surfaceOf(clip.race).id === "wet"; },
   courseFrame() {
     const { race } = clip, frame = snapshotAt(race, cursor);

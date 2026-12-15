@@ -50,6 +50,19 @@
               <span id="meet-day-label">翠谷馬場 · 第 1 個賽日</span>
               <span id="meet-distance">1,200 米</span>
               <span id="ground-label">好地</span>
+              <label class="light-picker" id="light-picker" hidden>
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path class="sun" d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/>
+                  <path class="sunset" d="M6 15a6 6 0 0 1 12 0M2 15h20M5 19h14M12 3v2M3 7l2 2m14 0 2-2"/>
+                  <path class="moon" d="M21 14A9 9 0 0 1 10 3a9.2 9.2 0 1 0 11 11ZM18 3v6m-3-3h6"/>
+                </svg>
+                <select id="race-light" aria-label="轉播光線">
+                  <option value="auto">自動 · 日場</option>
+                  <option value="day">日場</option>
+                  <option value="dusk">黃昏</option>
+                  <option value="night">夜場</option>
+                </select>
+              </label>
             </div>
           </div>
         </div>

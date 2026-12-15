@@ -4,10 +4,11 @@ import { loadAyanHorse, makeAyanHorse } from "./horse-ayan.js";
 import { horses, duration, laneX } from "./data.js";
 import { raceShot, chaseRival, fieldCamera, tracksideSide, trackingLens, railCameraHeight } from "./broadcast.js";
 import { predictionView } from "./prediction-view.js";
-import { bayOval, bendLean, coursePoint, LENGTH, raceOval, RAIL_OFFSET } from "./course.js";
+import { bendLean, coursePoint, LENGTH, raceOval, RAIL_OFFSET } from "./course.js";
 import { linePose, racingDistance } from "./racing-line.js";
 import { groundContact } from "./ground-contact.js";
 import { rivalGlance } from "./jockey.js";
+import { raceLighting, raceRain } from "./atmosphere.js";
 import { turfKick } from "./turf-kick.js";
 
 import { paradePoint, ringCentre } from "./parade.js";
@@ -97,8 +98,8 @@ export async function startStage(canvas, state, refresh) {
   sun.shadow.radius = 2.4;
   scene.add(hemi, sun, sun.target);
   // Soft sky bounce models the unlit flank as horses turn through the bend.
-  if (!software) {
-    const bounce = new THREE.DirectionalLight(0xb3d6ff, 0.68);
+  const bounce = software ? null : new THREE.DirectionalLight(0xb3d6ff, 0.68);
+  if (bounce) {
     bounce.position.set(22, 7, -12);
     scene.add(bounce);
   }
@@ -109,17 +110,13 @@ export async function startStage(canvas, state, refresh) {
       texture.mapping = THREE.EquirectangularReflectionMapping;
       scene.background = texture;
       if (!software) scene.environment = texture;
-      scene.environmentIntensity = 0.31;
-      scene.backgroundIntensity = 1.04;
       scene.backgroundRotation.y = 1.2;
       scene.environmentRotation.y = 1.2;
     });
   let [scenery] = await Promise.all([initialLandscape, sky, loadAyanHorse()]);
-  function showLandscape() {
-    scene.add(scenery.land.group);
-    scene.fog.color.set(oval === bayOval ? '#a0bbc5' : '#d0c5b3');
-  }
-  showLandscape();
+  const lighting = raceLighting(scene, hemi, sun, bounce);
+  const rain = onRaceCourse ? raceRain(scene, software) : null;
+  scene.add(scenery.land.group);
   let actors = (state.field ?? horses).map(makeAyanHorse);
   const loadedActors = new Map([[makeAyanHorse, actors]]);
   const adjustDetail = software ? await import("./horse-detail.js")
@@ -302,7 +299,8 @@ export async function startStage(canvas, state, refresh) {
       for (let i=0; i<actors.length; i++)
         actors[i].glance?.(rivalGlance(race,runnerPositions,i,field[i].angle));
     }
-    kick?.(state.studyMode || crossing || photoPair || freeze ? null : race, field, runnerPositions, state.wet);
+    const judging = state.studyMode || crossing || photoPair || freeze;
+    kick?.(judging ? null : race, field, runnerPositions, state.wet);
     const cameraDistance = rival !== undefined ? (z + race.ds[rival]) / 2
       : shot === "pack" && race ? (Math.min(...race.ds) + Math.max(...race.ds)) / 2 : z;
     const axis = parade ? (shot === "pack" ? ringCentre : paradePoint(state.selected,paradeTime)) : onRaceCourse ? coursePoint(cameraDistance, 0, oval) : { x: 0, z: cameraDistance, heading: 0 };
@@ -444,13 +442,12 @@ export async function startStage(canvas, state, refresh) {
       look.copy(focus).add(new THREE.Vector3(0.35, 1.12, -0.25));
       fov = 11.8;
     }
+    const wet = !!state.wet, light = state.light ?? "day";
+    const sunOffset = lighting(light, wet, oval);
+    if (wet && !judging) fogDensity *= 1.48;
     scene.fog.density = fogDensity;
-    const wet = !!state.wet;
-    scenery.land.setWet(wet);
+    scenery.land.setConditions(wet, light);
     scenery.land.cheer?.(race);
-    sun.intensity = wet ? 2.05 : 3.35;
-    sun.color.setHex(wet ? 0xe0ecff : 0xffe1b4);
-    scene.backgroundIntensity = wet ? 0.71 : 0.92;
     scenery.land.update(parade ? ringCentre.z : venue ? venue.target[2] : z,
       race?.t ?? 0, !groupShot, parade ? ringCentre : null, start);
     const a = cut ? 1 : 1 - Math.exp(-15 * Math.max(dt, 1 / 60));
@@ -563,7 +560,10 @@ export async function startStage(canvas, state, refresh) {
         shadowVisible[i] = inPhoto && view.intersectsSphere(mountedBounds);
       }
     }
-    sun.position.set(aim.x - 20, 20, aim.z + 29);
+    const rainTime = wet && !judging ? (parade ? paradeTime : race?.t) : null;
+    rain?.(rainTime, aim, camera.position.y, axis.heading,
+      shot === "line" || parade ? 0 : race?.speeds[state.selected] ?? 0);
+    sun.position.copy(aim).add(sunOffset);
     sun.target.position.copy(aim);
     let focusTag;
     if (trackingMark) {
@@ -652,7 +652,7 @@ export async function startStage(canvas, state, refresh) {
       scene.remove(scenery.land.group);
       scenery = view;
       oval = next;
-      showLandscape();
+      scene.add(scenery.land.group);
       cut = true;
     },
     stop: () => renderer.setAnimationLoop(null),

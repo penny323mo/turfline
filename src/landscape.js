@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { courseVisibility } from './course-visibility.js';
-import { addCourseDetail, railFinish, turfShader } from './course-detail.js';
+import { addCourseDetail, floodlights, railFinish, turfShader } from './course-detail.js';
 import { addSpectators } from "./spectators.js";
 import { laneX } from './data.js';
 import { bayOval, coursePoint, raceOval, RAIL_OFFSET, studioOval } from './course.js';
@@ -631,9 +631,14 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   const track = ovalTurf(oval);
   const cheer = onRaceCourse ? addSpectators(group, oval) : null;
   const travel = { value: new THREE.Vector2() }, shutter = { value: 0 };
-  if (!software) {
-    turfShader(floor.material, travel);
-    turfShader(track.material, travel);
+  // x = dusk, y = floodlights, z = wet. Share one uniform across both
+  // layers of turf and all backdrop sheets, even when the venue is cached.
+  const conditions = { value: new THREE.Vector3() };
+  const lights = onRaceCourse ? floodlights(oval, conditions) : null;
+  if (lights) group.add(lights);
+  if (!software || onRaceCourse) {
+    turfShader(floor.material, travel, conditions, oval);
+    turfShader(track.material, travel, conditions, oval);
   }
   function setLens(heading, speed) {
     shutter.value = software ? 0 : Math.min(1.2, speed / 17);
@@ -661,17 +666,20 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
     align(secondGrass, 64 + 128 * Math.round((playerZ - 64) / 128));
   }
   update();
-  let wet;
-  function setWet(value) {
-    if (wet === value) return;
-    wet = value;
+  let lastWet, lastLight;
+  function setConditions(wet, light) {
+    if (lastWet === wet && lastLight === light) return;
+    lastWet = wet;
+    lastLight = light;
+    conditions.value.set(Number(light === "dusk"), Number(light === "night"), Number(wet));
+    if (lights) lights.visible = light !== "day";
     floor.material.color.set(wet ? (oval === bayOval ? '#7da4b3' : '#88aaae') : oval === bayOval ? '#90b8c9' : '#9fbcaf');
     track.material.color.set(wet ? '#bfd0d1' : '#f2f6ff');
   }
-  setWet(false);
-  return { group, update, setWet, setLens, cheer,
+  setConditions(false, "day");
+  return { group, update, setConditions, setLens, cheer,
     prepareVisibility: () => courseVisibility(group,[grass,secondGrass],new Set([floor,track,...mountains.children])),
     ready: Promise.all([grassReady, addOaks(treeGroups), addVenue(group, gateFrame, oval),
-    onRaceCourse && addCourseDetail(group, oval, paradeGroup, shutter),
+    onRaceCourse && addCourseDetail(group, oval, paradeGroup, shutter, conditions),
     loadVenueFile('starting-stalls').then(({ scene }) => { setGates = attachStartingStalls(gateFrame, scene); })]) };
 }
