@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { raceLighting, raceRain } from "../src/atmosphere.js";
 import { lightForRace } from "../src/race-light.js";
-import { bayOval, raceOval } from "../src/course.js";
+import { treeLine } from "../src/course-detail.js";
+import { bayOval, raceOval, RAIL_OFFSET } from "../src/course.js";
 
 test("automatic light repeats every meet and manual views never depend on surface", () => {
   const day = ["day", "day", "dusk", "dusk", "night", "night"];
@@ -61,5 +62,22 @@ test("rain rewinds with the clock, stays in the scene and clears in high and jud
     assert.equal(sample(1, 60)[0], false);
     assert.deepEqual(sample(51.375), first);
     assert.deepEqual(sample(1750000051.375), first);
+  }
+});
+
+test("each tree line follows its bend clear of the rail and mirrors only the foliage texture", () => {
+  for (const oval of [raceOval, bayOval]) {
+    const centre = (oval.bendEntry + oval.near) / 2;
+    for (const offset of [-19, 23]) {
+      const { position, uv } = treeLine(centre, offset, 10, false, oval).attributes;
+      const mirrored = treeLine(centre, offset, 10, true, oval).attributes;
+      assert.deepEqual(position.array, mirrored.position.array);
+      for (let i = 0; i < position.count; i++) {
+        const radius = Math.hypot(position.getX(i) - oval.radius, position.getZ(i) - oval.near);
+        assert.ok(Math.sign(offset) * (radius - oval.radius) > RAIL_OFFSET + 4);
+        assert.ok(Math.abs(uv.getX(i) + mirrored.uv.getX(i) - 1) < 1e-6);
+        assert.ok(uv.getY(i) > .038 && uv.getY(i) < .44);
+      }
+    }
   }
 });

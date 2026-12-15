@@ -590,19 +590,24 @@ function bayWaterfront() {
   const map = new THREE.CanvasTexture(face);
   map.colorSpace = THREE.SRGBColorSpace;
   const plaque = new THREE.PlaneGeometry(8.4, 2.1);
-  const ink = new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide });
+  const ink = new THREE.MeshLambertMaterial({ map });
   const stand = new THREE.MeshLambertMaterial({ color: '#839d9e' });
   for (const d of [440, 792, 1130]) {
     const pt = coursePoint(d, -14.5, bayOval), sign = new THREE.Group();
     sign.position.set(-pt.x, 0, pt.z);
-    sign.rotation.y = Math.PI / 2 - pt.heading;
-    const board = new THREE.Mesh(plaque, ink);
-    board.position.y = 2;
-    board.scale.x = -1;
-    sign.add(board);
+    // The waterfront is inside the bend. Give both approaches an outward
+    // printed face, with the supports sandwiched between them.
+    sign.rotation.y = -Math.PI / 2 - pt.heading;
+    for (const side of [-1, 1]) {
+      const board = new THREE.Mesh(plaque, ink);
+      board.position.set(0, 2, side * 0.08);
+      board.rotation.y = side > 0 ? 0 : Math.PI;
+      board.scale.x = -1;
+      sign.add(board);
+    }
     for (const x of [-3.2, 3.2]) {
       const post = new THREE.Mesh(BOX, stand);
-      post.position.set(x, 1, -0.06);
+      post.position.set(x, 1, 0);
       post.scale.set(0.13, 2, 0.13);
       sign.add(post);
     }

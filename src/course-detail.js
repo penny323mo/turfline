@@ -1,6 +1,25 @@
 import * as THREE from "three";
 import { coursePoint, LENGTH } from "./course.js";
 
+// Bend the tree line along the same station coordinates as the rails.
+// Ripple its lower edge towards the ground to avoid a straight cut at the verge.
+export function treeLine(d, offset, height, mirror, oval) {
+  const plane = new THREE.PlaneGeometry(1, 1, 48, 6);
+  const { position, uv } = plane.attributes;
+  const side = Math.sign(offset);
+  for (let i = 0; i < position.count; i++) {
+    const u = uv.getX(i), v = uv.getY(i);
+    const station = d - side * (u - .5) * 52;
+    const ripple = Math.sin(station * .79) + .55 * Math.sin(station * 2.4);
+    const skirt = Math.max(0, 1 - 4 * v);
+    const depth = Math.abs(offset) + .68 * ripple - skirt * (1.3 + .6 * ripple);
+    const pt = coursePoint(station, side * depth, oval);
+    position.setXYZ(i, -pt.x, v * (height + ripple * .36) - .45, pt.z);
+    uv.setXY(i, mirror ? 1 - u : u, (40 + 409 * v) / 1024);
+  }
+  return plane;
+}
+
 let artwork;
 // The distant seating and canopy sit on separate planes. Even on a low tracking
 // shot the rail, apron, lower rows, upper deck and tree line move at different speeds.
@@ -38,6 +57,11 @@ export async function addCourseDetail(group, oval, ring, shutter, conditions) {
       if (vMapUv.y > .5) {
         float window = smoothstep(.25, .75, dot(texel.rgb, vec3(.26, .60, .14)));
         colour += (night + .28 * dusk) * (texel.rgb * .27 + window * vec3(.73, .52, .28));
+      } else {
+        float foot = 1. - smoothstep(.055, .135, vMapUv.y);
+        colour *= 1. - foot * .58;
+        float edge = min(vMapUv.x, 1. - vMapUv.x);
+        texel.a *= smoothstep(.0, .04, edge + min(.025, texel.g * .17));
       }
       diffuseColor *= vec4(colour, texel.a);
     `);
@@ -60,11 +84,10 @@ export async function addCourseDetail(group, oval, ring, shutter, conditions) {
     const d = i * 44;
     for (const side of [-1, 1]) {
       const home = side === 1 && d > LENGTH - 360;
-      // Neighbouring sheets overlap. Stagger their depths so the long lens
-      // never resolves two different tree crowns at the same depth.
+      // Stagger overlapping crowns so they never share the same depth.
       const depth = (home ? 46 : side > 0 ? 23 : 19) + (i % 2 ? 1.4 : 0);
       const height = (home ? 16 : 10.3) + 1.7 * Math.sin(i * 9.1 + side);
-      section(d, side * depth, foliage, (i % 2 ? -1 : 1) * (side < 0 ? 55 : 65), -0.45, height);
+      group.add(new THREE.Mesh(treeLine(d, side * depth, height, i % 2, oval), material));
     }
   }
   for (let d = LENGTH - 310; d < LENGTH + 105; d += 75) {
@@ -106,6 +129,11 @@ export function turfShader(material, travel, conditions, oval) {
       vec2 arc = vec2(ground.x - bend.x, bend.y - ground.y);
       float station = arc.y > 0. ? bend.y - bend.x * atan(arc.y, -arc.x)
         : arc.x > 0. ? 2. * bend.y - 3.141593 * bend.x - ground.y : ground.y;
+      // Shade the verge directly under the inner tree line. This is outside
+      // the running rail, including through the transition into the bend.
+      float inside = bend.x - (arc.y > 0. ? length(arc) : abs(arc.x));
+      float underTrees = smoothstep(13.5, 18., inside + broad.g) * (1. - smoothstep(20., 25., inside));
+      blades *= 1. - .61 * underTrees;
       float pool = .5 + .5 * cos((station + 4.) * .3141593);
       blades *= mix(vec3(1.), vec3(.40, .62, .78) * (.65 + .64 * pool), night);
       diffuseColor.rgb *= blades * growth;
@@ -118,7 +146,7 @@ export function turfShader(material, travel, conditions, oval) {
         float sheen = (.002 + .063 * tips * tips) * (.16 + patchiness + 1.9 * glints);
         vec3 skyTint = mix(vec3(.38, .63, .77), vec3(.96, .50, .26), dusk);
         skyTint = mix(skyTint, vec3(.35, .62, .93) * (.23 + pool * pool * 1.7), night);
-        outgoingLight += skyTint * sheen;
+        outgoingLight += skyTint * sheen * (1. - underTrees);
       }
       #include <opaque_fragment>
     `);
