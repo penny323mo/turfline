@@ -138,6 +138,7 @@
             <span id="rival-mark" hidden aria-hidden="true"></span>
             <span id="finish-guide" hidden aria-hidden="true"></span>
             <span id="finish-nose" hidden aria-hidden="true"></span>
+            <span id="rival-nose" hidden aria-hidden="true"></span>
             <span id="hoof-mark" hidden aria-hidden="true"></span>
             <div class="fs-tools">
               <label
@@ -177,6 +178,15 @@
               </div>
               <button id="follow-ticket" type="button" hidden></button>
             </div>
+            <section id="battle-review" aria-label="交鋒重溫" hidden>
+              <div class="battle-pair">
+                <select id="battle-a" aria-label="重溫焦點馬"></select>
+                <i>VS</i>
+                <select id="battle-b" aria-label="重溫對手"></select>
+              </div>
+              <p id="battle-summary"></p>
+              <button id="review-battle" type="button"><span aria-hidden="true">▶</span> 交鋒重溫</button>
+            </section>
           </div>
           <section id="podium-watch" aria-label="三甲注單追蹤" hidden>
             <div class="podium-status">
@@ -266,13 +276,23 @@
           </div>
           <button id="duel-strip" type="button" hidden aria-haspopup="dialog"></button>
           <div class="replay-deck" id="replay-deck" aria-label="賽事重播控制" hidden>
-            <div class="replay-clock"><select id="replay-scope" aria-label="重播片段"><option value="finish">終點慢鏡</option><option value="moment">分段精華</option><option value="pick" hidden disabled>揀馬回看</option><option value="duel" hidden disabled>衝線單挑</option><option value="relay" hidden disabled>接力重播</option><option value="full">全場重播</option><option value="stride">步姿慢鏡</option><option value="pullup">過線收步</option></select><output id="replay-time"></output></div>
-            <input id="replay-scrub" type="range" step="0.01" aria-label="重播賽事時間" />
+            <div class="replay-clock"><select id="replay-scope" aria-label="重播片段"><option value="finish">終點慢鏡</option><option value="battle">交鋒重溫</option><option value="moment">分段精華</option><option value="pick" hidden disabled>揀馬回看</option><option value="duel" hidden disabled>衝線單挑</option><option value="relay" hidden disabled>接力重播</option><option value="full">全場重播</option><option value="stride">步姿慢鏡</option><option value="pullup">過線收步</option></select><output id="replay-time"></output></div>
+            <div class="replay-timeline">
+              <svg id="battle-chart" viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true" hidden>
+                <path d="M0 18H100" stroke="#809091" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"></path>
+                <polyline id="review-trace" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"></polyline>
+                <line id="review-event" y1="1" y2="35" stroke="#fed18a" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"></line>
+                <line id="review-cursor" y1="1" y2="35" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"></line>
+              </svg>
+              <input id="replay-scrub" type="range" step="0.01" aria-label="重播賽事時間" />
+            </div>
             <div class="replay-keys">
               <button type="button" id="replay-play">暫停</button>
               <select id="moment-picker" aria-label="選擇分段精華" hidden></select>
               <select id="replay-rate" aria-label="重播速度"><option value="0.25">0.25×</option><option value="0.5" selected>0.5×</option><option value="1">1×</option></select>
               <button type="button" id="replay-line">頭馬壓線</button>
+              <button type="button" id="freeze-battle" hidden>定格反超</button>
+              <button type="button" id="battle-post" hidden>壓線</button>
               <select id="crossing-rank" aria-label="選擇過線名次" hidden></select>
               <select id="replay-change" aria-label="跳至焦點馬換腳" hidden><option value="">睇換腳</option><option value="0">入彎換腳</option><option value="1">出彎換腳</option></select>
               <button type="button" id="previous-hoof" aria-label="焦點馬上一蹄着地" hidden>上一蹄</button>

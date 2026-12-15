@@ -164,6 +164,7 @@ export async function startStage(canvas, state, refresh) {
   const hoofMark = document.getElementById("hoof-mark"), solePoint = new THREE.Vector3();
   const replayDeck = document.getElementById("replay-deck"), orderStrip = document.getElementById("order-strip");
   const finishNose = document.getElementById("finish-nose"), finishGuide = document.getElementById("finish-guide");
+  const rivalNose = document.getElementById("rival-nose");
   const nosePoint = new THREE.Vector3();
   const trackingMark = document.getElementById("tracking-mark"), rivalMark = document.getElementById("rival-mark");
   const markerPoint = new THREE.Vector3();
@@ -232,7 +233,7 @@ export async function startStage(canvas, state, refresh) {
       if (runner !== undefined) state.onPick(runner);
     });
   }
-  let lastTrackSide, lastParade, lastRival;
+  let lastTrackSide, lastParade, lastRival, wasFreeze;
   function placeMarker(marker, runner) {
     if (lastShot === "duel" && !state.photoPair) {
       // Point at the jockey, so the tag doesn't float over the next lane.
@@ -264,9 +265,10 @@ export async function startStage(canvas, state, refresh) {
     lastParade = parade;
     const z = race ? race.ds[state.selected] : 10 + t * (1190 / duration);
     const shot = raceShot(state.cam, race, state.selected);
+    const freeze = shot === "duel" && state.battleFreeze;
     const rival = shot === "duel"
       ? state.ticketPartner ?? race.battle?.rival ?? chaseRival(race.order, race.order.indexOf(state.selected)) : undefined;
-    if (rival !== lastRival) cut = true;
+    if (rival !== lastRival || freeze !== wasFreeze) cut = true;
     lastRival = rival;
     const groupShot = shot === "pack" || shot === "duel";
     if (shot !== lastShot) {
@@ -288,6 +290,7 @@ export async function startStage(canvas, state, refresh) {
         onRaceCourse ? coursePoint(d, lane + sway, oval) : { x: lane + sway, z: d, heading: 0 };
       const frame = runnerFrames[i];
       if (photoPair) frame.visible = photoPair.includes(i);
+      else if (freeze || wasFreeze) frame.visible = !freeze || i === state.selected || i === rival;
       const lean = pt.lean ?? (onRaceCourse ? bendLean(d, race ? race.speeds[i] : 15.7, lane, oval) : 0);
       field[i].angle = pt.heading;
       field[i].lean = lean;
@@ -310,7 +313,8 @@ export async function startStage(canvas, state, refresh) {
       patches[i].rotation.y = pt.heading;
       patches[i].visible = frame.visible;
     }
-    kick?.(state.studyMode || crossing || photoPair ? null : race, field, runnerPositions, state.wet);
+    wasFreeze = freeze;
+    kick?.(state.studyMode || crossing || photoPair || freeze ? null : race, field, runnerPositions, state.wet);
     const cameraDistance = rival !== undefined ? (z + race.ds[rival]) / 2
       : shot === "pack" && race ? (Math.min(...race.ds) + Math.max(...race.ds)) / 2 : z;
     const axis = parade ? (shot === "pack" ? ringCentre : paradePoint(state.selected,paradeTime)) : onRaceCourse ? coursePoint(cameraDistance, 0, oval) : { x: 0, z: cameraDistance, heading: 0 };
@@ -342,6 +346,22 @@ export async function startStage(canvas, state, refresh) {
           .sub(look)
           .multiplyScalar(1.9 / camera.aspect)
           .add(look);
+    } else if (freeze) {
+      // An off-centre side view places both noses on the same vertical line
+      // at the pass. A centred view of the bodies would introduce parallax.
+      const a = runnerPositions[state.selected], b = runnerPositions[rival];
+      const spread = Math.abs(a.x - b.x);
+      const tilt = Math.min(0.72, 1.5 / Math.max(1, spread));
+      const along = Math.sqrt(1 - tilt * tilt);
+      const gap = Math.abs(z - race.ds[rival]);
+      fov = 14;
+      const reach = Math.max((3.6 + gap) / (1.32 * camera.aspect), (1.5 + spread * tilt / 2) / 0.87);
+      const radius = reach / Math.tan(THREE.MathUtils.degToRad(fov) / 2) + spread / 2 + 1;
+      look.set((a.x + b.x) / 2, 1.32, Math.max(z, race.ds[rival])).applyMatrix4(inverseFrame);
+      eye.copy(look);
+      eye.x -= along * radius;
+      eye.y += tilt * radius;
+      fogDensity = Math.min(fogDensity, 0.3 / radius);
     } else if (groupShot) {
       const indices = rival === undefined ? field.keys() : [state.selected, rival];
       for (const i of indices) {
@@ -456,7 +476,7 @@ export async function startStage(canvas, state, refresh) {
     camera.lookAt(aim);
     const speed = !race || state.staticPose || state.studyMode ? 0 : race.speeds[state.selected];
     scenery.land.setLens(axis.heading, following ? speed : 0);
-    if (shot === "line") camera.layers.disable(housingLayer);
+    if (shot === "line" || freeze) camera.layers.disable(housingLayer);
     else camera.layers.enable(housingLayer);
     let near = 0.08;
     // The long lens can sit beyond the near bank of trees. Keep the complete
@@ -489,24 +509,37 @@ export async function startStage(canvas, state, refresh) {
       camera.setViewOffset(width, height, 0, (bottomInset - topInset) / 2, width, height);
     } else if (camera.view?.enabled) camera.clearViewOffset();
     camera.updateProjectionMatrix();
+    if (freeze) {
+      camera.projectionMatrix.elements[8] -= 0.42;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    }
     camera.updateMatrixWorld();
     scenery.cull?.(camera,fogDensity,gl.drawingBufferHeight);
     const ayan = actors === loadedActors.get(makeAyanHorse);
     if (ayan) adjustDetail?.(camera,gl.drawingBufferHeight);
     if (finishGuide) {
-      finishGuide.hidden = !crossing;
-      if (crossing) {
-        const lineX = nosePoint.set(0,1.2,LENGTH).project(camera).x;
+      finishGuide.hidden = !crossing && !freeze;
+      if (!finishGuide.hidden) {
+        const lineX = freeze ? nosePoint.copy(aim).project(camera).x : nosePoint.set(0,1.2,LENGTH).project(camera).x;
         finishGuide.style.left = (lineX+1)*50 + "%";
       }
     }
     if (finishNose) {
-      finishNose.hidden = !crossing;
-      if (crossing) {
+      finishNose.hidden = !crossing && !freeze;
+      if (!finishNose.hidden) {
         runnerFrames[state.selected].updateMatrixWorld(true);
         actors[state.selected].nosePosition(nosePoint).project(camera);
         finishNose.style.left = (nosePoint.x+1)*50 + "%";
         finishNose.style.top = (1-nosePoint.y)*50 + "%";
+      }
+    }
+    if (rivalNose) {
+      rivalNose.hidden = !freeze;
+      if (freeze) {
+        runnerFrames[rival].updateMatrixWorld(true);
+        actors[rival].nosePosition(nosePoint).project(camera);
+        rivalNose.style.left = (nosePoint.x + 1) * 50 + "%";
+        rivalNose.style.top = (1 - nosePoint.y) * 50 + "%";
       }
     }
     if (hoofMark) {
@@ -526,7 +559,7 @@ export async function startStage(canvas, state, refresh) {
       view.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const [i,p] of runnerPositions.entries()) {
         mountedBounds.center.set(p.x, p.y + mountedViewBounds.height, p.z);
-        const inPhoto = !photoPair || photoPair.includes(i);
+        const inPhoto = freeze ? i === state.selected || i === rival : !photoPair || photoPair.includes(i);
         let visible = inPhoto && view.intersectsSphere(mountedBounds);
         if (visible && ayan) {
           const subject = actors[i].group;

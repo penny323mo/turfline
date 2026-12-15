@@ -4,14 +4,18 @@ import { raceMoments } from "./race-moments.js";
 
 // The playback clock only reads the sealed race plan. Each viewer can pause or
 // seek without changing the official clock, the wallet, or another tab.
-export function finishReplay(race, clock = () => performance.now() / 1000, scope = "finish", momentIndex = 0) {
+export function finishReplay(race, clock = () => performance.now() / 1000, scope = "finish", momentIndex = 0, battle) {
   const winnerTime = race.plan[race.settlement.order[0]].finish;
   const pickTime = race.latePick?.raceTime;
   if (scope === "pick" && !Number.isFinite(pickTime)) scope = "finish";
   if (scope === "duel" && !race.duel) scope = "finish";
+  if (scope === "battle" && !battle) scope = "finish";
   if (scope === "relay" && !race.relay?.results?.[momentIndex]) scope = "finish";
   let from = -GATES, to = runOutEnd(race);
-  if (scope === "relay") {
+  if (scope === "battle") {
+    from = battle.from;
+    to = battle.to;
+  } else if (scope === "relay") {
     const runner = race.relay.runners[momentIndex];
     const leg = relaySplits(race)[momentIndex];
     from = leg.starts[runner];
@@ -29,7 +33,8 @@ export function finishReplay(race, clock = () => performance.now() / 1000, scope
     to = scope === "pick" && race.latePick.kind === "bend" ? raceMoments(race)[1].time + 2
       : Math.max(...race.plan.map((runner) => runner.finish)) + 0.65;
   } else if (scope === "pullup") from = winnerTime;
-  let cursor = scope === "pick" ? pickTime : from, anchor = clock(), moving = scope !== "pick", rate = 0.5;
+  const start = scope === "battle" ? Math.max(from, battle.event - 2.5) : from;
+  let cursor = scope === "pick" ? pickTime : start, anchor = clock(), moving = scope !== "pick", rate = 0.5;
   const contacts = new Map();
   const position = () => Math.min(to, cursor + (moving ? Math.max(0, clock() - anchor) * rate : 0));
   function seek(value) {
@@ -53,7 +58,7 @@ export function finishReplay(race, clock = () => performance.now() / 1000, scope
       if (stride == null) return null;
       return runnerContacts(runner).find(hit => hit.stride === stride && hit.hoof === (index === 0 ? 2 : 3));
     },
-    raceNumber: race.number, scope, momentIndex, from, to, winnerTime, position,
+    raceNumber: race.number, scope, momentIndex, from, to, winnerTime, position, battle,
     footsteps(runner, t = position()) {
       const events = runnerContacts(runner);
       let lo = 0, hi = events.length;
@@ -75,7 +80,7 @@ export function finishReplay(race, clock = () => performance.now() / 1000, scope
       const t = position();
       if (moving && t < to) this.pauseAt(t);
       else {
-        seek(t >= to ? from : t);
+        seek(t >= to ? start : t);
         moving = true;
       }
     },

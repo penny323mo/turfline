@@ -49,6 +49,8 @@ import { openGameSave } from "./game-save.js";
 import { soundControls } from "./sound-controls.js";
 import { rightLead } from "./gallop-lead.js";
 import { finishReplay } from "./replay.js";
+import { reviewBattle } from "./battle-review.js";
+import { mountBattleReview } from "./battle-review-ui.js";
 import { checkpoints, raceMoments } from "./race-moments.js";
 import { createRaceReport } from "./race-report.js";
 import { availableMeets, meetNumber, meetRound, meetStandings, playerCard, pointsByRank, racesPerMeet, selectMeetRunner } from "./meet.js";
@@ -197,6 +199,7 @@ const cameraState = {
   },
   get ticketPartner() {
     if (straightLock) return straightLock.rival;
+    if (this.cam === "duel" && replay?.battle) return replay.battle.rival;
     if (this.watchedTicket) return this.watchedTicket.picks[1];
     const pick = game.race.duel;
     if (this.cam !== "duel" || !pick || (replay && replay.scope !== "duel")) return undefined;
@@ -214,6 +217,12 @@ const cameraState = {
     return crossing && Math.abs(replay.position()-crossing.time) < 0.000001 ? crossing : null;
   },
   get studyMode() { return replay?.scope === "stride"; },
+  get battleFreeze() {
+    const battle = replay?.battle;
+    if (!battle || this.cam !== "duel" || replay.playing) return false;
+    const t = replay.position();
+    return t === battle.event || t === battle.to;
+  },
   get studyHoof() {
     if (replay?.scope !== "stride" || replay.playing) return null;
     return replay.footsteps(this.selected).current?.hoof ?? null;
@@ -242,6 +251,10 @@ const cameraState = {
 const mapCanvas = $("race-map");
 const paintMap = createRadar(mapCanvas, runner => updateCamera(runner));
 const paintInset = createCourseInset($("course-inset"));
+const battleReview = mountBattleReview(season ? "season" : budget ? "budget" : challenge ? "challenge" : match ? "match" : "player", () => {
+  beginReplay("battle");
+  if (!$("stage").contains($("replay-deck"))) $("stage").scrollIntoView({ block: "start" });
+});
 const showLiveCommentary = createLiveCommentary((runner, pair) => {
   if (pair) followPair(pair);
   else updateCamera(runner, cameraState.cam === "pack" ? "duel" : cameraState.cam, null);
@@ -249,8 +262,10 @@ const showLiveCommentary = createLiveCommentary((runner, pair) => {
 }, (runner, rival) => {
   if (game.race.phase !== "running" || replay || runner !== cameraState.selected) return;
   if (straightLock) updateCamera(runner, straightLock.cam, null);
-  else if (cameraState.ticketPartner === undefined)
+  else if (cameraState.ticketPartner === undefined) {
+    battleReview.remember(game.race, runner, rival);
     updateCamera(runner, "duel", null, { rival, cam: cameraState.cam, race: game.race.number });
+  }
   tick();
 });
 const { audio, unlock } = soundControls(syncSound, status);
@@ -411,6 +426,16 @@ function showShot(shot) {
 function updateCamera(horse = cameraState.selected, cam = cameraState.cam,
   ticketId = horse === cameraState.selected && cam === cameraState.cam ? cameraState.ticketId : null,
   lock = null) {
+  if (replay?.battle && horse !== replay.battle.runner) {
+    const { runner, rival } = replay.battle;
+    const pair = reviewBattle(game.race, horse, horse === rival ? runner : rival);
+    const t = replay.position(), moving = replay.playing, rate = replay.rate;
+    replay = finishReplay(game.race, undefined, "battle", 0, pair);
+    replay.setRate(rate);
+    replay.pauseAt(t);
+    if (moving && t < pair.to) replay.toggle();
+    setupTimeline();
+  }
   if (horse !== cameraState.selected && replay?.scope === "stride" && !replay.playing)
     focusFootfall(horse,replay.position());
   const changed = horse !== cameraState.selected || cam !== cameraState.cam || ticketId !== cameraState.ticketId ||
@@ -764,7 +789,7 @@ function display() {
   }
   $("speed").hidden = r.phase !== "running";
   $("phase").textContent = replay
-    ? { finish: "終點重播", moment: "分段精華", pick: "揀馬回看", duel: "單挑重播", relay: "接力重播", full: "全場重播", stride: "步姿慢鏡", pullup: "過線收步" }[replay.scope]
+    ? { finish: "終點重播", battle: "交鋒重溫", moment: "分段精華", pick: "揀馬回看", duel: "單挑重播", relay: "接力重播", full: "全場重播", stride: "步姿慢鏡", pullup: "過線收步" }[replay.scope]
     : opened
     ? challenge ? "最後一彎待播" : "接受投注"
     : done
@@ -953,6 +978,9 @@ function tick() {
       $("bug-distance").textContent = count > 0 ? "準備起步" : snap.remaining ? section + "　" + format(snap.remaining) + " m" : result;
       const rank = snap.order.indexOf(cameraState.selected) + 1;
       $("bug-rank").textContent = count > 0 ? "第 " + horses[cameraState.selected].number + " 檔" : "焦點馬 第 " + rank + " 位";
+      if (cameraState.battleFreeze) {
+        $("bug-rank").textContent = snap.t === replay.to ? "兩駒壓線" : replay.battle.pass ? "反超定格" : "最接近";
+      }
       if (live) {
         const i = cameraState.selected;
         const kmh = Math.round((snap.ds[i] - distance(r.plan[i], snap.t - 0.25)) * 14.4);
@@ -1066,6 +1094,7 @@ $("ticket-list").onclick = (e) => {
   if (watch) {
     const ticket = game.race.tickets[Number(watch.dataset.watchPair)];
     if (game.race.settlement && !replay) beginReplay();
+    if (replay?.battle) playScope("finish");
     followPair(ticket);
     $("stage").focus({ preventScroll: true });
     $("stage").scrollIntoView({ block: "nearest" });
@@ -1174,6 +1203,8 @@ $("fs-camera").onchange = (e) =>
   updateCamera(cameraState.selected, e.target.value, null);
 function showReplayControls() {
   const available = ready && game.race.phase === "settled";
+  const rival = cameraState.ticketPartner;
+  battleReview.show(game.race, ready, replay, rival === undefined ? null : [cameraState.selected, rival]);
   const pickAvailable = available && Number.isFinite(game.race.latePick?.raceTime);
   const pick = $("replay-scope").querySelector('[value="pick"]');
   pick.hidden = pick.disabled = !pickAvailable;
@@ -1189,16 +1220,18 @@ function showReplayControls() {
   line.hidden = line.disabled = !replay;
 }
 function renderReplayClock(t) {
+  if (replay.battle) battleReview.draw(replay.battle, t);
   $("replay-scrub").value = t;
   const crossing = cameraState.finishReview;
-  const labelTime = crossing ? finishTime(crossing.time) : t < 0 ? "−" + time(-t) : time(t);
+  const labelTime = crossing ? finishTime(crossing.time) : replay.battle ? finishTime(t)
+    : t < 0 ? "−" + time(-t) : time(t);
   $("replay-scrub").setAttribute("aria-valuetext", labelTime);
   $("replay-time").textContent = labelTime;
   $("crossing-rank").hidden = !crossing;
-  $("replay-line").hidden = !!crossing || replay.scope === "stride" || replay.scope === "moment" || replay.to < replay.winnerTime;
+  $("replay-line").hidden = !!crossing || !!replay.battle || replay.scope === "stride" || replay.scope === "moment" || replay.to < replay.winnerTime;
   if (crossing) $("crossing-rank").value = String(cameraState.selected);
   if (replay.scope !== "stride")
-    $("subject-label").textContent = crossing ? "終點判讀" : replay.scope === "moment"
+    $("subject-label").textContent = crossing ? "終點判讀" : replay.battle ? "交鋒重溫" : replay.scope === "moment"
       ? checkpoints[replay.momentIndex].label : replay.scope === "pick" ? "揀馬回看"
         : replay.scope === "duel" ? "衝線單挑" : replay.scope === "relay" ? relayNames[replay.momentIndex] : "RACE REPLAY";
   if (replay.scope === "stride") {
@@ -1226,10 +1259,15 @@ function focusFootfall(runner,t) {
   const nearest = current ?? (!previous || (next && next.time-t < t-previous.time) ? next : previous);
   replay.pauseAt(nearest?.time ?? t);
 }
+function setupTimeline() {
+  $("replay-scrub").min = replay.from;
+  $("replay-scrub").max = replay.to;
+  battleReview.prepare(replay.battle);
+}
 function playScope(scope, first = false, momentIndex = 0) {
   const gait = scope === "stride", t = replay?.position() ?? 0;
   const rate = gait ? 0.25 : replay?.rate ?? 0.5;
-  replay = finishReplay(game.race, undefined, scope, momentIndex);
+  replay = finishReplay(game.race, undefined, scope, momentIndex, scope === "battle" ? battleReview.current : undefined);
   scope = replay.scope;
   replay.setRate(rate);
   $("moment-picker").hidden = scope !== "moment";
@@ -1241,12 +1279,13 @@ function playScope(scope, first = false, momentIndex = 0) {
   if (gait) $("subject-label").setAttribute("aria-live","polite");
   else $("subject-label").removeAttribute("aria-live");
   $("replay-scope").value = scope;
-  $("replay-scrub").min = replay.from;
-  $("replay-scrub").max = replay.to;
+  setupTimeline();
   $("replay-rate").value = String(replay.rate);
   const pickNote = $("replay-pick-note");
-  pickNote.hidden = scope !== "pick" && scope !== "duel" && scope !== "relay";
-  if (scope === "moment") {
+  pickNote.hidden = !replay.battle && scope !== "pick" && scope !== "duel" && scope !== "relay";
+  if (replay.battle) {
+    updateCamera(replay.battle.runner, "duel", null);
+  } else if (scope === "moment") {
     updateCamera(raceMoments(game.race)[momentIndex].leader, checkpoints[momentIndex].camera);
   } else if (scope === "duel") {
     pickNote.textContent = "你揀嘅" + duelMargin(game.race);
@@ -1325,6 +1364,13 @@ function pauseReplayAt(t) {
   stage?.cut();
   tick();
 }
+function freezeBattle(post) {
+  if (!replay?.battle) return;
+  updateCamera(replay.battle.runner, "duel", null);
+  pauseReplayAt(post ? replay.to : replay.battle.event);
+}
+$("freeze-battle").onclick = () => freezeBattle(false);
+$("battle-post").onclick = () => freezeBattle(true);
 $("replay-scrub").oninput = (e) => {
   const t = Number(e.target.value);
   pauseReplayAt(t >= replay.to - Number(e.target.step) ? replay.to : t);
@@ -1519,6 +1565,7 @@ $("rules-button").onclick = () =>
     "<li><b>三甲玩法</b><span>正賽同賽季可揀單T或三重彩。單T揀中頭三匹就得，三重彩要連次序都啱。撳上排揀位置，再撳下排換馬，已選嘅馬可以互調。開跑後撳注單馬號跟拍，✓ 代表當刻符合該格要求。</span></li>" +
     "<li><b>封盤及觀賽</b><span>確認投注後可撳注單下方嘅跟拍掣開跑。純觀賽可撳「不投注開跑」。點走位列馬號揀焦點。按 1 至 3 切換跟拍、俯視或長鏡，4 睇全場並可點馬，5 開自動導播，8 用雙駒跟拍睇焦點馬同對手。可選 2× 轉播。</span></li>" +
     "<li><b>直路追擊</b><span>最後 320 米，綠色係焦點馬，米色係對手。近四秒走勢線高過虛線代表焦點馬領先。撳「鎖定兩駒」跟住呢一對到衝線，解除後返回原本機位。鎖定唔會落注。</span></li>" +
+    "<li><b>交鋒重溫</b><span>完場後揀兩駒，重睇最後 320 米嘅反超或最近一刻。拖動走勢圖可以前後睇，綠線喺中線以上代表焦點馬領先。撳「壓線」停喺兩駒之中第一匹過線嗰刻。3D 定格會單獨顯示兩駒，圓圈標示馬鼻。</span></li>" +
     "<li><b>賽程與心水卡</b><span>六場有 1,000、1,200 同 1,400 米，途程同地況都會影響賠率。心水卡可預排本賽日未開跑嘅場次，每匹馬只可用一次。</span></li>" +
     "<li><b>兩關過關券</b><span>連續兩場揀位置。首關中咗可以兌現，亦可以帶住回報續攻，兩關都中嘅派彩加 10%。第二場直接開跑會自動兌現未續攻嘅回報。</span></li>" +
     "<li><b>分段競猜</b><span>每場可以免費估一次。跑過頭 100 米後，揀暫排第 3 至 6 位嘅馬追入前二，差距會同第 2 位比較。亦可以留到入直路揀頭馬，最後 200 米截止。用 2× 轉播時，可撳「直路轉 1×」預留揀馬時間。收起競猜面板後倒數會繼續。</span></li>" +
