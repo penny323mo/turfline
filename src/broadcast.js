@@ -57,7 +57,7 @@ export function trackingLens(d, start, oval) {
 // to the two ends, not their world positions: the near end fills more pixels.
 // On a narrow portrait screen keep the six numbered bays legible instead.
 export function gateLens(aspect, overview = false) {
-  const wide = overview ? 1 : Math.min(1, Math.max(0, (aspect - 0.78) / 0.55));
+  const wide = overview || aspect >= 1 ? 1 : Math.max(0, (aspect - .78) / .22);
   const inside = laneX(0) - 1.45, outside = laneX(horses.length - 1) + 1.45;
   const left = inside + wide * (-RAIL_OFFSET - inside);
   const right = outside + wide * (RAIL_OFFSET - outside);
@@ -73,8 +73,8 @@ export function gateLens(aspect, overview = false) {
 // Resolve the requested camera in the starting chute before it can look
 // through a partition or an adjacent horse. All coordinates are in metres
 // in the moving course frame. The selected mode and runners never change.
-export function startingLens(shot, aspect, focus, rival) {
-  if (shot === "track") return gateLens(aspect);
+export function startingLens(shot, aspect, focus, rival, fullGate = false) {
+  if (shot === "track") return gateLens(aspect, fullGate);
   if (shot === "rider") {
     const distance = Math.max(3.5, 1.76/aspect);
     return { eye:[focus-.18,2.16,distance], target:[focus,1.78,-.75], fov:29 };

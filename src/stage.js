@@ -486,8 +486,10 @@ export async function startStage(canvas, state, refresh) {
       fov = 11.8;
     }
     if (race && !judging && !venue && z - start < 18) {
-      const gate = state.fieldReplay && shot === "track" ? gateLens(camera.aspect, true)
-        : startingLens(shot, camera.aspect, focus.x, framed[rival]?.x);
+      // A side panel can leave a tall canvas even on a landscape device.
+      // Only portrait fullscreen live TV needs the closer six-stall framing.
+      const fullGate = state.fieldReplay || !canvasBox.contains(orderStrip);
+      const gate = startingLens(shot, camera.aspect, focus.x, framed[rival]?.x, fullGate);
       if (gate) {
         const hold = shot === "track" ? .8 : 3.2;
         const gateView = 1 - THREE.MathUtils.smoothstep(z-start, hold, 18);

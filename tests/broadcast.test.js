@@ -21,14 +21,14 @@ test("follow focus covers the entire pair and never softens a judgement or field
 });
 
 test("the break shows both rail ends in landscape and all six live stalls on a narrow screen", () => {
-  for (const aspect of [.36,.46,.66,.77,1.0,1.33,594/368,952/586,844/390,2.8,3.5,5]) {
+  for (const aspect of [.36,.46,.66,.77,.84,.95,1.0,326/315,600/529,1.33,594/368,952/586,844/390,2.8,3.5,5]) {
     for (const overview of [false, true]) {
       const lens = gateLens(aspect, overview);
       const camera = new PerspectiveCamera(lens.fov, aspect, .08, 2300);
       camera.position.set(...lens.eye);
       camera.lookAt(...lens.target);
       camera.updateMatrixWorld();
-      const full = overview || aspect >= 1.33;
+      const full = overview || aspect >= 1;
       const bounds = full ? [-RAIL_OFFSET, RAIL_OFFSET] : [-7.31, 5.22];
       const corners = bounds.flatMap(x => [0,3.06].flatMap(y => [-3.4,.43].map(z =>
         new Vector3(x, y, z).project(camera))));
@@ -40,6 +40,15 @@ test("the break shows both rail ends in landscape and all six live stalls on a n
       if (!overview && aspect < .78)
         assert.ok(Math.max(...corners.map(p => p.x)) - Math.min(...corners.map(p => p.x)) > 1.74);
     }
+  }
+});
+
+test("the embedded track feed frames both ends even when the ticket pane leaves a tall crop", () => {
+  for (const [w,h] of [[600,529],[326,315],[659,711],[710,848],[559,665],[390,315],[300,267]]) {
+    const aspect = w / h;
+    assert.deepEqual(startingLens("track", aspect, 0, 4, true), gateLens(aspect, true));
+    for (const shot of ["tele","rider","duel","aerial","pack"])
+      assert.deepEqual(startingLens(shot, aspect, 0, 4, true), startingLens(shot, aspect, 0, 4));
   }
 });
 
