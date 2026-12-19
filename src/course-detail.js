@@ -122,8 +122,8 @@ export function turfShader(material, travel, conditions, oval) {
       float height = abs(inverseTransformDirection(normalize(vViewPosition), viewMatrix).y);
       float tips = 1.0 - smoothstep(0.05, 0.55, height);
       float growth = clamp(0.81 + broad.g * 1.3, 0.78, 1.37);
-      vec3 blades = turf.rgb + vec3(0.24, 0.075, 0.035) * turf.g;
-      blades += tips * vec3(0.065, 0.044, 0.008) * growth;
+      vec3 blades = turf.rgb * vec3(.82,.95,1.) + vec3(.085,.053,.058) * turf.g;
+      blades += tips * vec3(.045, .044, .014) * growth;
       float dusk = conditions.x, night = conditions.y, wet = conditions.z;
       vec2 ground = vMapUv / .6;
       vec2 arc = vec2(ground.x - bend.x, bend.y - ground.y);

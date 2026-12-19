@@ -158,6 +158,30 @@ export function fieldCamera(runners, aspect, tight = false) {
   };
 }
 
+// Lower the lens along the straight. Keep enough elevation to distinguish
+// adjacent lanes, but don't spend half the frame on turf for a wide pair.
+export function duelCamera(runners, aspect, distance) {
+  const frame = fieldCamera(runners, aspect, true);
+  const [a, b] = runners;
+  const spread = Math.abs(a.x - b.x), gap = Math.abs(a.z - b.z);
+  const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x*x*(3-2*x);
+  const drive = ease((distance - LENGTH + 220) / 135) * ease((aspect - 1.18) / .38)
+    * ease((9 - gap) / 5);
+  if (!drive) return frame;
+  const pitch = .283 - .16 * drive * ease((spread - 1) / 5);
+  const side = Math.sqrt(1 - pitch*pitch);
+  const tangent = Math.tan(frame.fov * Math.PI / 360);
+  const dx = spread / 2 + .57;
+  const height = 1.29 * side + pitch * dx;
+  const width = 1.98 + gap / 2;
+  const reach = side * dx + pitch * 1.29 + Math.max(height / .95, width / (.91 * aspect)) / tangent;
+  const radius = (1 - drive) * Math.hypot(frame.eyeX - frame.x, frame.eyeY - frame.y) + drive * reach;
+  frame.y -= .18 * drive;
+  frame.eyeX = frame.x - side * radius;
+  frame.eyeY = frame.y + pitch * radius;
+  return frame;
+}
+
 // Price obstructions between the lens and the selected horse. An uninterrupted
 // shot has value, so plan a cut only when the opposite rail improves coverage.
 const coverage = new WeakMap();

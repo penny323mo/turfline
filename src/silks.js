@@ -48,7 +48,13 @@ export function silkMaterial(spec) {
     const bias = Math.abs(u-0.5);
     const seam = Math.min(bias,0.5-bias);
     const thread = ((x+2*y)%5-2)*1.5;
-    const tone = seam < 0.003 ? 0.64 : seam < 0.006 ? 1.13 : 1;
+    // The light and dark edges of a short fold sit together. Gather fabric
+    // at the waistband and inside the elbow, leaving the racing pattern clear.
+    const elbow = y >= 120;
+    const gather = elbow ? 1 - ramp(Math.abs(t - .55), .04, .24) : 1 - ramp(t, .17, .59);
+    const fold = Math.sin(53*t + 3*Math.sin(tau*u) - 4*Math.cos(tau*u));
+    const crease = 1 + gather * (.065*fold - .12*Math.max(0, -.5 - fold));
+    const tone = seam < 0.003 ? 0.64 : seam < 0.006 ? 1.13 : crease;
     const i = (y*w+x)*4;
     pixels[i] = (c>>16)*tone + thread;
     pixels[i+1] = (c>>8&255)*tone + thread;

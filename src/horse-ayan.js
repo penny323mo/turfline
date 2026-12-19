@@ -12,6 +12,7 @@ import { bindShoulderSkin } from './shoulder-skin.js';
 import { shapeForelegs } from './foreleg-shape.js';
 import { flexMuscles, muscleShapes } from './stride-muscles.js';
 import { windSilks } from './silks.js';
+import { fitEyes } from './horse-face.js';
 import { coatSurface, coatTone, coatFringe } from './coat.js';
 
 const SCALE = 0.444;
@@ -59,12 +60,12 @@ export async function loadAyanHorse(url = new URL('models/horse-ayan.glb', docum
   return assetPromise;
 }
 
-function finishCoat(body, coat, number) {
+function finishCoat(body, coat, number, breath) {
   const geometry = body.geometry.clone(), material = body.material.clone();
   const pos = geometry.attributes.position, joints = geometry.attributes.skinIndex, weights = geometry.attributes.skinWeight;
   const base = new THREE.Color(coat), dark = new THREE.Color('#292321'), color = new THREE.Color();
   const shading = new Float32Array(pos.count * 2);
-  const uv = coatSurface(material, geometry);
+  const uv = coatSurface(material, geometry, SCALE, REST_GROUND, breath);
   const ivory = new THREE.Color('#d7caba');
   const markings = new Float32Array(pos.count);
   const rgb = new Float32Array(pos.count * 3), sourcePoint = new THREE.Vector3();
@@ -111,7 +112,7 @@ function finishCoat(body, coat, number) {
   return setCoat;
 }
 
-export function makeAyanHorse(spec) {
+export function makeAyanHorse(spec, { software = false } = {}) {
   if (!asset) throw new Error('Call loadAyanHorse() before makeAyanHorse().');
   const group = new THREE.Group(), mount = new THREE.Group(), horse = clone(asset.scene);
   group.name = 'Ayan mounted racehorse';
@@ -131,7 +132,9 @@ export function makeAyanHorse(spec) {
   mixer.update(0);
   horse.updateMatrixWorld(true);
   const body = horse.getObjectByName('Object_11');
-  const setCoat = finishCoat(body, spec.coat, spec.number);
+  const breath = { value: 0 };
+  const setCoat = finishCoat(body, spec.coat, spec.number, breath);
+  fitEyes(horse.getObjectByName('Object_19'));
   horse.traverse(object => {
     if (!object.isMesh) return;
     object.castShadow = object.receiveShadow = true;
@@ -152,7 +155,7 @@ export function makeAyanHorse(spec) {
   group.updateMatrixWorld(true);
   horse.getObjectByName('spine008_50').attach(tack);
   const followMouth = fitRacingReins(mount,body,rider);
-  const updateHair = coatFringe(mount,horse,body);
+  const updateHair = coatFringe(mount,horse,body,software);
   const restPoint = new THREE.Vector3();
   const restNose = Math.max(...muzzleVertices.map(v =>
     body.getVertexPosition(v, restPoint).applyMatrix4(body.matrixWorld).z));
@@ -232,6 +235,7 @@ export function makeAyanHorse(spec) {
     waist.rotation.z += lean * 0.24;
     waist.rotation.y = -lean * 0.39;
     const push = Math.sin(phase * 2 * Math.PI - 0.85);
+    breath.value = weight * (0.55 + 0.45 * push);
     waist.rotation.x += drive * weight * (0.14 + 0.088 * push);
     waist.rotation.y += drive * weight * 0.046 * Math.sin(count * Math.PI);
     followMouth(walking ? 0.8 : weight, false, walking, drive * push);

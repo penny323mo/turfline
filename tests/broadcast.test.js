@@ -1,10 +1,48 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PerspectiveCamera, Vector3 } from "three";
-import { battleTrace, cameraShot, chaseRival, fieldCamera, raceShot, straightBattle, tracksideSide, trackingLens, railCameraHeight } from "../src/broadcast.js";
+import { battleTrace, cameraShot, chaseRival, duelCamera, fieldCamera, raceShot, straightBattle, tracksideSide, trackingLens, railCameraHeight } from "../src/broadcast.js";
 import { linePose } from "../src/racing-line.js";
 import { newGame, start, snapshotAt, leaderTimeAt } from "../src/race.js";
 import { coursePoint, raceOval, bayOval, RAIL_OFFSET } from "../src/course.js";
+import { focalRange } from "../src/broadcast-lens.js";
+
+test("follow focus covers the entire pair and never softens a judgement or field view", () => {
+  const close = focalRange("rider", 5);
+  assert.ok(close.far > 6 && close.radius > focalRange("track", 5).radius);
+  assert.ok(focalRange("tele", 12).far > 14);
+  assert.ok(focalRange("rider", 5, null, false, true).radius < close.radius);
+  assert.deepEqual(focalRange("duel", 4, 13), focalRange("duel", 13, 4));
+  assert.ok(focalRange("duel", 4, 13).far > 14);
+  for (const shot of ["rider", "tele", "track", "duel"])
+    assert.equal(focalRange(shot, 6, 11, true), null);
+  for (const shot of ["line", "pack", "aerial", "overview", "duel"])
+    assert.equal(focalRange(shot, 6), null);
+});
+
+test("the sprint push-in keeps both noses, jockeys and ground contacts inside the clear strip", () => {
+  for (const aspect of [1.2, 1.5, 1.9, 2.4, 3.6]) for (const spread of [1.2, 3, 6, 12, 16])
+    for (const gap of [-9, -5, -2, 0, 2, 5, 9]) {
+      const pair = [-.5, .5].map(k => ({ x: k*spread, z: k*gap, angle: 0, lean: 0 }));
+      const wide = fieldCamera(pair, aspect, true);
+      assert.deepEqual(duelCamera(pair, aspect, 980), wide);
+      assert.deepEqual(duelCamera(pair, 1, 1180), fieldCamera(pair, 1, true));
+      const end = duelCamera(pair, aspect, 1180);
+      if (Math.abs(gap) >= 9) assert.deepEqual(end, wide);
+      if (gap === 0 && aspect > 1.6) assert.ok(end.eyeX > wide.eyeX);
+      for (const distance of [980, 1020, 1060, 1100, 1180]) {
+        const frame = duelCamera(pair, aspect, distance);
+        const camera = new PerspectiveCamera(frame.fov, aspect, .08, 2300);
+        camera.position.set(frame.eyeX, frame.eyeY, frame.eyeZ);
+        camera.lookAt(frame.x, frame.y, frame.z);
+        camera.updateMatrixWorld();
+        for (const horse of pair) for (const y of [0, 1.45, 2.48]) for (const z of [-1.7, 1.78]) {
+          const p = new Vector3(horse.x - .4, y, horse.z + z).project(camera);
+          assert.ok(Math.abs(p.x) < 1 && Math.abs(p.y) < 1, [aspect, spread, gap, distance, p.x, p.y].join(" "));
+        }
+      }
+    }
+});
 
 test("director cuts follow the selected horse's distance and manual shots remain fixed", () => {
   const distances = [0, 150, 550, 720, 930, 1199, 1222];

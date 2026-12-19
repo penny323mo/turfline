@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { faceDetail } from "./horse-face.js";
 
 let pigment, surface;
 function coatMap(bytes, size) {
@@ -34,17 +35,17 @@ function groom() {
     const u = i%size/16, v = Math.floor(i/size)/16, x = Math.floor(u), y = Math.floor(v);
     const mottling = lerp(lerp(sample(x,y), sample(x+1,y), u-x),
       lerp(sample(x,y+1), sample(x+1,y+1), u-x), v-y);
-    const strand = hair[i], tone = 211 + 42*strand + 55*mottling;
+    const strand = hair[i], tone = 211 + 55*strand + 60*mottling;
     colour.set([tone, tone + 14*mottling, tone + 24*mottling, 255], 4*i);
     // Three reads height from red and roughness from green. High strands
     // catch the light while the darker roots scatter it more broadly.
-    detail.set([128 + 64*strand, 181 - 48*strand + 38*mottling, 0, 255], 4*i);
+    detail.set([128 + 64*strand, 198 - 45*strand + 35*mottling, 0, 255], 4*i);
   }
   pigment = coatMap(new Uint8Array(colour.buffer), size);
   surface = coatMap(new Uint8Array(detail.buffer), size);
 }
 
-export function coatSurface(material, geometry) {
+export function coatSurface(material, geometry, scale, ground, breath) {
   if (!pigment) groom();
   material.map = pigment;
   material.bumpMap = material.roughnessMap = surface;
@@ -53,20 +54,32 @@ export function coatSurface(material, geometry) {
   // A broad sky reflection on the short nap. Use the skinned, perturbed
   // normal so the highlight rolls over the muscle as the joint flexes.
   material.onBeforeCompile = shader => {
-    const sky = "varying float coatExposure;\n";
+    const sky = "varying float coatExposure; varying vec3 anatomy;\n";
+    shader.uniforms.breath = breath;
     shader.vertexShader = sky + shader.vertexShader.replace("#include <begin_vertex>", `
       #include <begin_vertex>
+      anatomy = vec3(-position.x, position.y + ${ground}, position.z) * ${scale};
       // The inner thigh and underside stay occluded when a leg folds up.
       float outer = smoothstep(-0.03, 0.43, normal.z * sign(position.z));
       coatExposure = max(smoothstep(0.70, 1.36, position.y),
         outer * smoothstep(-0.84, -0.12, normal.y));
     `);
-    shader.fragmentShader = sky + shader.fragmentShader.replace("#include <opaque_fragment>", `
+    shader.fragmentShader = sky + "uniform float breath;\n" + faceDetail + shader.fragmentShader.replace("#include <color_fragment>", `
+      #include <color_fragment>
+      diffuseColor.rgb = facialShading(anatomy, diffuseColor.rgb, breath);
+    `).replace("#include <opaque_fragment>", `
       vec3 skyNormal = inverseTransformDirection(normal, viewMatrix);
       float grazing = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
       float nap = smoothstep(-0.15, 0.75, skyNormal.y) * grazing * (2.0 - grazing);
       outgoingLight -= (1.0 - coatExposure) * (0.78 * totalSpecular + 0.28 * reflectedLight.directDiffuse);
-      outgoingLight += (vec3(0.056, 0.062, 0.074) + 0.29 * diffuseColor.rgb) * nap * coatExposure;
+      // Short hair reflects in a narrow band across the lay of the coat.
+      // Derive its direction from the deformed surface, following the UV rows.
+      vec3 hair = dFdx(vViewPosition) * dFdy(vMapUv.y) - dFdy(vViewPosition) * dFdx(vMapUv.y);
+      hair *= inversesqrt(max(1.e-18, dot(hair,hair)));
+      vec3 eye = normalize(vViewPosition);
+      float along = dot(hair, eye);
+      float sheen = nap * (.32 + .68 * (1. - along * along)) * coatExposure;
+      outgoingLight += (vec3(.095,.106,.124) + .37 * diffuseColor.rgb) * sheen;
       #include <opaque_fragment>
     `);
   };
@@ -81,13 +94,14 @@ const ridge = (v, radius) => Math.exp(-((v / radius) ** 2));
 // Attach short locks to the skinned ridge between the withers and the ears.
 // Both fringes use one draw and derive wind from stride, even in reverse.
 const crestVertices = [2060, 7911, 1744, 7398, 1780, 7439, 1826, 7473, 1844];
-export function coatFringe(mount, horse, body) {
+export function coatFringe(mount, horse, body, software) {
   const bones = ["spine004_5", "spine003_4", "spine002_3", "spine001_2", "spine_1"]
     .map(name => horse.getObjectByName(name));
   const points = bones.map(() => new THREE.Vector3()), inverse = new THREE.Matrix4();
   const tangent = new THREE.Vector3(), center = new THREE.Vector3();
   const crest = crestVertices.map(() => new THREE.Vector3());
-  const tail = 42, mane = 72, strands = tail + mane, steps = 10, indices = [], colors = [];
+  const tail = software ? 36 : 54, mane = software ? 64 : 118;
+  const strands = tail + mane, steps = 10, indices = [], colors = [];
   const geometry = new THREE.BufferGeometry();
   const positions = new THREE.BufferAttribute(new Float32Array(strands * steps * 6), 3)
     .setUsage(THREE.DynamicDrawUsage);
@@ -115,7 +129,7 @@ export function coatFringe(mount, horse, body) {
       const t = k / (steps - 1), joint = Math.min(3, Math.floor(k / 2));
       const start = points[joint], end = points[joint+1];
       tangent.subVectors(end, start).normalize();
-      const width = 0.010 * (1 - t * t);
+      const width = (software ? .014 : .010) * (1 - t * t);
       for (let i = 0; i < tail; i++) {
         const lock = locks[i];
         const along = k === steps - 1 ? 1 + lock.length * (0.66 + 0.34 * wind) : k / 2 - joint;
@@ -135,14 +149,14 @@ export function coatFringe(mount, horse, body) {
     for (let i = 0; i < mane; i++) {
       const along = (crest.length - 1) * i / mane, j = Math.floor(along);
       center.lerpVectors(crest[j], crest[j+1], along-j);
-      const lock = locks[tail+i], length = lock.length * (0.11 + wind*0.047);
+      const lock = locks[tail+i], length = lock.length * (0.098 + wind*0.038);
       const flutter = wind * Math.sin(count * 2*Math.PI - along*1.2 + lock.y*0.6);
       for (let k = 0; k < steps; k++) {
         const t = k / (steps-1);
-        const width = 0.010 * (1 - t);
-        const x = center.x + lock.x * (0.012 + t * (0.085-0.05*wind));
+        const width = (software ? .011 : .0065) * (1 - t);
+        const x = center.x + lock.x * (0.012 + t * (0.084-0.027*wind));
         const y = center.y - 0.014 + length*t*(0.95 + 0.12*lock.y + 0.08*lock.x - t*(1.54 - wind*0.77 - 0.15*flutter));
-        const z = center.z - length*t*(0.48 + wind*0.68);
+        const z = center.z - length*t*(0.58 + wind*0.85);
         const offset = ((tail+i)*steps+k)*2;
         positions.setXYZ(offset, x-width, y-width, z-width*0.4);
         positions.setXYZ(offset+1, x+width, y+width, z+width*0.4);

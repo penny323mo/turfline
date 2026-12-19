@@ -139,19 +139,29 @@ test("muscle relief follows each support, swaps sides on the bend and rewinds wi
       assert.equal(new Vector3().fromBufferAttribute(shape,i).lengthSq(), 0);
   }
   const hair = runner.group.getObjectByName("Windblown mane and tail").geometry.attributes.position;
+  const shader = { uniforms: {}, vertexShader: "", fragmentShader: "" };
+  body.material.onBeforeCompile(shader);
+  const { breath } = shader.uniforms;
+  const eye = runner.group.getObjectByName("Object_19");
+  assert.ok(eye.material.roughness < body.material.roughness);
   function sample(cycle) {
     runner.seekDistance((cycle-strideCount(1,0))*strideLength(1), true, Infinity, 0, 0, [40,90]);
     return [...body.morphTargetInfluences];
   }
   const left = sample(20.43), before = hair.array.slice();
+  const flare = breath.value;
+  assert.ok(flare > 0 && flare <= 1);
   assert.ok(left[2] > 0.99 && left[2] > left[3] && left[1] > left[0]);
   const right = sample(55.43);
   right.forEach((v,i) => assert.ok(Math.abs(v-left[i^1]) < 1e-6));
   sample(39.76);
+  assert.notEqual(breath.value, flare);
   assert.notDeepEqual(before, hair.array);
   assert.deepEqual(sample(20.43), left);
+  assert.equal(breath.value, flare);
   assert.ok(before.every((v,i) => Math.abs(v-hair.array[i]) < 1e-5));
   runner.waitAt(-1);
+  assert.equal(breath.value, 0);
   assert.deepEqual(body.morphTargetInfluences, other.morphTargetInfluences);
 });
 

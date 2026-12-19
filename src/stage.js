@@ -2,13 +2,14 @@ import * as THREE from "three";
 import { createLandscape } from "./landscape.js";
 import { loadAyanHorse, makeAyanHorse } from "./horse-ayan.js";
 import { horses, duration, laneX } from "./data.js";
-import { raceShot, chaseRival, fieldCamera, tracksideSide, trackingLens, railCameraHeight } from "./broadcast.js";
+import { raceShot, chaseRival, fieldCamera, duelCamera, tracksideSide, trackingLens, railCameraHeight } from "./broadcast.js";
 import { predictionView } from "./prediction-view.js";
 import { bendLean, coursePoint, LENGTH, raceOval, RAIL_OFFSET } from "./course.js";
 import { linePose, racingDistance } from "./racing-line.js";
 import { groundContact } from "./ground-contact.js";
 import { rivalGlance } from "./jockey.js";
 import { raceLighting, raceRain } from "./atmosphere.js";
+import { broadcastLens, focalRange } from "./broadcast-lens.js";
 import { turfKick } from "./turf-kick.js";
 
 import { paradePoint, ringCentre } from "./parade.js";
@@ -60,6 +61,8 @@ export async function startStage(canvas, state, refresh) {
   scene.fog = new THREE.FogExp2("#c6d5cc", 0.0085);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.08, 2300);
   const onRaceCourse = Boolean(state.courseFrame);
+  const postLens = onRaceCourse && !software && !state.photoPair ? broadcastLens(renderer, camera) : null;
+  let focusRange, pan;
   const ring = onRaceCourse ? makeParadeRing() : null;
   const housingLayer = 1;
   const landscapes = new Map();
@@ -117,7 +120,7 @@ export async function startStage(canvas, state, refresh) {
   const lighting = raceLighting(scene, hemi, sun, bounce);
   const rain = onRaceCourse ? raceRain(scene, software) : null;
   scene.add(scenery.land.group);
-  let actors = (state.field ?? horses).map(makeAyanHorse);
+  let actors = (state.field ?? horses).map(spec => makeAyanHorse(spec, { software }));
   const loadedActors = new Map([[makeAyanHorse, actors]]);
   const adjustDetail = software ? await import("./horse-detail.js")
     .then(module => module.prepareHorseDetail(actors))
@@ -218,12 +221,16 @@ export async function startStage(canvas, state, refresh) {
     });
   }
   let lastTrackSide, lastParade, lastRival, wasFreeze;
-  function placeMarker(marker, runner) {
+  function placeMarker(marker, runner, other) {
     if (lastShot === "duel" && !state.photoPair) {
-      // Point at the jockey, so the tag doesn't float over the next lane.
+      // In a side-on sprint, a tag over the near helmet can cover the far
+      // rider's face. Anchor that tag over the back of the saddle instead.
+      const saddle = wasFreeze || camera.aspect < 1.18 ? 0 :
+        THREE.MathUtils.smoothstep(framed[other].x - framed[runner].x, 0, 1.4) *
+        (1 - THREE.MathUtils.smoothstep(Math.abs(framed[other].z - framed[runner].z), 1, 3));
       markerPoint.copy(actors[runner].group.position);
-      markerPoint.y = 2.24;
-      markerPoint.z += 0.32;
+      markerPoint.y = 2.24 - .58 * saddle;
+      markerPoint.z += .32 - .95 * saddle;
       markerPoint.applyMatrix4(runnerFrames[runner].matrixWorld);
     } else {
       markerPoint.copy(runnerPositions[runner]);
@@ -359,7 +366,9 @@ export async function startStage(canvas, state, refresh) {
         framed[i].lean = field[i].lean;
       }
       const subjects = rival === undefined ? framed : [framed[state.selected], framed[rival]];
-      const frame = fieldCamera(subjects, camera.aspect, !!unobstructed || shot === "duel");
+      const frame = shot === "duel" && !judging
+        ? duelCamera(subjects, camera.aspect, cameraDistance)
+        : fieldCamera(subjects, camera.aspect, !!unobstructed || shot === "duel");
       look.set(frame.x, frame.y, frame.z);
       eye.set(frame.eyeX, frame.eyeY, frame.eyeZ);
       fov = frame.fov;
@@ -502,6 +511,11 @@ export async function startStage(canvas, state, refresh) {
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     }
     camera.updateMatrixWorld();
+    if (postLens) {
+      const depth = i => -markerPoint.copy(runnerPositions[i]).setY(1.32).applyMatrix4(camera.matrixWorldInverse).z;
+      focusRange = focalRange(shot, depth(state.selected), rival == null ? null : depth(rival), judging, parade);
+      pan = following ? THREE.MathUtils.smoothstep(speed, 3, 18) * 0.40 : 0;
+    }
     scenery.cull?.(camera,fogDensity,gl.drawingBufferHeight);
     const ayan = actors === loadedActors.get(makeAyanHorse);
     if (ayan) adjustDetail?.(camera,gl.drawingBufferHeight);
@@ -570,7 +584,7 @@ export async function startStage(canvas, state, refresh) {
       trackingMark.hidden = !photoPair && (Boolean(venue) || !!crossing || shot === "track" || shot === "rider");
       if (!trackingMark.hidden) {
         if (photoPair) trackingMark.textContent = String(horses[state.selected].number).padStart(2, "0");
-        focusTag = placeMarker(trackingMark, state.selected);
+        focusTag = placeMarker(trackingMark, state.selected, rival);
       }
     }
     if (rivalMark) {
@@ -579,7 +593,7 @@ export async function startStage(canvas, state, refresh) {
       if (!rivalMark.hidden) {
         const bib = String(horses[marked].number).padStart(2, "0");
         if (rivalMark.textContent !== bib) rivalMark.textContent = bib;
-        const tag = placeMarker(rivalMark, marked);
+        const tag = placeMarker(rivalMark, marked, state.selected);
         if (focusTag && Math.abs(tag.x - focusTag.x) < 28 && Math.abs(tag.y - focusTag.y) < 23) {
           if (tag.y >= 45) trackingMark.style.top = (tag.y - 23) + "px";
           else rivalMark.style.top = (focusTag.y + 23) + "px";
@@ -591,7 +605,8 @@ export async function startStage(canvas, state, refresh) {
   const pendingFrames = [];
   let nextFrame = 0, wasStatic = false;
   function draw() {
-    renderer.render(scene, camera);
+    if (postLens) postLens.draw(scene, focusRange, pan);
+    else renderer.render(scene, camera);
     if (software) {
       const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       if (fence) pendingFrames.push(fence);
@@ -655,7 +670,10 @@ export async function startStage(canvas, state, refresh) {
       scene.add(scenery.land.group);
       cut = true;
     },
-    stop: () => renderer.setAnimationLoop(null),
+    stop() {
+      renderer.setAnimationLoop(null);
+      postLens?.dispose();
+    },
     cut: () => {
       cut = true;
     },
