@@ -1,0 +1,15 @@
+# 驗收證據索引
+
+交付包 `quality-20261219-046370e` 以本機獨立資料夾保留。下列路徑以該資料夾為準，唔包含任何真實玩家存檔、憑證或原機瀏覽器 profile。
+
+| 編號 | 位置 | 內容及限制 |
+|---|---|---|
+| B | `baseline/play.mp4`、`play.json`、`01-menu.jpg` 至 `22-next.jpg` | 真時間、隨機抽籤、952×586 觸控 Chrome、混音由 Web Audio 輸出擷取，非喇叭錄音。影片 25 FPS 唔作幀率數據 |
+| B-save | `baseline/play-session.json`、`postgame.json` | 隔離測試局，結算 50 → 145，重播前後存檔一致 |
+| C | `baseline/scenes/index.json` 同各 JPG | 固定 RNG 142、馬號 04。duo 952×586、cover 382×580、inner 669×867、phone 390×844、compact 594×368、desktop 1376×842。valley 好地、bay 濕地。定時截圖，展示狀態，唔代表幀率 |
+| F | `baseline/fields.json` | 固定序列 4120193，2,400 場，驗證選鏡、勝率與路程關係，並非玩家行為數據 |
+| F1 | `baseline/perf-1.json` 及相同名稱嘅 `.metrics.json` | 一局獨立實時瀏覽器量度，保留逐幀及長任務，詳見技術規格 |
+| Q | `baseline/qa/` | unit.log、smoke.log 及 duo.log；強制關閉第二頁 WebGL 用以測備援 |
+| S | `baseline/commit.txt` 及 `source-046370e.tar.gz` | 原版完整 Git tracked 源碼，依賴由 lockfile 還原 |
+
+同角度比較用同名檔及 index 記錄。實機操作、授權法律意見、玩家接受程度、外部發布唔能夠由本機測試推論。
