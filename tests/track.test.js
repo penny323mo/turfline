@@ -548,6 +548,32 @@ test("the home crowd responds to the lead battle and resets on reverse seeks and
   }
 });
 
+test("the home straight mixes observers, applause and waving within each batched terrace", () => {
+  const stand = new Group();
+  addSpectators(stand,raceOval);
+  const sections = new Set(stand.children.map(row=>row.geometry));
+  assert.equal(new Set(stand.children.map(row=>row.material)).size,1);
+  assert.ok(sections.size < stand.children.length);
+  for (const section of sections) {
+    const {phase,pivot,position} = section.attributes;
+    assert.equal(phase.count,position.count);
+    const reactions = new Map();
+    for (let i=0; i<pivot.count; i++) {
+      const person = phase.getX(i);
+      if (person<0) continue; // rail
+      if (!reactions.has(person)) reactions.set(person,new Set());
+      reactions.get(person).add(pivot.getW(i));
+    }
+    const people = [...reactions.values()];
+    assert.ok(people.length >= 75);
+    assert.ok(people.filter(p=>p.size===1 && p.has(0)).length > people.length*.2);
+    assert.ok(people.some(p=>p.has(3) && p.has(-3)));
+    assert.ok(people.some(p=>p.has(1) && p.has(-1)));
+    assert.ok(people.some(p=>p.has(1) !== p.has(-1)));
+    assert.ok(people.some(p=>p.has(2) || p.has(-2)));
+  }
+});
+
 test("software detail selects and restores the original fittings as the camera zooms", async () => {
   const bytes = await asset("horse-ayan.glb");
   await loadAyanHorse("data:model/gltf-binary;base64," + bytes.toString("base64"));

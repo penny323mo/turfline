@@ -73,3 +73,8 @@
 ### Round 7a2
 
 - 前膝比較 `round7/{pilot,legs}/stride/05.jpg` 同 01–20 定時畫面，分別對應後腳修訂版同四肢修訂版。較早試驗 `knee/` 解決收窄，但外輪廓仍有尖角。正式版 `legs/` 有 `fore.json`、`measure.json`、`stride-check.log`、`tests.log` 同 `trackside.mp4`。舊版失敗項見 `round7/red-knee.txt`。
+
+### Round 7b
+
+- `round7/{legs,terrace}/grandstand.mp4` 係 04 號雙駒跟拍，`terrace.mp4` 係自動導播同直播判決。兩組都用原速 1× 開聲播放至正式名次後，錄影幀距各自有少量偏差。固定時間嘅判決見 `before/views/duo-day-decision.jpg` 同 `lensnative/views/duo-day-decision.jpg`。
+- `round7/{nativetest,nativetest-wk}/proof/index.json` 有兩引擎橫直屏實際畫布、馬鼻附近 14×14、柱身中段同前景逐像素核對。每個寬度都有同一次畫面上 GPU 柔焦前後無損圖及整個遊戲畫面。`lensphoto2/` 係被否決嘅低解像度測試，唔屬交付。`lensnative/proof` 初測曾將直屏柱頂對上 310 px 背景誤計入柱身，後以柱身範圍重測。

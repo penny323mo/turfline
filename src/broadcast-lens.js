@@ -53,6 +53,59 @@ const lensFragment = `
     #include <colorspace_fragment>
   }`;
 
+// The still insert needs the native, tone-mapped photo at full resolution.
+// Copy only the far bank. Depth-test the soft pass behind the far post, so
+// no part of the runners, line or judging housing is resampled.
+function finishBackground(renderer) {
+  const uniforms = { bank:{value:null}, texel:{value:new THREE.Vector2()}, clip:{value:new THREE.Vector2()} };
+  const material = new THREE.ShaderMaterial({
+    uniforms, depthWrite:false, toneMapped:false,
+    vertexShader:`
+      uniform vec2 clip;
+      varying vec2 screen;
+      void main() {
+        screen = uv;
+        gl_Position = vec4(position.x, mix(clip.y,1.,uv.y), clip.x, 1.);
+      }`,
+    fragmentShader:`
+      uniform sampler2D bank;
+      uniform vec2 texel;
+      varying vec2 screen;
+      void main() {
+        vec3 rgb = texture2D(bank, screen).rgb;
+        vec2 tap = vec2(.97,.24);
+        for (int i=0;i<16;i++) {
+          tap = mat2(-.73737,.67549,-.67549,-.73737)*tap;
+          rgb += texture2D(bank,screen + texel*tap*sqrt((float(i)+.5)/16.)).rgb;
+        }
+        gl_FragColor = vec4(rgb / 17.,1.);
+      }`,
+  });
+  const quad = new FullScreenQuad(material), start = new THREE.Vector2();
+  return {
+    draw(w,h,edge) {
+      const y = Math.max(0,Math.floor((edge.y+1)*h/2));
+      if (y>=h) return;
+      const bank = new THREE.FramebufferTexture(w,h-y);
+      bank.magFilter = bank.minFilter = THREE.LinearFilter;
+      const clear = renderer.autoClear;
+      try {
+        renderer.copyFramebufferToTexture(bank,start.set(0,y));
+        uniforms.bank.value = bank;
+        uniforms.clip.value.set(edge.z,2*y/h-1);
+        uniforms.texel.value.set(1/w,1/(h-y)).multiplyScalar(Math.min(6,h*.0042));
+        renderer.autoClear = false;
+        quad.render(renderer);
+      } finally {
+        renderer.autoClear = clear;
+        bank.dispose();
+        uniforms.bank.value = null;
+      }
+    },
+    dispose() { material.dispose(); quad.dispose(); },
+  };
+}
+
 export function broadcastLens(renderer, camera) {
   const gl = renderer.getContext();
   if (!renderer.extensions.has("EXT_color_buffer_float")) return null;
@@ -79,6 +132,7 @@ export function broadcastLens(renderer, camera) {
     fragmentShader: lensFragment,
   });
   const quad = new FullScreenQuad(material);
+  const finish = finishBackground(renderer);
   let supported = true;
   return {
     // A wide shot writes tone-mapped colours to the screen. A close shot
@@ -97,6 +151,10 @@ export function broadcastLens(renderer, camera) {
     draw(scene, focus, pan) {
       if (!supported || !focus) return renderer.render(scene, camera);
       const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+      if (focus.bank) {
+        renderer.render(scene,camera);
+        return finish.draw(w,h,focus.bank);
+      }
       // Cap off-screen storage on high-DPI displays. Small screens keep native detail.
       const scale = Math.min(1, Math.sqrt(1500000 / (w * h)));
       const width = Math.max(1, Math.round(w * scale)), height = Math.max(1, Math.round(h * scale));
@@ -119,6 +177,7 @@ export function broadcastLens(renderer, camera) {
       quad.render(renderer);
     },
     dispose() {
+      finish.dispose();
       target.dispose();
       material.dispose();
       quad.dispose();

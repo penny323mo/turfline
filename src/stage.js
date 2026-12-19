@@ -539,6 +539,10 @@ export async function startStage(canvas, state, refresh) {
     if (postLens) {
       const depth = i => -markerPoint.copy(runnerPositions[i]).setY(1.32).applyMatrix4(camera.matrixWorldInverse).z;
       focusRange = focalRange(shot, depth(state.selected), rival == null ? null : depth(rival), judging, parade);
+      if (freeze && state.onAirPhoto) {
+        const bank = new THREE.Vector3(RAIL_OFFSET+1,0,LENGTH).project(camera);
+        focusRange = {bank};
+      }
       pan = lensSweep(speed, race?.remaining ?? LENGTH, following || shot === "duel", state.reducedMotion);
     }
     scenery.cull?.(camera,fogDensity,gl.drawingBufferHeight);
