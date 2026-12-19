@@ -122,9 +122,13 @@ try {
   await el("body[data-phase=settled] #next").waitFor();
   const settled = await saved();
   const move = raceTurningPoint(settled.race)?.move;
+  assert.equal(await el("#result-context").getAttribute("aria-label"), "賽日積分及排名");
   assert.equal(await el("#winning-move").isVisible(), !!move);
   await checkViews("result", "track", true);
   if (move) {
+    const label = await el("#winning-move").getAttribute("aria-label");
+    const number = runner => String(runner + 1).padStart(2, "0");
+    assert.ok(label.includes(number(move.runner) + " 號") && label.includes("超越 " + number(move.rival) + " 號"));
     await tap("#winning-move");
     await el("body[data-phase=replay]").waitFor();
     assert.equal(await el("#replay-scope").inputValue(), "battle");

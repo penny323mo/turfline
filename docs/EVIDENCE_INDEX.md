@@ -101,3 +101,5 @@
 
 - R9 公開版　`release/r9/{receipt,bytes}.json` 同 `release/r9/live/gates.json`，包括部署時間、27 個檔案摘要同兩個視窗嘅開閘截圖。
 - R10　`round10/{before,before-wk,final,final-wk}/dock.json` 及同層 `compact-142-standard.jpg`、`small-1-large.jpg`、`cover-142-standard.jpg`。首次回歸見 `round10/replay-red.log`、`round10/replay-pilot/cover-142-standard-unexpected.jpg`，修正版見 `round10/final/cover-142-standard-playing.jpg`。兩引擎決勝流程見 `round10/{decisions,decisions-wk}/recap.json`。測試紀錄喺 `round10/`，99 個場景定時資料見 `final/scenes/index.json`。
+
+- R10 覆核　`round10/access/{final,final-wk}/ends.json`、同層賽季尾場截圖及 `r10-access.log`。`final/{play,air,twice}.mp4`、`announcer-ab.json`、`mix-loudness.txt` 係實玩同混音。`final/scene-pairs.json`、`final/run/{compare,after-line}.json` 同兩組逐幀樣本保留全部對照。讀屏標籤調整前後入口 JS 摘要喺 `round10/access/`。
