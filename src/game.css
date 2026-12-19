@@ -124,7 +124,6 @@
 #budget-status { color: var(--white); font-weight: 650; font-variant-numeric: tabular-nums; }
 #budget-verdict { margin-top: 10px; font-weight: 650; }
 :is(#budget-status, #budget-verdict)[data-goal="met"] { color: var(--green); }
-.match-panel { scroll-margin-top: 70px; }
 #match-programme { margin-top: 4px; color: #c5d7d1; }
 #match-status { color: var(--white); font-weight: 700; }
 .match-actions { display: flex; flex-wrap: wrap; gap: 6px; }

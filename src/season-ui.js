@@ -119,7 +119,7 @@ export function mountSeason(panel, getGame, dialog, act, focus) {
       <span class="season-focus"><strong>${status}</strong><small>${missionLine(today)}</small></span>
       <span class="season-total">${score}</span><span class="season-link">${action} ${icon("arrow")}</span>`;
     const guide = document.getElementById("season-guide");
-    if (!modal.open || !guide) return;
+    if (!modal.open || !guide) return book.points;
     const key = document.activeElement?.closest("#season-guide button");
     const index = key && [...guide.querySelectorAll("button")].indexOf(key);
     guide.innerHTML = `<div class="season-head"><strong>${score}</strong><span>${book.next ? "距「" + book.next.name + "」" + (book.next.at-book.points) + " 分" : "最高級別"}</span></div>
@@ -127,6 +127,7 @@ export function mountSeason(panel, getGame, dialog, act, focus) {
         `<button data-tab="${i}" aria-pressed="${tab === i}">${label}</button>`).join("")}</nav>
       ${tab === 0 ? tactics(game,today,day) : tab === 1 ? standings(game,day) : career(game,book,day)}`;
     if (key) guide.querySelectorAll("button")[index]?.focus({preventScroll:true});
+    return book.points;
   }
   return { render, open };
 }

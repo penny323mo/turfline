@@ -5,7 +5,7 @@ import { dayScore, seasonComplete } from "./season.js";
 import { mountSeason } from "./season-ui.js";
 import { mountPodiumSlip, mountPodiumWatch, podiumVerdict, replaceRunner } from "./podium-ui.js";
 import { mountTicketWatch } from "./ticket-watch-ui.js";
-import { frontPair } from "./on-air.js";
+import { finishCard, frontPair } from "./on-air.js";
 import { duplicateIds, postReviewed } from "./ticket-watch.js";
 import { lightForRace, lightNames } from "./race-light.js";
 import { version } from "../package.json";
@@ -819,6 +819,31 @@ function syncSeasonField(race) {
   stage?.setField(horses);
   lastStrip = "";
 }
+// The result and personal ticket stay first in every mode. The existing
+// wallet leads to the competition details without changing the active game.
+const wallet = document.querySelector(".race-tools .wallet");
+const modeResult = $("mode-result");
+const modePanel = season ? $("season-panel") : match ? $("match-panel") : budget ? $("budget-panel") : null;
+if (modePanel) {
+  modeResult.setAttribute("aria-controls", modePanel.id);
+  modeResult.onclick = () => {
+    shell.pane("track");
+    modePanel.focus({ preventScroll:true });
+    modePanel.scrollIntoView({ block:"start", behavior:"instant" });
+  };
+}
+function showModeResult(label) {
+  if (!modePanel) return;
+  modeResult.hidden = !label;
+  if (!label) {
+    if (modeResult.contains(wallet)) modeResult.before(wallet);
+    return;
+  }
+  if (!modeResult.contains(wallet)) modeResult.prepend(wallet);
+  $("mode-label").textContent = label;
+  const detail = season ? "賽季" : match ? "好友對戰" : "限額挑戰";
+  modeResult.setAttribute("aria-label", "餘額 " + format(game.balance) + " 枚，" + label + "，查看" + detail + "詳情");
+}
 let lastCard;
 function display() {
   const r = game.race,
@@ -857,10 +882,11 @@ function display() {
     if (budgetStatus.textContent !== text) budgetStatus.textContent = text;
     budgetStatus.dataset.goal = metBudgetGoal ? "met" : "";
   }
-  renderMatch?.(game);
+  let modeLabel = renderMatch?.(game);
+  if (budget) modeLabel = budgetEnd ? budgetVerdict : "限額 " + round + "／" + racesPerMeet;
   if (season) {
     $("season-panel").disabled = !ready || busy;
-    seasonUI.render();
+    modeLabel = "全季 " + format(seasonUI.render()) + " 分";
   }
   $("player-card-button").hidden = !showMeetTools;
   $("player-card-button").disabled = !ready;
@@ -973,12 +999,16 @@ function display() {
   const score = $("challenge-score");
   score.hidden = !challenge || !done;
   if (challenge && done) {
-    score.textContent = r.latePick
-      ? "挑戰得分 " + (r.latePick.paid ?? 0) + " 分 · " + describeLatePick(r.latePick, "分")
+    const pick = r.latePick;
+    score.textContent = pick
+      ? "挑戰得分 " + (pick.paid ?? 0) + " 分 · " + pad(pick.runner + 1) + " " + horses[pick.runner].name +
+        "\n揀嗰刻第 " + pick.rank + " 位 → 第 " + (r.settlement.order.indexOf(pick.runner) + 1) +
+        " 名 · " + (pick.paid ? "估中" : "未中")
       : "挑戰得分 0 分 · 今場冇揀馬";
   }
   if (done) {
     const s = r.settlement;
+    const verdict = challenge && finishCard(r);
     const net = s.paid - s.stake + (fixedWallet(game) ? 0 : r.latePick?.paid ?? 0);
     const standing = meetStandings(game.history, day);
     const leader = standing.rows[0];
@@ -998,7 +1028,7 @@ function display() {
         .join("") +
       '</div><p class="result-summary">頭馬時間 ' +
       finishTime(r.plan[s.order[0]].finish) +
-      (challenge ? "　·　挑戰得分 " + format(r.latePick?.paid ?? 0) + " 分"
+      (verdict ? "　·　" + (verdict.gap ? "頭二相差 " : "") + verdict.margin
         : "　·　本場淨額 " + (net >= 0 ? "+" : "") + format(net) + " 枚") + "</p>";
     $("result-context").innerHTML =
       (today?.pick ? '<button class="meet-result" id="day-points" aria-haspopup="dialog">' +
@@ -1023,6 +1053,7 @@ function display() {
   quote();
   shell.sync(r, replay);
   showWinningMove(done && !replay && ready && raceTurningPoint(r)?.move);
+  showModeResult(done && !replay && ready && modeLabel);
   analyst?.show(game, cameraState.selected, ready && !busy, replay);
   if ($("dialog").open && $("meet-select")) renderMeet();
   if ($("dialog").open && $("form-comparison")) renderForm?.();

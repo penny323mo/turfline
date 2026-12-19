@@ -90,6 +90,7 @@ async function exerciseBudget(p, startTime, playerBalance) {
   await p.locator("#budget-link").click();
   await ready(p);
   await waitText(p, "#balance", "300");
+  assert(await p.locator("#mode-result").isHidden());
 
   assert(await p.locator("#relay-panel").isHidden());
   await p.locator("#budget-status").filter({ hasText: "第 1／6 場 · 餘額 300 枚／目標 360 枚" }).waitFor();
@@ -134,9 +135,16 @@ async function exerciseBudget(p, startTime, playerBalance) {
     await context.clock.setFixedTime(at + 100000);
     await waitText(p, "#phase", "賽事完成");
     await waitText(p, "#balance", "300");
+    await waitText(p, "#mode-label", round === 6 ? "挑戰未達標" : "限額 " + round + "／6");
     if (round === 1) {
+      assert(await p.locator("#result").evaluate(el => el.getBoundingClientRect().top < document.querySelector("#budget-panel").getBoundingClientRect().top));
+      await p.locator("#mode-result").click();
+      assert(await p.locator("#budget-panel").evaluate(el => document.activeElement === el));
+      await panel(p, "track");
+      assert.equal(await p.locator("#pane-track").evaluate(el => el.scrollTop), 0);
       await p.locator("#review-pick").click();
       await waitText(p, "#phase", "揀馬回看");
+      assert.equal(await p.locator("#mode-result:visible, #budget-panel:visible").count(), 0);
       await p.locator("#replay-pick-note").filter({ hasText: /入直路第 [1-6] 位/ }).waitFor();
       assert(await p.locator("#replay-line").isHidden());
       await p.locator("#replay-exit").click();
@@ -148,6 +156,7 @@ async function exerciseBudget(p, startTime, playerBalance) {
   await p.locator("#next").filter({ hasText: "再挑戰一次" }).click();
   await waitText(p, "#meet-number", "R01");
   await p.locator("#budget-status").filter({ hasText: "競猜 0 分" }).waitFor();
+  assert(await p.locator("#mode-result").isHidden());
   await p.locator("#to-lobby").click();
   await enter(p);
   await ready(p);
@@ -762,9 +771,11 @@ try {
     await ready(page);
     assert(await page.locator("#start").isHidden());
     assert(await page.locator("#challenge-score").isVisible());
+    assert(await page.locator("#challenge-score").evaluate(el => el.getBoundingClientRect().top < document.querySelector("#challenge-card").getBoundingClientRect().top));
     assert(await page.locator("#next").isHidden());
     await page.locator("#review-pick").click();
     await waitText(page, "#phase", "揀馬回看");
+    assert.equal(await page.locator("#challenge-score:visible, #challenge-card:visible").count(), 0);
     await waitText(page, "#hero-bib", "01");
     await waitText(page, "#replay-play", "播放");
     await page.waitForFunction(() => {

@@ -123,7 +123,7 @@ export function mountShell({ version, special, challenge, onCamera, onReturn }) 
       panel.hidden = tab !== next;
       tab.setAttribute("aria-pressed", String(tab === next));
       if (tab === next) {
-        if (changed) panel.scrollTop = 0;
+        if (changed || (name === "track" && phase === "settled")) panel.scrollTop = 0;
         if (focus) panel.focus({ preventScroll: true });
       }
     }

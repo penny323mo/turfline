@@ -97,6 +97,7 @@
           <span class="wallet"
             ><span class="coin">T</span><strong id="balance">—</strong
             ><small>代幣</small></span>
+          <button id="mode-result" type="button" hidden><span id="mode-label"></span></button>
           <button id="split-screen" aria-pressed="false" hidden><i data-icon="split"></i><span>對半分屏</span></button>
           <button class="app-control" data-route="settings" aria-label="遊戲設定"><i data-icon="gear"></i></button>
         </div>
@@ -216,17 +217,30 @@
         <div class="control-room">
           <div class="panes">
             <div id="pane-track" class="pane" tabindex="-1">
+              <section
+                id="result"
+                class="result-panel"
+                hidden
+                aria-label="賽果與派彩"
+              ></section>
+              <section id="ticket-audit" aria-label="注單賽果" hidden>
+                <div><strong id="ticket-grade"></strong><small id="ticket-net"></small></div>
+                <button type="button" id="ticket-decision"></button>
+                <button type="button" id="ticket-more" aria-label="下一張注單結果" hidden></button>
+              </section>
+              <p id="challenge-score" hidden></p>
               <button id="season-panel" type="button" aria-haspopup="dialog" hidden disabled></button>
-              <section id="budget-panel" class="budget-panel" aria-labelledby="budget-title" hidden>
+              <section tabindex="-1" id="budget-panel" class="budget-panel" aria-labelledby="budget-title" hidden>
                 <div><h2 id="budget-title">六場限額挑戰</h2><p id="budget-rules"></p></div>
                 <p id="budget-status" role="status"></p>
               </section>
-              <section id="match-panel" class="budget-panel match-panel" aria-labelledby="match-title" hidden>
-                <div><h2 id="match-title">三場好友對戰</h2><p id="match-rules"></p><p id="match-programme"></p></div>
+              <section tabindex="-1" id="match-panel" class="budget-panel match-panel" aria-labelledby="match-title" hidden>
+                <h2 id="match-title">三場好友對戰</h2>
+                <div id="match-info"><p id="match-rules"></p><p id="match-programme"></p></div>
                 <p id="match-status" role="status"></p>
                 <div class="match-actions">
-                  <button id="match-invite" type="button">複製對戰連結</button>
                   <button id="match-result" type="button" hidden>複製賽果連結</button>
+                  <button id="match-invite" type="button">複製對戰連結</button>
                 </div>
                 <input id="match-url" type="url" readonly aria-label="好友對戰連結" hidden />
                 <p id="match-message" role="status"></p>
@@ -246,21 +260,9 @@
                   <div><dt>第 5–6 位</dt><dd>80 分</dd></div>
                 </dl>
                 <p>每日一局。分享連結同朋友挑戰同一場。</p>
-                <p id="challenge-score" hidden></p>
                 <button type="button" id="challenge-share">複製挑戰連結</button>
                 <input type="url" id="challenge-url" aria-label="挑戰連結" readonly hidden />
                 <p id="challenge-status" role="status"></p>
-              </section>
-              <section
-                id="result"
-                class="result-panel"
-                hidden
-                aria-label="賽果與派彩"
-              ></section>
-              <section id="ticket-audit" aria-label="注單賽果" hidden>
-                <div><strong id="ticket-grade"></strong><small id="ticket-net"></small></div>
-                <button type="button" id="ticket-decision"></button>
-                <button type="button" id="ticket-more" aria-label="下一張注單結果" hidden></button>
               </section>
               <section id="analyst-result" aria-label="賽日對決賽果" hidden></section>
               <section id="result-context" aria-label="賽日積分及排名" hidden></section>
