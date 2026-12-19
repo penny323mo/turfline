@@ -408,3 +408,116 @@ body[data-pane="slip"][data-phase="open"] #bet-choice {
 #track-features #order-strip { order:-2; }
 #track-features #late-pick:is(.relay-playing,:has(#late-options:not([hidden]),#duel-live:not([hidden]))) { order:-1; }
 [data-phase="running"]:not([data-pane="track"]) .control-room:has(#late-pick:not([hidden]) :is(#late-options,#duel-live):not([hidden])) [data-pane="track"] { color:var(--green); box-shadow:inset 0 2px var(--green); }
+
+/* Two working areas on an unfolded screen, without changing the active tab. */
+#split-screen {
+  display:flex; align-items:center; justify-content:center; gap:7px; padding:0 12px;
+  min-height:var(--touch); border:1px solid #ffffff28; border-radius:8px; font-weight:650; font-size:13px;
+}
+#split-screen[aria-pressed=true] { background:#d7ff5614; color:var(--green); border-color:#d7ff5690; }
+#split-screen svg { width:20px; height:20px; }
+#race-app[data-split] .control-room { border:0; }
+#race-app[data-split="columns"] .race-floor { grid-template-columns:var(--split-at) minmax(0,1fr); }
+#race-app[data-split="columns"] .control-room { padding-left:10px; }
+#race-app[data-split="columns"] .viewer-box { margin-right:10px; }
+#race-app[data-split="rows"] .race-floor {
+  grid-template-columns:100%; grid-template-rows:calc(var(--split-at) - var(--top) - var(--touch) - 13px) minmax(0,1fr);
+}
+#race-app[data-split="rows"] .control-room { padding-top:7px; }
+#race-app[data-split="rows"] .viewer-box { margin-bottom:7px; }
+@media (orientation:portrait) and (min-width:560px) and (min-height:700px) {
+  #split-screen svg { transform:rotate(90deg); }
+  #race-app .race-floor { grid-template-rows:43% minmax(0,1fr); }
+  [data-pane="field"] #race-app:not([data-split]) .race-floor { grid-template-rows:35% minmax(0,1fr); }
+  #race-app .viewer-box { visibility:visible; }
+  #race-app .race-header { padding-block:calc(var(--top) + 6px) 6px; padding-inline:18px; }
+  #race-app .race-header .intro { gap:12px; }
+  #race-app #meet-name { font-size:19px; }
+  #race-app .race-facts #meet-day-label { display:inline; }
+  #race-app .race-tools { gap:14px; }
+  #race-app .race-index { font-size:24px; padding:8px; }
+  #race-app .pane { padding:12px 18px; }
+  #race-app .utilities { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #race-app .race-actions button { font-size:15px; }
+  #race-tabs button { flex-direction:row; font-size:14px; gap:7px; min-height:calc(var(--touch) + 5px); }
+  .control-room .broadcast-strip { padding:8px 18px; }
+  #parade-field { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  #parade-field button { min-height:max(52px,var(--touch)); font-size:15px; padding:7px 9px; }
+  #parade-field small,#parade-field b { font-size:17px; }
+  #camera-switch { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  #pane-camera .live-controls { grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr); }
+  #pane-camera #audio-controls { grid-column:auto; }
+  #pane-camera .live-controls .light-picker { width:100%; }
+  #race-app .control-room #pane-field .panel-heading { margin-bottom:3px; padding-bottom:4px; }
+  #race-app .card-table td { padding:2px 9px; }
+  #race-app .card-table :is(td,th) { font-size:14px; }
+  #race-app .card-table .horse-cell { font-size:16px; }
+  #race-app .card-table :is(.card-price,.follow) { min-width:66px; }
+  #race-app #slip-heading { display:none; }
+  #race-app #bet-form:not([hidden]) { display:grid; grid-template-columns:1fr 1fr; gap:8px 18px; }
+  #bet-form .pace-preview { grid-column:1/-1; margin:0; }
+  #bet-form .selection-fields, #bet-form .stake-fields { min-width:0; }
+  #bet-form .chips button { min-height:var(--touch); }
+  #bet-form .potential { margin-top:12px; }
+  #race-app #track-features #late-options:has([data-kind="bend"]) { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  #track-features #report-moments { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  #race-app .race-facts { flex-wrap:wrap; }
+  #race-app .pane .card-table :is(.style-col,td.style-col) { display:table-cell; }
+}
+/* Short cover screens, including two windows side by side. */
+@media (orientation:portrait) and (max-height:635px) {
+  .menu-card > h2 { font-size:26px; margin:6px 0 12px; }
+  .settings-group h3 { margin:10px 0 4px; }
+  .setting-line,#light-options { min-height:calc(var(--touch) + 5px); }
+  .menu-page .back { position:sticky; top:0; z-index:1; background:#091b1edb; border-radius:6px; padding-inline:9px; }
+  #race-app .race-header { padding-block:calc(var(--top) + 3px) 3px; }
+  .control-room .broadcast-strip { padding-block:5px; }
+  #race-tabs button { min-height:calc(var(--touch) + 6px); }
+  #race-app .pane { padding-block:8px; }
+  #race-app .line-up h2 { margin-bottom:6px; font-size:16px; }
+  #race-app .card-table td { padding-block:3px; }
+  #race-app .card-table .panel-heading { margin:0; padding-bottom:6px; }
+  #track-features #order-strip { padding:2px; margin-bottom:6px; }
+  #race-app .stage:not(:fullscreen,.expanded) .lower-third { bottom:7px; }
+}
+@media (orientation:landscape) and (max-width:710px) {
+  .lobby-content { width:46vw; }
+  .lobby .menu-row.primary small { font-size:10px; white-space:nowrap; }
+  .lobby .home-links > * { font-size:11px; }
+  #race-app .race-header { padding-inline:calc(var(--left) + 9px) calc(var(--right) + 9px); }
+  #race-app .race-header .intro { gap:8px; }
+  #race-app .race-header #meet-name { font-size:16px; }
+  #race-app .race-index { font-size:20px; padding:7px; }
+  .race-floor { grid-template-columns:minmax(0,1fr) max(268px,43%); }
+  #race-app .stage:not(:fullscreen,.expanded) .runner-graphic .horse-en { display:none; }
+  #race-app .stage:not(:fullscreen,.expanded) .runner-graphic h2 { font-size:13px; }
+  #race-app .stage:not(:fullscreen,.expanded) #course-inset { width:66px; }
+  #race-app .stage:not(:fullscreen,.expanded) .lower-third { left:calc(var(--left) + 6px); }
+  #race-app .pane { padding:8px; }
+  #pane-slip #slip-heading { display:none; }
+  #race-app .stage:not(:fullscreen,.expanded) #cam-label { display:none; }
+  #race-app .stage[data-phase="replay"]:not(:fullscreen,.expanded) .race-bug { left:9px; }
+  #race-app .stage:not(:fullscreen,.expanded) .runner-graphic { white-space:nowrap; }
+  #race-app .stage:not(:fullscreen,.expanded) .runner-graphic .hero-bib { font-size:19px; padding:0 8px; }
+  #race-app .stage:not(:fullscreen,.expanded) .runner-graphic :is(#subject-label,#live-position) { padding-inline:6px 14px; }
+  #race-app .stage:not(:fullscreen,.expanded) .runner-graphic .horse-title { margin-inline:4px; }
+  #race-app .stage:not(:fullscreen,.expanded) .runner-graphic #live-position { font-size:11px; }
+  #race-app .control-room #parade-field { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+  #parade-field button { grid-template-columns:18px 1fr auto; gap:2px; padding:3px; min-height:var(--touch); font-size:12px; }
+  #parade-field .silk { display:none; }
+  #parade-field small, #parade-field b { font-size:14px; }
+  #race-app .line-up h2 { font-size:16px; margin-bottom:6px; }
+  #track-features #order-strip { padding:2px; margin-bottom:6px; }
+  #race-app .race-actions button { padding-inline:4px; font-size:12px; }
+}
+@media (orientation:landscape) and (min-width:800px) and (min-height:510px) {
+  .lobby-content { width:min(42vw,430px); }
+  .game-logo > span { font-size:min(9.8vw,14vh); }
+  .lobby .menu-row { min-height:max(52px,var(--touch)); font-size:18px; }
+  .lobby .menu-row.primary { min-height:66px; font-size:23px; }
+  .lobby .menu-row small,.home-links > * { font-size:13px; }
+  #race-tabs button { min-height:calc(var(--touch) + 9px); }
+  #race-app .race-header .intro { gap:10px; }
+  #race-app .race-header { padding-block:calc(var(--top) + 6px) 6px; }
+  #race-app .race-actions button { font-size:14px; }
+}

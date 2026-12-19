@@ -65,3 +65,15 @@ body:is(.collection,.photo-game) {
   .photo-pad { padding-block:4px; }
   .photo-pad #photo-answers { grid-template-columns:1fr 1fr; }
 }
+@media (orientation:portrait) and (max-height:635px), (orientation:landscape) and (max-height:425px) {
+  .photo-pad :is(.photo-controls,.photo-result,#photo-answers) { padding:5px; }
+  .photo-pad #photo-answers button { padding:8px; font-size:13px; }
+  .photo-pad .photo-result p { margin:4px 0; }
+}
+@media (orientation:portrait) and (min-width:560px) {
+  .photo-pad { padding-inline:5vw; }
+  .photo-pad #photo-answers button { text-align:center; min-height:60px; font-size:18px; }
+  .photo-pad .photo-result { flex-wrap:nowrap; }
+  .photo-pad #photo-next { width:auto; min-width:145px; }
+  .collection .compare-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

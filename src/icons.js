@@ -1,4 +1,5 @@
 const paths = {
+  split: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M12 4v16"/>',
   back: '<path d="M20 12H4m7-7-7 7 7 7"/>',
   next: '<path d="m9 5 7 7-7 7"/>',
   record: '<path d="M4 21h16M6 16v-5m6 5V3m6 13V7" stroke-width="2.5"/>',

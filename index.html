@@ -68,6 +68,9 @@
           <div id="light-options"></div>
           <label class="setting-line">預設鏡頭<select id="preferred-camera"></select></label>
           <h3>操作</h3>
+          <label class="setting-line">大屏佈局<select id="display-mode">
+            <option value="auto">自動</option><option value="split">對半分屏</option><option value="flat">標準</option>
+          </select></label>
           <label class="setting-line">按鈕大小<select id="touch-size"><option value="normal">標準</option><option value="large">加大</option></select></label>
           <label class="setting-line">介面動畫<select id="transitions"><option value="auto">跟隨系統</option><option value="off">關閉</option></select></label>
         </div>
@@ -91,6 +94,7 @@
           <span class="wallet"
             ><span class="coin">T</span><strong id="balance">—</strong
             ><small>代幣</small></span>
+          <button id="split-screen" aria-pressed="false" hidden><i data-icon="split"></i><span>對半分屏</span></button>
           <button class="app-control" data-route="settings" aria-label="遊戲設定"><i data-icon="gear"></i></button>
         </div>
       </header>
@@ -372,74 +376,78 @@
                   <i data-icon="ticket"></i>
                 </div>
                 <form id="bet-form">
-                  <div class="market-tabs" id="market-tabs">
-                    <button type="button" data-market="win" aria-pressed="true">
-                      獨贏</button
-                    ><button type="button" data-market="place" aria-pressed="false">
-                      位置</button
-                    ><button type="button" data-market="pair" aria-pressed="false">
-                      連贏</button
-                    ><button type="button" data-market="exacta" aria-pressed="false">
-                      二重彩
+                  <div class="selection-fields">
+                    <div class="market-tabs" id="market-tabs">
+                      <button type="button" data-market="win" aria-pressed="true">
+                        獨贏</button
+                      ><button type="button" data-market="place" aria-pressed="false">
+                        位置</button
+                      ><button type="button" data-market="pair" aria-pressed="false">
+                        連贏</button
+                      ><button type="button" data-market="exacta" aria-pressed="false">
+                        二重彩
+                      </button>
+                      <button type="button" data-market="trio" aria-pressed="false" hidden>
+                        單T
+                      </button>
+                      <button type="button" data-market="trifecta" aria-pressed="false" hidden>
+                        三重彩
+                      </button>
+                    </div>
+                    <p id="market-hint" class="hint">選中第一名馬匹</p>
+                    <label id="first-field" class="bet-field"
+                      ><span id="pick-label">投注馬匹</span><select id="pick" aria-labelledby="pick-label"></select>
+                    </label>
+                    <label id="second-field" class="bet-field" hidden
+                      ><span id="second-label">配搭馬匹</span><select id="second" aria-labelledby="second-label"></select
+                    ></label>
+                    <div id="pair-board" class="pair-board" hidden>
+                      <button id="swap-order" type="button" hidden></button>
+                      <p id="pair-heading">配搭賠率</p>
+                      <div id="pair-prices" role="group" aria-labelledby="pair-heading"></div>
+                    </div>
+                    <div id="podium-board" hidden>
+                      <div id="podium-slots" role="group" aria-label="選擇要更換嘅位置"></div>
+                      <p id="podium-instruction" aria-live="polite"></p>
+                      <div id="podium-options" role="group" aria-labelledby="podium-instruction"></div>
+                    </div>
+                    <div class="form-guide" id="form-guide" hidden></div>
+                  </div>
+                  <div class="stake-fields">
+                    <div class="stake-row">
+                      <label for="stake">投注代幣</label
+                      ><span>賠率 <b id="price">—</b></span>
+                    </div>
+                    <div class="amount">
+                      <button type="button" id="less" aria-label="減少十代幣">−</button
+                      ><input
+                        type="number"
+                        id="stake"
+                        name="stake"
+                        min="10"
+                        step="10"
+                        inputmode="numeric"
+                        value="50"
+                        aria-label="投注代幣"
+                      /><button type="button" id="more" aria-label="增加十代幣">
+                        ＋
+                      </button>
+                    </div>
+                    <div class="chips" id="chips">
+                      <button type="button" data-stake="10">10</button
+                      ><button type="button" data-stake="50">50</button
+                      ><button type="button" data-stake="100">100</button
+                      ><button type="button" data-stake="250">250</button>
+                    </div>
+                    <div class="potential">
+                      <span>預計派彩<small>含本金</small></span
+                      ><strong id="potential">—</strong>
+                    </div>
+                    <p id="stake-error" class="stake-error" role="status"></p>
+                    <button type="button" id="refill" class="refill" hidden>
+                      領取 1,000 枚遊戲代幣
                     </button>
-                    <button type="button" data-market="trio" aria-pressed="false" hidden>
-                      單T
-                    </button>
-                    <button type="button" data-market="trifecta" aria-pressed="false" hidden>
-                      三重彩
-                    </button>
                   </div>
-                  <p id="market-hint" class="hint">選中第一名馬匹</p>
-                  <label id="first-field" class="bet-field"
-                    ><span id="pick-label">投注馬匹</span><select id="pick" aria-labelledby="pick-label"></select>
-                  </label>
-                  <label id="second-field" class="bet-field" hidden
-                    ><span id="second-label">配搭馬匹</span><select id="second" aria-labelledby="second-label"></select
-                  ></label>
-                  <div id="pair-board" class="pair-board" hidden>
-                    <button id="swap-order" type="button" hidden></button>
-                    <p id="pair-heading">配搭賠率</p>
-                    <div id="pair-prices" role="group" aria-labelledby="pair-heading"></div>
-                  </div>
-                  <div id="podium-board" hidden>
-                    <div id="podium-slots" role="group" aria-label="選擇要更換嘅位置"></div>
-                    <p id="podium-instruction" aria-live="polite"></p>
-                    <div id="podium-options" role="group" aria-labelledby="podium-instruction"></div>
-                  </div>
-                  <div class="form-guide" id="form-guide" hidden></div>
-                  <div class="stake-row">
-                    <label for="stake">投注代幣</label
-                    ><span>賠率 <b id="price">—</b></span>
-                  </div>
-                  <div class="amount">
-                    <button type="button" id="less" aria-label="減少十代幣">−</button
-                    ><input
-                      type="number"
-                      id="stake"
-                      name="stake"
-                      min="10"
-                      step="10"
-                      inputmode="numeric"
-                      value="50"
-                      aria-label="投注代幣"
-                    /><button type="button" id="more" aria-label="增加十代幣">
-                      ＋
-                    </button>
-                  </div>
-                  <div class="chips" id="chips">
-                    <button type="button" data-stake="10">10</button
-                    ><button type="button" data-stake="50">50</button
-                    ><button type="button" data-stake="100">100</button
-                    ><button type="button" data-stake="250">250</button>
-                  </div>
-                  <div class="potential">
-                    <span>預計派彩<small>含本金</small></span
-                    ><strong id="potential">—</strong>
-                  </div>
-                  <p id="stake-error" class="stake-error" role="status"></p>
-                  <button type="button" id="refill" class="refill" hidden>
-                    領取 1,000 枚遊戲代幣
-                  </button>
                   <div class="pace-preview">
                     <strong id="pace-name"></strong>
                     <p id="pace-hint"></p>

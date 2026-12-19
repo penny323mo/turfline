@@ -9,14 +9,60 @@ function preferences() {
   try {
     const stored = JSON.parse(localStorage.getItem(prefKey));
     return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
-  }
-  catch { return {}; }
+  } catch { return {}; }
 }
 
 export function preferredView(view) {
   const camera = preferences().camera;
   if (!liveCameras.some(c => c.id === camera)) return view;
   return { horse: view.horse, cam: camera };
+}
+
+// Inner displays have room for a feed and controls on separate halves.
+// Safari may expose only the viewport size. The manual choice works in that case.
+function splitLayout(mode) {
+  const button = $("split-screen");
+  const roomy = matchMedia("(orientation:portrait) and (min-width:560px) and (min-height:700px), " +
+    "(orientation:landscape) and (min-width:800px) and (min-height:510px)");
+  const folded = matchMedia("(device-posture: folded)");
+  const app = $("race-app");
+  let lastWidth = innerWidth;
+  const splitByDevice = () => folded.matches || window.viewport?.segments?.length === 2;
+  function update() {
+    // Reflowing the bet form from one to two columns invalidates its old
+    // scroll offset. Keep the selection in sight without resetting its inputs.
+    if (lastWidth !== innerWidth && !app.hidden && !$("pane-slip").hidden && !$("bet-form").hidden) {
+      $("pane-slip").scrollTop = 0;
+      const focused = document.activeElement;
+      if (focused.matches("#bet-form input:focus, #bet-form select:focus"))
+        focused.scrollIntoView({ block: "nearest" });
+    }
+    lastWidth = innerWidth;
+    button.hidden = !roomy.matches;
+    const segments = window.viewport?.segments;
+    const active = roomy.matches && (mode.value === "split" || (mode.value === "auto" && splitByDevice()));
+    button.setAttribute("aria-pressed", String(active));
+    if (active) {
+      const stacked = innerHeight >= innerWidth;
+      const edge = stacked ? "top" : "left";
+      const second = segments?.length === 2 && Math.max(...segments.map(s => s[edge]));
+      app.style.setProperty("--split-at", second ? second + "px" : stacked ? "50dvh" : "50vw");
+      app.dataset.split = stacked ? "rows" : "columns";
+    } else {
+      app.removeAttribute("data-split");
+      app.style.removeProperty("--split-at");
+    }
+  }
+  button.onclick = () => {
+    const standard = splitByDevice() ? "flat" : "auto";
+    mode.value = app.dataset.split ? standard : "split";
+    mode.dispatchEvent(new Event("change"));
+  };
+  // WebKit can deliver resize before MediaQueryList reflects the new viewport.
+  roomy.addEventListener("change", update);
+  window.addEventListener("resize", update);
+  folded.addEventListener("change", update);
+  return update;
 }
 
 // Screens own navigation only. The race, wallet and replay still have a single
@@ -30,10 +76,12 @@ export function mountShell({ version, special, challenge, onCamera, onReturn }) 
   const camera = $("preferred-camera");
   camera.add(new Option("沿用上次", "last"));
   for (const c of liveCameras) camera.add(new Option(c.name, c.id));
-  const settings = { camera, size: $("touch-size"), motion: $("transitions") };
+  const settings = { camera, size: $("touch-size"), motion: $("transitions"), layout: $("display-mode") };
+  const layout = splitLayout(settings.layout);
   function apply() {
     body.dataset.touch = settings.size.value;
     body.dataset.motion = settings.motion.value;
+    layout();
   }
   for (const [key, element] of Object.entries(settings)) {
     if ([...element.options].some(o => o.value === prefs[key])) element.value = prefs[key];
@@ -164,7 +212,7 @@ export function mountShell({ version, special, challenge, onCamera, onReturn }) 
       if (next && !challenge) $("watch-replay").after(next);
       $("entry-title").textContent = race.phase === "running" ? "繼續觀賽" :
         race.phase === "settled" ? "查看賽果" : race.tickets.length ? "繼續賽事" : "進入馬場";
-      $("entry-info").textContent = [$("meet-number"), $("meet-name"), $("meet-distance")].map(el => el.textContent).join("　·　");
+      $("entry-info").textContent = [$("meet-number"), $("meet-name"), $("meet-distance")].map(el => el.textContent).join(" · ");
       $("live-notice").hidden = race.phase !== "running";
       select('#race-tabs [data-pane="track"] span').textContent =
         { open: "亮相圈", running: "直播", settled: "賽果", replay: "重播" }[phase];
