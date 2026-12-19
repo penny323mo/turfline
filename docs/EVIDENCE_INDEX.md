@@ -13,3 +13,10 @@
 | S | `baseline/commit.txt` 及 `source-046370e.tar.gz` | 原版完整 Git tracked 源碼，依賴由 lockfile 還原 |
 
 同角度比較用同名檔及 index 記錄。實機操作、授權法律意見、玩家接受程度、外部發布唔能夠由本機測試推論。
+
+## Round 1　地圖
+
+- `baseline/bend.mp4`、`round1/bend.mp4` 同場 04，由跑過 278 米到 780 米。兩邊同一時鐘起點實速順播，影片編碼各自開始，逐幀時間以截圖索引為準。
+- `round1/scenes/` 對照 C 同名圖片，`round1/matched.json` 核對 32 組時間、走位、焦點、視窗及鏡頭。
+- `round1/before-orientation.log`、`direction.log`、`radar-test.json` 及原版與更新版各自嘅 `radar-390.jpg`、`radar-880.jpg`。刻意令 WebGL 建立失敗，單獨記錄預期警告。
+- `baseline/investigate-cpu.json` 用獨立 CPU 錄製定位首個廣角長任務，唔列入幀率比較。

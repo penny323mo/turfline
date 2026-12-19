@@ -4,29 +4,42 @@ import { horses } from "./data.js";
 import { linePose } from "./racing-line.js";
 import { predictionView } from "./prediction-view.js";
 
-// Project the same centreline used for the race. Only the runner moves between ticks.
+// +Y is up on the course. Seen from above, +X maps right and +Z maps
+// down a canvas. Rotate the course to aim the home straight right; swapping
+// axes without the minus sign would turn both right-hand bends into lefts.
+export function courseInsetView(race, width, height) {
+  const oval = courseOval(race);
+  const { near, far, radius } = oval;
+  const scale = Math.min((width - 36) / (far - near + radius * 2), (height - 32) / (radius * 2));
+  const centre = (near + far) / 2;
+  const point = metres => {
+    const p = coursePoint(metres, 0, oval);
+    return { x: width / 2 + (p.z - centre) * scale, y: height / 2 - (p.x + radius) * scale };
+  };
+  return { point, scale, oval };
+}
+
+export function paradeMapPoint(p, cx, cy, r) {
+  return { x: cx + (p.x - ringCentre.x) * r / ringRadius, y: cy + (p.z - ringCentre.z) * r / ringRadius };
+}
+
 export function createCourseInset(canvas) {
   const ctx = canvas.getContext("2d");
   const { width, height } = canvas;
-  let course, scale, offset, previousRace;
-  function point(metres) {
-    const { x, z } = coursePoint(metres, 0, course);
-    return [offset + z * scale, height / 2 + (x + course.radius) * scale];
-  }
+  let point, previousRace;
   function drawCourse(race) {
-    course = courseOval(race);
-    const { near, far, radius } = course;
-    scale = (width - 36) / (far - near + radius * 2);
-    offset = 18 - (near - radius) * scale;
-    const r = radius * scale;
+    const view = courseInsetView(race, width, height);
+    point = view.point;
+    const { near, far, radius, bendEntry } = view.oval;
+    const r = radius * view.scale, entry = point(bendEntry);
     const route = new Path2D();
-    route.roundRect(18, height / 2 - r, width - 36, r * 2, r);
-    const [startX, startY] = point(courseStart(race));
-    const [finishX, finishY] = point(LENGTH);
+    route.roundRect(entry.x - r, height / 2 - r, (far - near) * view.scale + r * 2, r * 2, r);
+    const start = point(courseStart(race)), finish = point(LENGTH);
     const racing = new Path2D();
-    racing.moveTo(startX, startY);
-    racing.arc(offset + near * scale, height / 2, r, -Math.PI / 2, -Math.PI * 1.5, true);
-    racing.lineTo(finishX, finishY);
+    racing.moveTo(start.x, start.y);
+    racing.lineTo(entry.x, entry.y);
+    racing.arc(entry.x, height / 2, r, Math.PI / 2, 1.5 * Math.PI);
+    racing.lineTo(finish.x, finish.y);
     const plate = document.createElement("canvas");
     plate.width = width;
     plate.height = height;
@@ -37,8 +50,12 @@ export function createCourseInset(canvas) {
     pen.strokeStyle = "#d9f66b";
     pen.stroke(racing);
     pen.fillStyle = "#fff";
-    pen.fillRect(finishX - 2, finishY - 11, 4, 22);
-    pen.fillRect(startX - 2, startY - 7, 4, 14);
+    pen.fillRect(start.x - 2, start.y - 8, 4, 16);
+    // The chequered line stays legible even in the 66px phone inset.
+    for (let col = 0; col < 2; col++) for (let row = 0; row < 4; row++) {
+      pen.fillStyle = (col + row) % 2 ? "#102325" : "#fff";
+      pen.fillRect(finish.x - 6 + col * 6, finish.y - 12 + row * 6, 6, 6);
+    }
     return plate;
   }
   let background;
@@ -49,11 +66,22 @@ export function createCourseInset(canvas) {
       background = drawCourse(race);
       previousRace = race;
     }
-    const [x, y] = point(frame.ds[runner]);
+    const d = frame.ds[runner], { x, y } = point(d), ahead = point(d + 1);
     ctx.clearRect(0, 0, width, height);
     ctx.drawImage(background, 0, 0);
     ctx.beginPath();
-    ctx.arc(x, y, 10, 0, 2 * Math.PI);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(ahead.y - y, ahead.x - x));
+    ctx.moveTo(24, 0);
+    ctx.lineTo(8, -10);
+    ctx.lineTo(8, 10);
+    ctx.closePath();
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(x, y, 11, 0, 2 * Math.PI);
     ctx.fillStyle = horses[runner].color;
     ctx.fill();
     ctx.strokeStyle = "#fff";
@@ -71,7 +99,9 @@ export function mapView(ds, w, h, topEdge = h * 0.2, bottomEdge = h * 0.78, oval
   function local(p) {
     const x = p.x - axis.x, z = p.z - axis.z;
     const ahead = x * sin + z * cos, across = x * cos - z * sin;
-    return portrait ? [across, -ahead] : [ahead, across];
+    // Across increases towards the outer (left) rail. Keep it on the
+    // left when running up the screen, or above when running right.
+    return portrait ? [-across, -ahead] : [ahead, -across];
   }
   const edges = [];
   for (let i = 0; i <= 24; i++) {
@@ -195,10 +225,7 @@ export function createRadar(canvas, onPick) {
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
-      return (i) => {
-        const p = paradePoint(i,paradeTime);
-        return { x: w/2 + (p.x-ringCentre.x)*r/ringRadius, y: y-(p.z-ringCentre.z)*r/ringRadius };
-      };
+      return i => paradeMapPoint(paradePoint(i,paradeTime), w/2, y, r);
     }
     const runnerPoint = paradeTime === null ? courseProjection() : paradeProjection();
     const dots = ds.map((d,i) => runnerPoint(i,d));
