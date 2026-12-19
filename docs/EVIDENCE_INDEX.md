@@ -86,3 +86,6 @@
 - R7 整合畫幅　`round7/{before,after}/views/index.json` 及兩邊各 83 張實機瀏覽器截圖。046370e 後嘅 R6 對 47b7ee1，83 組 cards 完全一致（檔名、畫幅、鏡頭、賽時、馬位、次序及畫面狀態），兩邊 errors 都係空。
 
 - R7 整合重測　`round7/run/{compare.md,compare.json,after-line.md,after-line.json,series.log}`。同層 original 及 candidate 各 3 份 run-N.json 同 run-N.metrics.json。原版 046370e、新版 47b7ee1。主體計算由開跑至結算。賽後六秒原始回調、提交間隔同有意停畫所佔區間分列。
+
+- R8a　`round8/{before,mix}/air.mp4`、`air-settled.json`、`air.json`。種子 142、952×586、全螢幕 1×。mix 記錄音訊節點 call key、時間、字幕及延遲，`round8/speed/twice.mp4` 係同場 2× 尾段。實錄取遊戲 Web Audio 混音，唔代表揚聲器或耳機實測。
+- 聲音及介面　`round8/booth/{selected.wav,feed-red.log}`、`round8/checks/booth{,-wk}.json`、`round8/original/fullscreen`、`round8/broadcast-{0,1}/fullscreen`。0 代表 Chrome，1 代表 WebKit。原本未加總音量、四位數錯位、改後同畫幅分別見 original、bars-0、broadcast-0 裡面嘅 cover-auto-initial 或 cover-auto-duel。

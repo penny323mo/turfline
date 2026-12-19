@@ -1,19 +1,8 @@
-import { courseOval, LENGTH } from "./course.js";
+import { LENGTH } from "./course.js";
+import { createRaceFeed } from "./race-feed.js";
 import { fieldOf } from "./roster.js";
 import { markets, snapshotAt, twoRunnerMarket } from "./race.js";
 import { battleTrace, chaseRival } from "./broadcast.js";
-
-
-const calls = [
-  leader => "開閘！" + leader + "喺前面搶位。",
-  leader => "入彎，" + leader + "帶住馬群。",
-  leader => "轉入直路，" + leader + "帶頭。",
-  (leader, second, gap) => "最後二百米！" + leader + (gap <= 1.5 ? "同" + second + "幾乎並排！"
-    : "領先" + second + " " + gap.toFixed(1) + " 米。"),
-  (leader, second, gap) => "最後一百米！" + leader + (gap <= 2.5
-    ? "同" + second + "爭先！" : "領先" + second + " " + gap.toFixed(1) + " 米。"),
-  leader => leader + "率先衝線！",
-];
 
 function chaseStatus(race, frame, runner) {
   const name = i => fieldOf(race)[i].name;
@@ -74,91 +63,26 @@ function createBattleReadout(onLock) {
   };
 }
 
-export function createLiveCommentary(onFollow, onLock) {
+export function createLiveCommentary(onFollow, onLock, announce) {
   const panel = document.getElementById("live-story");
   const caption = document.getElementById("live-caption");
   const chase = document.getElementById("live-chase");
   const follow = document.getElementById("follow-ticket");
-  const sound = document.getElementById("commentary");
+  const feed = createRaceFeed();
   const showBattle = createBattleReadout(onLock);
-  const speech = window.speechSynthesis;
   let watchedPair;
-  let voice, raceNumber, section, leader, contender, contenderSince, wasReplay = false, lastSpoken = -Infinity;
   follow.onclick = () => onFollow(Number(follow.dataset.runner), watchedPair);
-  function findVoice() {
-    return speech?.getVoices().find(candidate =>
-      candidate.localService && /^(yue(?:-|$)|zh[-_]HK(?:-|$))/i.test(candidate.lang));
-  }
-  sound.onclick = () => {
-    if (voice) {
-      speech.cancel();
-      voice = undefined;
-    } else {
-      voice = findVoice();
-      if (!voice) {
-        sound.textContent = "報馬未可用";
-        sound.setAttribute("aria-label", "此裝置暫無廣東話聲線");
-        return;
-      }
-    }
-    sound.textContent = voice ? "報馬 開" : "報馬 關";
-    sound.setAttribute("aria-pressed", String(!!voice));
-    sound.removeAttribute("aria-label");
-    if (voice && !panel.hidden && caption.textContent && section < calls.length - 1) speak(caption.textContent);
-  };
-  function cancelSpeech() {
-    if (voice) speech.cancel();
-  }
-  document.addEventListener("visibilitychange", () => { if (document.hidden) cancelSpeech(); });
-  window.addEventListener("pagehide", cancelSpeech);
-  function speak(message) {
-    const line = new SpeechSynthesisUtterance(message);
-    line.voice = voice;
-    line.lang = voice.lang;
-    line.rate = 1.12;
-    speech.speak(line);
-    lastSpoken = performance.now();
-  }
-  function announce(message, important) {
-    caption.textContent = message;
-    if (!voice || document.hidden || (!important && (speech.speaking || performance.now() - lastSpoken < 3400))) return;
-    if (important) speech.cancel();
-    speak(message);
-  }
   return (race, frame, runner, replay, ticket, rival, locked) => {
     panel.hidden = replay || !frame || frame.t < 0;
-    if (replay && !wasReplay) cancelSpeech();
-    wasReplay = replay;
+    const visible = !replay && !document.hidden && document.body.dataset.screen === "race";
+    const event = feed(race,visible ? frame : null);
     if (panel.hidden) return;
-    if (raceNumber !== race.number) {
-      raceNumber = race.number;
-      section = undefined;
-      contender = undefined;
+    if (event) {
+      caption.textContent = event.caption;
+      if (event.clip) announce(event,frame.remaining);
     }
     const horses = fieldOf(race);
     const name = i => horses[i].name;
-    const d = frame.remaining;
-    const oval = courseOval(race);
-    const currentSection = d === 0 ? 5 : d <= 100 ? 4 : d <= 200 ? 3 : d <= oval.straight ? 2 : d <= LENGTH - oval.bendEntry ? 1 : 0;
-    const first = frame.order[0];
-    if (section !== currentSection) {
-      section = currentSection;
-      leader = first;
-      contender = undefined;
-      const second = frame.order[1];
-      const message = calls[currentSection](name(first), name(second), frame.ds[first] - frame.ds[second]);
-      if (race.phase === "running") announce(message, currentSection >= 3);
-      else caption.textContent = message;
-    } else if (race.phase === "running" && d > 0) {
-      if (first === leader) contender = undefined;
-      else if (contender !== first) {
-        contender = first;
-        contenderSince = frame.t;
-      } else if (frame.t - contenderSince >= 0.75) {
-        announce(name(first) + "越過" + name(leader) + "，升上首位！", false);
-        leader = first;
-      }
-    }
     showBattle(race, frame, runner, rival, locked);
     chase.hidden = rival !== undefined;
     let update;

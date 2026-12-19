@@ -4,6 +4,7 @@ import { crowdLift, fieldRecordings, fieldSound, gateRelease, standReserve } fro
 import { racingDistance } from "./racing-line.js";
 import { rightLead } from "./gallop-lead.js";
 import { raceStride, stanceStarts } from "./stride.js";
+import { raceBooth } from "./booth.js";
 import { raceMusic } from "./race-music.js";
 
 // The skinned hoof takes this fraction of a stride to reach the turf after
@@ -107,6 +108,7 @@ async function openOutput() {
 
 export function raceAudio(onState) {
   let ctx, buffers, crowd, rain, score, music = false, effects = false, schedule = null;
+  let booth, narration;
   let opening, revision = 0;
   let recordings, air, gate, lastFrame, cheer, reserve, preparedRace;
   const reserveSound = () => reserve ??= standReserve(ctx);
@@ -217,12 +219,18 @@ export function raceAudio(onState) {
   }
 
   return {
-    get active() { return (music || effects) && ctx?.state === "running" && !document.hidden; },
-    async setChannels(playMusic, playEffects) {
+    get boothState() { return booth?.state ?? "off"; },
+    announce(event, rate, left) { if (narration) booth.announce(event, rate, left); },
+    get active() { return (music || effects || !!narration) && ctx?.state === "running" && !document.hidden; },
+    async setChannels(playMusic, playEffects, caller) {
       const request = ++revision;
       if (!playEffects) resetEffects();
       if (!playMusic) score?.stop();
-      if (!playMusic && !playEffects) {
+      if (!caller) {
+        narration = undefined;
+        booth?.setMode(undefined);
+      }
+      if (!playMusic && !playEffects && !caller) {
         music = effects = false;
         if (opening) await opening;
         if (ctx && request === revision) await ctx.suspend();
@@ -246,12 +254,21 @@ export function raceAudio(onState) {
         gate ??= gateRelease(ctx);
         prepareStand();
       }
+      if (caller) {
+        booth ??= raceBooth(ctx,onState);
+        booth.setMode(caller);
+        narration = caller;
+      }
       music = playMusic;
       effects = playEffects;
     },
     step(race, runner, t, rate, until, replay, frame, duck = 1, stride = false, shot, screenSeparation) {
       if (!this.active) return;
       const live = race.plan ? frame ?? snapshotAt(race, t) : null;
+      if (narration) {
+        if (replay || !live || t < 0) booth.stop();
+        duck = Math.min(duck,booth.level);
+      }
       if (music) {
         const part = replay ? (rate > 0 && !stride ? "race" : null)
           : !live ? "paddock" : !live.remaining ? "finish" : live.remaining <= 240 ? "sprint" : "race";

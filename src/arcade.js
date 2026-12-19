@@ -305,7 +305,7 @@ const showLiveCommentary = createLiveCommentary((runner, pair) => {
     updateCamera(runner, "duel", null, { rival, cam: cameraState.cam, race: game.race.number });
   }
   tick();
-});
+}, (event, left) => audio.announce(event, cameraState.speed, left));
 const { audio, unlock } = soundControls(syncSound, status);
 const showLatePick = createLatePick(async (runner, reward, bend) => {
   if (!ready || busy) return "";
@@ -1096,7 +1096,7 @@ function tick() {
       const oval = courseOval(r);
       const section = leader < oval.bendEntry ? "對面直路" : leader < oval.near ? "彎位" : "終點直路";
       const result = snap.t >= Math.max(...r.plan.map(h => h.finish)) ? "過線收步" : "衝線";
-      $("bug-distance").textContent = count > 0 ? "準備起步" : snap.remaining ? section + "　" + format(snap.remaining) + " m" : result;
+      $("bug-distance").textContent = count > 0 ? "準備起步" : snap.remaining ? section + " " + snap.remaining + "m" : result;
       const rank = snap.order.indexOf(cameraState.selected) + 1;
       $("bug-rank").textContent = count > 0 ? "第 " + horses[cameraState.selected].number + " 檔" : "焦點馬 第 " + rank + " 位";
       if (cameraState.battleFreeze) {
@@ -1578,9 +1578,13 @@ function fullInfo() {
   $("full").setAttribute("aria-label", full ? "離開全螢幕" : "全螢幕");
   if (full) {
     $("stage").append($("replay-deck"), $("order-strip"), $("late-pick"), $("audio-controls"));
+    $("audio-controls").append($("sound-master"));
     $("fullscreen-call").before($("live-story"));
     $("fs-replay").before($("start"), $("speed"));
-  } else shell.restore();
+  } else {
+    $("full").before($("sound-master"));
+    shell.restore();
+  }
 }
 document.addEventListener("fullscreenchange", fullInfo);
 document.addEventListener("keydown", (e) => {
@@ -1722,7 +1726,7 @@ $("rules-button").onclick = () =>
     "<li><b>六場限額挑戰</b><span>獨立用 " + BUDGET_START + " 枚代幣跑六場，完場餘額達 " + BUDGET_GOAL + " 枚就過關。途中可以跳過投注，無代幣補充，競猜以分數另計。</span></li>" +
     "<li><b>派彩及存檔</b><span>全場衝線後一次過結算，正賽保存最近 20 場，賽季生涯保存今季全部場次。本機瀏覽器記錄進度。代幣只供遊戲使用。餘額不足 10 枚且無未結算注項時可免費補充。</span></li></ul>" +
     '<p>看台聲取自 Canukfa 嘅 <a href="https://freesound.org/people/Canukfa/sounds/143306/">crowd at the fence during a race.wav</a>，經剪輯、濾音、分層、壓縮及循環處理。<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></p>' +
-    '<p>草地蹄聲由 Joseph Sardin 錄製，終點歡呼取自 FoolBoyMedia，均為 CC0。<a href="./licenses/track-audio.txt" target="_blank" rel="noopener">錄音來源與剪輯說明</a></p>',
+    '<p>草地蹄聲由 Joseph Sardin 錄製，終點歡呼取自 FoolBoyMedia，均為 CC0。現場粵語短評採用離線合成聲，設定可切換至裝置朗讀。<a href="./licenses/track-audio.txt" target="_blank" rel="noopener">錄音來源與剪輯說明</a></p>',
   );
 $("history-button").onclick = () =>
   dialog(

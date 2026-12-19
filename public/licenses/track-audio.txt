@@ -20,5 +20,15 @@ https://freesound.org/people/Canukfa/sounds/143306/
 https://creativecommons.org/licenses/by/3.0/
 Excerpt, filtering, compression, stereo layering, looping and re-encoding by Turfline.
 
+booth-hk-01.mp3
+Original Cantonese copy for Turfline. The voice was synthesized offline with
+Canto-TTS Nano's built-in synthetic default, without any supplied speaker
+reference. Takes were selected and edited for timing, pitch, EQ, dynamics
+and level, then packed as a single local recording.
+https://huggingface.co/typangaa/canto-tts-nano/tree/fe17418a293d9be85685ddf750b0cfef9c88abb4
+https://github.com/typangaa/canto-tts
+The tools and model are listed under Apache 2.0. Only the edited audio is
+distributed here. No model weights, training data or speech SDK are bundled.
+
 Music, wind, rain, the starting gate, synthetic impact fallback and broadcast cues are generated in the game.
 No endorsement of Turfline by the recordists is implied.

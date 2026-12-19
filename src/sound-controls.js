@@ -1,3 +1,4 @@
+import { localCantonese } from "./booth.js";
 import { raceAudio } from "./race-audio.js";
 
 const key = "turfline-sound";
@@ -6,34 +7,66 @@ function preferences() {
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (saved && ["music", "effects", "muted"].every(k => typeof saved[k] === "boolean") &&
-        (saved.music || saved.effects)) return saved;
+        (saved.music || saved.effects || saved.commentary === true)) {
+      // Existing players previously opted in per session. Keep their mix.
+      return { ...saved, commentary:saved.commentary === true, source:saved.source === "device" ? "device" : "booth" };
+    }
   } catch { /* Storage may be unavailable in private browsing. */ }
-  return { music: true, effects: true, muted: false };
+  return { music: true, effects: true, commentary: true, source: "booth", muted: false };
 }
 
 export function soundControls(sync, status) {
   const master = document.getElementById("sound-master");
-  const commentary = document.getElementById("commentary");
+  const source = document.getElementById("call-source");
   const channels = [
     [document.getElementById("music"), "music", "音樂"],
     [document.getElementById("sound"), "effects", "音效"],
+    [document.getElementById("commentary"), "commentary", "報馬"],
   ];
   const prefs = preferences();
   const audio = raceAudio(render);
-  const speaking = () => commentary.getAttribute("aria-pressed") === "true";
+  function checkVoice() {
+    const device = source.querySelector('[value="device"]');
+    device.disabled = !localCantonese();
+    device.textContent = device.disabled ? "裝置未有粵語聲" : "裝置朗讀字幕";
+    const next = prefs.source === "device" && !device.disabled ? "device" : "booth";
+    if (source.value !== next) {
+      source.value = next;
+      if (audio.active && prefs.commentary) apply();
+    }
+  }
+  checkVoice();
+  window.speechSynthesis?.addEventListener?.("voiceschanged",checkVoice);
+  source.onchange = () => {
+    prefs.source = source.value;
+    save();
+    if (audio.active && prefs.commentary) apply();
+  };
   let started = false, opening = false, request = 0;
 
   function render() {
-    const on = audio.active || speaking();
+    const on = audio.active;
     const pending = opening && !on;
     master.setAttribute("aria-busy", String(pending));
     master.setAttribute("aria-pressed", String(on));
     master.setAttribute("aria-label", pending ? "正在接通，撳一下取消" : on ? "全部靜音" : "開啟遊戲聲音");
     master.querySelector("span").textContent = pending ? "接通" : on ? "有聲" : "開聲";
     for (const [button, name, label] of channels) {
-      const active = audio.active && prefs[name];
-      button.textContent = label + (active ? " 開" : pending && prefs[name] ? " …" : " 關");
-      button.setAttribute("aria-label", (active ? "關閉" : "開啟") + label);
+      const selected = audio.active && prefs[name];
+      if (selected && name === "commentary" && audio.boothState === "unavailable") {
+        const prefix = document.createElement("span");
+        prefix.textContent = "報馬";
+        button.replaceChildren(prefix, "重試");
+        button.setAttribute("aria-label","報馬音檔未能載入，撳一下重試");
+        button.setAttribute("aria-pressed","false");
+        continue;
+      }
+      const active = selected && (name !== "commentary" || audio.boothState !== "loading");
+      const state = document.createElement("span");
+      const busy = selected && !active || pending && prefs[name];
+      state.textContent = active ? " 開" : busy ? " …" : " 關";
+      button.replaceChildren(label,state);
+      button.setAttribute("aria-label", (active || busy ? "關閉" : "開啟") + label);
       button.setAttribute("aria-pressed", String(active));
     }
   }
@@ -44,7 +77,8 @@ export function soundControls(sync, status) {
     opening = play && !audio.active;
     render();
     try {
-      await audio.setChannels(play && prefs.music, play && prefs.effects);
+      await audio.setChannels(play && prefs.music, play && prefs.effects,
+        play && prefs.commentary ? source.value : undefined);
       if (id !== request) return;
       if (audio.active) {
         sync();
@@ -59,24 +93,29 @@ export function soundControls(sync, status) {
     }
   }
 
+  function save() {
+    try { localStorage.setItem(key, JSON.stringify(prefs)); } catch { /* Use this tab only. */ }
+  }
   function choose(sample) {
     started = true;
-    try { localStorage.setItem(key, JSON.stringify(prefs)); } catch { /* Use this tab only. */ }
+    save();
     apply(sample);
   }
   master.onclick = () => {
-    prefs.muted = opening || audio.active || speaking();
-    if (speaking()) commentary.click();
+    prefs.muted = opening || audio.active;
     choose(!prefs.music);
   };
-  commentary.addEventListener("click", render);
   for (const [button, name] of channels) {
     button.onclick = () => {
-      const other = name === "music" ? "effects" : "music";
+      if (name === "commentary" && audio.boothState === "unavailable") {
+        apply();
+        return;
+      }
+      const others = channels.map(([,key]) => key).filter(key => key !== name);
       const enable = !(audio.active || opening) || !prefs[name];
       // The last channel doubles as mute. Remember its mix for the next unmute.
-      prefs.muted = !enable && !prefs[other];
-      if (!audio.active && !opening) prefs[other] = false;
+      prefs.muted = !enable && !others.some(key => prefs[key]);
+      if (!audio.active && !opening) for (const key of others) prefs[key] = false;
       if (!prefs.muted) prefs[name] = enable;
       choose(enable && name === "effects");
     };
