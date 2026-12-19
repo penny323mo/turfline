@@ -1,4 +1,12 @@
 const paths = {
+  back: '<path d="M20 12H4m7-7-7 7 7 7"/>',
+  next: '<path d="m9 5 7 7-7 7"/>',
+  record: '<path d="M4 21h16M6 16v-5m6 5V3m6 13V7" stroke-width="2.5"/>',
+  menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+  home: '<path d="m3 10 9-7 9 7v10h-6v-7H9v7H3Z"/>',
+  speaker: '<path d="M3 9h4l5-5v16l-5-5H3ZM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
+  muted: '<path d="M3 9h4l5-5v16l-5-5H3Zm13 1 5 5m0-5-5 5"/>',
+  gear: '<path d="m10 2-.7 2.5-2 .95-2.5-.6-2.2 3.7 1.9 1.9v3.1l-1.9 1.9 2.2 3.7 2.5-.6 2 .95L10 22h4l.7-2.5 2-.95 2.5.6 2.2-3.7-1.9-1.9v-3.1l1.9-1.9-2.2-3.7-2.5.6-2-.95L14 2Z"/><circle cx="12" cy="12" r="3.5"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15l3 3 5-5"/>',
   trophy: '<path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5m-4 2v6m-4 1h8"/>',
   friends: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 6 0 0 1 14 0m-1-15a3.5 3.5 0 0 1 0 7m3 3q4 1 4 5"/>',

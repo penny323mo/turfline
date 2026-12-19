@@ -2,43 +2,23 @@
 <html lang="zh-Hant">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#101310" />
     <title>Turfline ｜ 馬場觀測台</title>
     <link rel="icon" type="image/svg+xml" href="./turfline.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/auxiliary.css" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
   </head>
-  <body>
-    <header class="topbar">
-      <div class="top-inner">
-        <a href="#studio" class="brand" aria-label="Turfline 觀賽台"
-          ><img src="./turfline.svg" alt="" /><strong
-            >TURFLINE<span>.</span></strong
-          ></a
-        >
-        <div class="brand-divider"></div>
-        <nav aria-label="主要導覽">
-          <a href="./" class="nav-link">賽事直播</a>
-          <a href="#studio" id="nav-studio" class="nav-link current"
-            ><i data-icon="broadcast"></i>觀賽台</a
-          >
-          <a href="#library" id="nav-library" class="nav-link"
-            ><i data-icon="box"></i>模型庫</a
-          >
-        </nav>
-        <div class="top-end">
-          <span class="status"><b></b> 模型預覽</span
-          ><button
-            class="icon-btn help"
-            id="help"
-            aria-label="操作說明"
-            title="操作說明"
-          >
-            <i data-icon="help"></i>
-          </button>
-        </div>
-      </div>
+  <body class="collection">
+    <header class="sub-header">
+      <a class="back-link" href="./" aria-label="返回主選單">←</a>
+      <nav aria-label="模型預覽">
+        <a href="#library" id="nav-library"><i data-icon="box"></i>模型庫</a>
+        <a href="#studio" id="nav-studio"><i data-icon="broadcast"></i>觀賽台</a>
+      </nav>
+      <button class="back-link" id="help" aria-label="操作說明"><i data-icon="help"></i></button>
     </header>
     <main>
       <section id="studio">
@@ -170,29 +150,15 @@
           </div>
           <span class="library-count">03 <small>組素材</small></span>
         </div>
-        <div id="asset-cards" class="asset-grid"></div>
-        <div class="section-head">
-          <div class="section-title">
-            <span class="head-bar"></span>
-            <h2>同機位比較</h2>
-            <span class="subheading">MODEL COMPARISON</span>
-          </div>
+        <div class="collection-tabs" role="group" aria-label="瀏覽模型">
+          <button aria-pressed="true" aria-controls="compare">馬匹比較</button>
+          <button aria-pressed="false" aria-controls="venues">場地實景</button>
+          <button aria-pressed="false" aria-controls="asset-cards">素材與授權</button>
         </div>
         <div id="compare" class="compare-grid"></div>
-        <div class="section-head">
-          <div class="section-title">
-            <span class="head-bar"></span>
-            <h2>場地實景</h2>
-            <span class="subheading">VENUE CAMERAS</span>
-          </div>
-        </div>
-        <div class="venues" id="venues"></div>
+        <div id="venues" class="venues" hidden></div>
+        <div id="asset-cards" class="asset-grid" hidden></div>
       </section>
-      <footer>
-        <span class="foot-brand">TURFLINE<span>.</span></span
-        ><span>3D 賽馬模型預覽</span
-        ><span class="foot-version">STUDIO BUILD　/　0.1</span>
-      </footer>
     </main>
     <dialog id="help-dialog">
       <div class="dialog-head">

@@ -38,7 +38,9 @@ try {
     };
   }),game);
   await page.goto(base);
+  await page.click("#enter-race");
   await page.waitForSelector('#stage[data-render="3d"]');
+  await page.click('#race-tabs [data-pane=camera]');
   await page.selectOption('.quick-focus','5');
   console.log(await page.evaluate(() => {
     const gl = document.querySelector('#race-canvas').getContext('webgl2');

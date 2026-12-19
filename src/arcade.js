@@ -1,3 +1,4 @@
+import { mountShell, preferredView } from "./game-shell.js";
 import { horses as classicHorses, cameras } from "./data.js";
 import { fieldOf, runnerId, startsFor } from "./roster.js";
 import { dayScore, seasonComplete } from "./season.js";
@@ -91,12 +92,8 @@ const showMeetTools = !challenge && !match;
 const predictionUnit = challenge || budget || match ? "分" : "枚";
 const renderCarry = !challenge && !budget && !match && !season ? mountCarry($("carry-ticket"), act) : null;
 let renderMatch;
-$("season-link").hidden = !showMeetTools || budget;
 if (season) {
   document.body.dataset.mode = "season";
-  $("challenge-link").hidden = $("match-link").hidden = $("budget-link").hidden = true;
-  $("season-link").href = "./";
-  $("season-link").querySelector("span").textContent = "返回正賽";
   $("season-panel").hidden = false;
   document.title = "Turfline ｜ 賽季生涯";
 } else if (challenge) {
@@ -105,22 +102,12 @@ if (season) {
     history.replaceState(history.state, "", address);
   }
   document.body.dataset.mode = "challenge";
-  const link = $("challenge-link");
-  link.href = challenge === today ? "./" : "?challenge=daily";
-  link.querySelector("span").textContent = challenge === today ? "返回正賽" : "玩今日挑戰";
   $("challenge-date").textContent = challenge + " · 澳門時間";
   $("challenge-card").hidden = false;
-  $("budget-link").hidden = true;
-  $("match-link").hidden = true;
   $("slip-heading").closest("aside").setAttribute("aria-label", "直路挑戰玩法");
   document.title = "Turfline ｜ 每日直路挑戰";
 } else if (budget) {
   document.body.dataset.mode = "budget";
-  $("challenge-link").hidden = true;
-  $("match-link").hidden = true;
-  const link = $("budget-link");
-  link.href = "./";
-  link.querySelector("span").textContent = "返回正賽";
   $("budget-panel").hidden = false;
   $("budget-rules").textContent = BUDGET_START + " 枚起步 · 六場內無補充 · 競猜獨立計分";
   document.title = "Turfline ｜ 六場限額挑戰";
@@ -130,9 +117,7 @@ if (season) {
     history.replaceState(history.state, "", address);
   }
   document.body.dataset.mode = "match";
-  $("challenge-link").hidden = $("budget-link").hidden = $("meet-button").hidden = true;
-  $("match-link").href = "./";
-  $("match-link").querySelector("span").textContent = "返回正賽";
+  $("meet-button").hidden = true;
   const received = address.searchParams.get("result");
   const opponent = readMatchResult(received, match);
   renderMatch = mountFriendMatch(match, opponent, received !== null && !opponent);
@@ -168,12 +153,17 @@ function ticketFinish(ticket, order) {
   const ranks = ticket.picks.map(i => horses[i].number + " 號第 " + (order.indexOf(i) + 1) + " 名").join(" · ");
   return podiumMarket(ticket.market) ? podiumVerdict(podiumScore(ticket, order), true) + " ｜ " + ranks : ranks;
 }
+let noticeTimer;
 const status = (msg) => {
-  $("message").textContent = msg;
+  const notice = $("message");
+  clearTimeout(noticeTimer);
+  notice.hidden = !msg;
+  notice.textContent = msg;
+  if (msg) noticeTimer = setTimeout(() => { notice.hidden = true; }, 3500);
 };
 const finishCam = { id: "line", name: "終點定鏡", en: "FINISH LINE" };
 const raceCameras = [...cameras, finishCam, ...liveCameras.slice(cameras.length)];
-const initialView = challenge ? { horse: 0, cam: "pack" } : readView(season);
+const initialView = challenge ? { horse: 0, cam: "pack" } : preferredView(readView(season));
 let game = season ? newSeasonGame() : match ? newMatch(match) : budget ? newBudgetGame() : newGame(),
   save,
   stage,
@@ -551,6 +541,9 @@ function quote() {
       stake >= 10 &&
       stake % 10 === 0 &&
       stake <= game.balance;
+  $("bet-summary").textContent = valid ? format(stake) + " 枚" : "";
+  $("bet-choice").textContent = markets[market] + "　" +
+    picks.map(i => pad(horses[i].number)).join(market === "exacta" || market === "trifecta" ? " → " : " ＋ ") + "　·　" + price.toFixed(1) + "×";
   $("price").textContent = price.toFixed(1) + "×";
   $("potential").textContent = valid ? format(returns(stake, price)) : "—";
   $("stake-error").textContent = valid
@@ -825,6 +818,7 @@ function display() {
     : replay ? "重播排名" : done
       ? "正式賽果"
       : "場上排名";
+  $("next")?.remove();
   $("closed").innerHTML = done
     ? '<div class="eyebrow small">OFFICIAL RESULT</div><h3>' +
       horses[r.settlement.order[0]].name +
@@ -904,6 +898,7 @@ function display() {
   ticketPanel();
   showForm();
   quote();
+  shell.sync(r, replay);
   if ($("dialog").open && $("meet-select")) renderMeet();
   if ($("dialog").open && $("form-comparison")) renderForm?.();
   tick();
@@ -939,6 +934,10 @@ async function act(change, message = "", guard = game.race.number) {
 }
 function syncSound(frame) {
   if (!audio.active) return;
+  if (document.body.dataset.screen !== "race") {
+    audio.step({}, 0, 0, 0, 0, false);
+    return;
+  }
   const r = game.race;
   const rate = replay ? (replay.playing ? replay.rate : 0) : cameraState.speed;
   const end = replay ? replay.to : r.plan ? runOutEnd(r) : 0;
@@ -1047,7 +1046,7 @@ function tick() {
     const raceKey = (game.budgetAttempt ?? 0) + "/" + r.number;
     if (live && snap.t >= 0 && lastBell !== raceKey) {
       lastBell = raceKey;
-      if (snap.t < 0.45) audio.bell();
+      if (snap.t < 0.45 && document.body.dataset.screen === "race") audio.bell();
     }
     if (
       live &&
@@ -1083,7 +1082,7 @@ function tick() {
 }
 $("closed").addEventListener("click", (e) => {
   const b = e.target.closest("[data-follow]");
-  if (b) updateCamera(Number(b.dataset.follow));
+  if (b) { updateCamera(Number(b.dataset.follow)); shell.pane("track"); }
 });
 $("bet-form").onsubmit = async (e) => {
   e.preventDefault();
@@ -1114,6 +1113,7 @@ $("ticket-list").onclick = (e) => {
     if (game.race.settlement && !replay) beginReplay();
     if (replay?.battle) playScope("finish");
     followPair(ticket);
+    shell.pane("track");
     $("stage").focus({ preventScroll: true });
     $("stage").scrollIntoView({ block: "nearest" });
     return;
@@ -1164,8 +1164,9 @@ function focusSlip() {
   active.focus({ preventScroll: true });
 }
 $("open-slip").onclick = () => {
+  shell.pane("slip");
+  $("pane-slip").scrollTop = 0;
   focusSlip();
-  document.querySelector(".slip").scrollIntoView({ block: "start" });
 };
 $("speed").onclick = () => {
   const speed = cameraState.speed === 1 ? 2 : 1;
@@ -1209,11 +1210,12 @@ $("field-body").onclick = (e) => {
     $("pick").value = price.dataset.runner;
     pickMarket(price.dataset.price);
     updateCamera(Number(price.dataset.runner));
-    $("pick").focus();
+    shell.pane("slip");
+    focusSlip();
     return;
   }
   const b = e.target.closest("[data-focus]");
-  if (b) updateCamera(Number(b.dataset.focus));
+  if (b) { updateCamera(Number(b.dataset.focus)); shell.pane("track"); }
 };
 $("fs-horse").onchange = quickFocus.onchange = (e) =>
   updateCamera(Number(e.target.value));
@@ -1446,26 +1448,22 @@ function fullInfo() {
   if (!full) setCinema(false);
   $("full").innerHTML = icon(full ? "shrink" : "expand");
   $("full").setAttribute("aria-label", full ? "離開全螢幕" : "全螢幕");
-  if (full) $("stage").append($("replay-deck"));
-  else document.querySelector(".broadcast-strip").after($("replay-deck"));
   if (full) {
-    $("stage").append($("order-strip"), $("late-pick"), $("audio-controls"));
+    $("stage").append($("replay-deck"), $("order-strip"), $("late-pick"), $("audio-controls"));
     $("fullscreen-call").before($("live-story"));
-  } else {
-    $("stage").after($("order-strip"), $("live-story"), $("podium-watch"), $("late-pick"));
-    quickFocus.after($("audio-controls"));
-  }
-  const actionAnchor = full ? $("fs-replay") : $("watch-replay");
-  actionAnchor.before($("start"), $("speed"));
+    $("fs-replay").before($("start"), $("speed"));
+  } else shell.restore();
 }
 document.addEventListener("fullscreenchange", fullInfo);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && $("stage").classList.contains("expanded")) {
     $("stage").classList.remove("expanded");
     fullInfo();
+    e.preventDefault();
+    return;
   }
   if (
-    $("dialog").open ||
+    document.body.dataset.screen !== "race" || $("dialog").open ||
     e.metaKey ||
     e.ctrlKey ||
     e.altKey ||
@@ -1496,6 +1494,7 @@ function showHorseGuide(first, second) {
     }
     updateCamera(runner);
     $("dialog").close();
+    $("pane-slip").scrollTop = 0;
     focusSlip();
   }, {
     second,
@@ -1696,6 +1695,13 @@ function reportSave(state) {
     $("loading").hidden = false;
   }
 }
+const shell = mountShell({
+  version, special: !!(season || budget || match || challenge), challenge,
+  onCamera: cam => {
+    if (!replay && !challenge) updateCamera(cameraState.selected, cam, null);
+  },
+  onReturn: () => stage?.cut(),
+});
 async function init() {
   const [key, initial] = challenge ? ["challenge:" + challenge, () => newChallenge(challenge)]
     : match ? ["match:" + match, () => newMatch(match)]
@@ -1711,6 +1717,13 @@ async function init() {
   });
   pickMarket("win");
   display();
+  $("light-picker").hidden = false;
+  // Keep menu music running without downloading the 3D stage on launch.
+  setInterval(() => {
+    if (ready) tick();
+    else syncSound();
+  }, 100);
+  await shell.entered;
   try {
     const { startStage } = await import("./stage.js");
     stageOval = courseOval(game.race);
@@ -1742,9 +1755,9 @@ async function init() {
   $("loading").hidden = true;
   ready = true;
   display();
-  setInterval(tick, 100);
 }
 init().catch((e) => {
-  $("loading").textContent = "未能開啟遊戲，請重新載入。";
+  $("save-warning").hidden = false;
+  $("save-warning").textContent = $("loading").textContent = "未能開啟遊戲，請重新載入。";
   console.error(e);
 });

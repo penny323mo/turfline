@@ -22,6 +22,8 @@ const options = {
     "src/photo-ui.js",
     "src/style.css",
     "src/game.css",
+    "src/shell.css",
+    "src/auxiliary.css",
   ],
   outdir: path.join(output, "assets"),
   bundle: true,
@@ -32,7 +34,7 @@ const options = {
   metafile: true,
   entryNames: dev ? "[name]" : "[name]-[hash]",
   chunkNames: "chunks/[name]-[hash]",
-  external: ["../fonts/*"],
+  external: ["../fonts/*", "../views/*"],
   legalComments: "eof",
   logLevel: "warning",
 };

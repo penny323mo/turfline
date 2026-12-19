@@ -220,6 +220,14 @@ $("compare").addEventListener("click", async (e) => {
   await chooseModel(b.dataset.modelKey);
   refresh();
 });
+for (const tab of document.querySelectorAll(".collection-tabs button")) {
+  tab.onclick = () => {
+    for (const item of tab.parentElement.children) {
+      $(item.getAttribute("aria-controls")).hidden = item !== tab;
+      item.setAttribute("aria-pressed", String(item === tab));
+    }
+  };
+}
 function page() {
   const library = location.hash === "#library";
   $("studio").hidden = library;
@@ -234,6 +242,7 @@ function page() {
     if (current) nav.setAttribute("aria-current", "page");
     else nav.removeAttribute("aria-current");
   }
+  document.querySelector("main").scrollTop = 0;
   if (library) drawCards();
   else requestAnimationFrame(() => stage?.cut());
 }

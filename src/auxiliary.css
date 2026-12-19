@@ -1,0 +1,67 @@
+/* Same back affordance and safe-area boundaries for the two standalone tools. */
+body:is(.collection,.photo-game) {
+  --green:#d7ff56; --line:#2a3a3d; --panel:#132326; --surface:#132326; --dim:#abc0c1;
+  display:flex; flex-direction:column; height:100dvh; overflow:hidden;
+  background:#081719; overscroll-behavior:none; -webkit-tap-highlight-color:transparent;
+}
+.sub-header {
+  display:flex; flex:none; align-items:center; justify-content:space-between; gap:14px;
+  padding:calc(env(safe-area-inset-top) + 9px) calc(env(safe-area-inset-right) + 14px) 9px calc(env(safe-area-inset-left) + 14px);
+  background:#0e1e21; border-bottom:1px solid var(--line);
+}
+.back-link,.home-mark {
+  display:grid; place-items:center; height:44px; width:44px; flex:none; background:#ffffff08;
+  border:1px solid #ffffff18; border-radius:8px; font-size:24px; line-height:1;
+}
+.home-mark { margin-left:auto; }
+.home-mark img { width:29px; }
+.sub-header h1 { font-size:19px; margin:0; }
+.sub-header p { font-size:13px; color:var(--dim); margin:0; }
+.sub-header nav, .collection-tabs { display:flex; gap:5px; }
+.sub-header nav a,.collection-tabs button {
+  display:flex; align-items:center; justify-content:center; gap:6px; padding:7px 16px;
+  font-weight:700; min-height:44px; color:var(--dim); border-radius:6px;
+}
+.sub-header nav a.current, .collection-tabs button[aria-pressed=true] { color:var(--green); background:#cbff6715; }
+.photo-game main,.collection main { min-height:0; flex:1; max-width:none; padding:0; margin:0; }
+.photo-board {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(268px,32vw,460px);
+  width:100%; height:100%; max-width:none; border-radius:0; border:none;
+}
+.photo-game #photo-stage { width:100%; height:100%; min-height:0; aspect-ratio:auto; }
+.photo-pad { align-self:center; max-height:100%; padding:12px calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 12px) 8px; overflow:auto; }
+.photo-pad button { min-height:46px; font-size:15px; }
+.photo-pad #photo-answers { grid-template-columns:1fr; }
+.photo-pad #photo-answers button { text-align:left; padding:14px; }
+.photo-pad #photo-next { width:100%; }
+.photo-pad #photo-next:enabled { color:#081719; background:var(--green); }
+.photo-pad .photo-result p { margin:8px 0; }
+.photo-pad input { min-height:40px; }
+.collection main { overflow:auto; padding:0 calc(env(safe-area-inset-right) + 4vw) calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 4vw); }
+.collection .intro { padding:24px 0 16px; }
+.collection h1 { font-size:clamp(24px,3.8vw,42px); }
+.collection .library-count { display:none; }
+.collection-tabs { position:sticky; top:0; z-index:2; background:#081719; padding:8px 0 16px; }
+.collection-tabs button { border:1px solid var(--line); }
+.collection :is(.asset-grid,.venues,.compare-grid) { gap:16px; }
+.collection .compare-card { border-color:#34474a; border-radius:10px; background:#132326; }
+.collection .intro .eyebrow { display:none; }
+.collection #studio .intro { flex-wrap:wrap; }
+.collection #studio .meet { display:none; }
+.collection .model-picker { display:flex; }
+.collection .model-picker select { min-height:40px; }
+@media (orientation:portrait) {
+  .photo-board { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) auto; }
+  .photo-pad { padding-top:8px; }
+  .photo-pad #photo-answers { grid-template-columns:1fr 1fr; }
+  .sub-header nav a,.collection-tabs button { padding-inline:10px; font-size:13px; }
+  .collection-tabs button { flex:1; padding-inline:2px; }
+  .collection #studio .intro { gap:5px; }
+  .collection .field-note { display:none; }
+}
+@media (orientation:landscape) and (max-height:500px) {
+  .sub-header { padding-block:4px; }
+  .collection .intro { padding-block:12px; }
+  .photo-pad { padding-block:4px; }
+  .photo-pad #photo-answers { grid-template-columns:1fr 1fr; }
+}

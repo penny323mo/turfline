@@ -45,6 +45,20 @@ const waitText = (p, selector, value, timeout = 15000) =>
     [selector, value],
     { timeout, polling: 100 },
   );
+async function panel(p, name) {
+  await p.locator('#race-tabs [data-pane="' + name + '"]').click();
+  await p.locator("#pane-" + name).waitFor();
+}
+async function enter(p) {
+  await p.locator("#lobby").waitFor();
+  assert(await p.locator("#race-app").isHidden());
+  await p.locator("#enter-race").click();
+}
+async function chooseChallenge(p) {
+  await p.locator("#to-lobby").click();
+  await p.locator('[data-route="challenges"]').click();
+  await p.locator("#challenges").waitFor();
+}
 async function ready(p, mode = "3d") {
   await p.waitForFunction(() => document.querySelector("#stage")?.dataset.render,
     undefined, { timeout: 60000, polling: 100 });
@@ -72,12 +86,15 @@ async function ticket(p, market, first, second) {
   await p.locator("#confirm").click();
 }
 async function exerciseBudget(p, startTime, playerBalance) {
+  await chooseChallenge(p);
   await p.locator("#budget-link").click();
   await ready(p);
   await waitText(p, "#balance", "300");
-  assert.equal(await p.locator("#market-tabs button:visible").count(), 4);
+
   assert(await p.locator("#relay-panel").isHidden());
   await p.locator("#budget-status").filter({ hasText: "第 1／6 場 · 餘額 300 枚／目標 360 枚" }).waitFor();
+  await panel(p, "slip");
+  assert.equal(await p.locator("#market-tabs button:visible").count(), 4);
   await p.locator('[data-stake="10"]').click();
   await p.locator("#confirm").click();
   await waitText(p, "#balance", "290");
@@ -90,6 +107,7 @@ async function exerciseBudget(p, startTime, playerBalance) {
     await context.clock.setFixedTime(at);
     await waitText(p, "#meet-number", "R0" + round);
     if (round === 5) {
+      await panel(p, "slip");
       await p.locator("#compare-horses").click();
       await waitText(p, "#dialog-title", "馬房情報");
       assert.equal(await p.locator("#form-comparison .horse-form small").filter({ hasText: /末 400 米 .* 秒/ }).count(), 2);
@@ -98,6 +116,7 @@ async function exerciseBudget(p, startTime, playerBalance) {
       assert.equal(await p.locator("#pick").inputValue(), "4");
       await waitText(p, "#ticket-count", "0 張");
     }
+    if (round === 1 || round === 5) await panel(p, "track");
     await p.locator("#start").click();
     await waitText(p, "#phase", "賽事進行中");
     if (round === 1) {
@@ -129,7 +148,8 @@ async function exerciseBudget(p, startTime, playerBalance) {
   await p.locator("#next").filter({ hasText: "再挑戰一次" }).click();
   await waitText(p, "#meet-number", "R01");
   await p.locator("#budget-status").filter({ hasText: "競猜 0 分" }).waitFor();
-  await p.locator("#budget-link").filter({ hasText: "返回正賽" }).click();
+  await p.locator("#to-lobby").click();
+  await enter(p);
   await ready(p);
   await waitText(p, "#meet-number", "R02");
   await waitText(p, "#balance", playerBalance);
@@ -139,6 +159,18 @@ async function exerciseBudget(p, startTime, playerBalance) {
 try {
   if (!realtime) await context.clock.setFixedTime(now);
   await page.goto(base);
+  assert.equal(await page.locator("#stage").getAttribute("data-render"), null);
+  await page.locator('#lobby [data-route="settings"]').click();
+  await page.locator('#touch-size').selectOption('large');
+  assert.equal(await page.locator('body').getAttribute('data-touch'), 'large');
+  await page.locator('#transitions').selectOption('off');
+  await page.reload();
+  await page.locator('#settings').waitFor();
+  assert.equal(await page.locator('#touch-size').inputValue(), 'large');
+  await page.locator('#touch-size').selectOption('normal');
+  await page.locator('#transitions').selectOption('auto');
+  await page.locator('#settings [data-back]').click();
+  await enter(page);
   await ready(page);
   console.log("Primary 3D renderer:", await page.evaluate(() => {
     const gl = document.querySelector("#race-canvas").getContext("webgl2");
@@ -147,6 +179,11 @@ try {
   }));
   await waitText(page, "#subject-label", "亮相圈");
   await waitText(page, "#start", "不投注開跑　▶");
+  await panel(page, "camera");
+  await page.locator('.race-header [data-route="settings"]').click();
+  await page.locator("#mix-options #audio-controls").waitFor();
+  await page.locator("#settings [data-back]").click();
+  await page.locator("#pane-camera #audio-controls").waitFor();
   const light = page.locator("#race-light");
   const surface = await page.locator("#ground-label").textContent();
   for (const mode of ["dusk", "night", "auto"]) {
@@ -154,6 +191,7 @@ try {
     assert.equal(await page.locator("#light-picker").getAttribute("data-light"), mode === "auto" ? "day" : mode);
     assert.equal(await page.locator("#ground-label").textContent(), surface);
   }
+  await panel(page, "slip");
   await page.locator("#compare-horses").click();
   assert.equal(await page.locator(".rating-bars strong").count(), 8);
   assert.equal(await page.locator(".position-chart").count(), 0);
@@ -163,6 +201,7 @@ try {
   await pin.click();
   await page.locator(".form-pin[aria-pressed=true]").waitFor({ state: "hidden" });
   await page.locator("#close").click();
+  await panel(page, "track");
   const parade = page.locator("#parade-field button");
   assert.equal(await parade.count(), 6);
   await waitText(page, "#music", "音樂 關");
@@ -195,12 +234,14 @@ try {
   assert(await page.locator("#course-inset").isHidden());
   assert(await page.locator("#ticket-start").isHidden());
   assert(await page.locator("#race-report").isHidden());
+  await panel(page, "slip");
   await page.locator("#carry-confirm").click();
   await waitText(page, "#ticket-count", "1 張");
   assert.match(await page.locator("#ticket-list").innerText(), /過關券/);
   await page.locator("#carry-cancel").click();
   await waitText(page, "#ticket-count", "0 張");
   await waitText(page, "#balance", "1,000");
+  await panel(page, "camera");
   await page.locator('[data-cam="radar"]').click();
   assert(await page.locator("#race-map").isVisible());
   await page.selectOption(".quick-focus","2");
@@ -208,6 +249,8 @@ try {
   await page.locator('[data-cam="track"]').click();
   await page.selectOption(".quick-focus","0");
   await waitText(page, "#balance", "1,000");
+  await panel(page, "slip");
+  await page.locator("#bet-choice").filter({ hasText: /獨贏.*01/ }).waitFor();
   await page.locator("#stake").fill("1010");
   assert(await page.locator("#confirm").isDisabled());
   await page.locator('[data-stake="50"]').click();
@@ -241,12 +284,15 @@ try {
       };
     });
   await peer.goto(base);
+  await enter(peer);
   await ready(peer, dual ? "3d" : "2d");
+  await panel(peer, "camera");
   assert.equal(await peer.locator("#race-light").isVisible(), dual);
   if (dual) {
     assert.equal(horseRequests, 2, "Recover from one dropped horse model request in 3D");
     assert.equal(treeRequests, 2, "Retry the tree model once, then keep racing in 3D");
   }
+  await panel(peer, "more");
   await peer.locator("#player-card-button").click();
   await peer.locator(".card-runners button").nth(4).click();
   await waitText(peer, ".card-feedback", "第 1 場心水 · 紫夜追影");
@@ -275,6 +321,7 @@ try {
   await waitText(page, "#price", trioQuote);
   await page.locator("#confirm").click();
   await waitText(peer, "#balance", "950");
+  await panel(peer, "slip");
   await peer.locator("#ticket-list").filter({ hasText: "單T" }).waitFor();
   await peer.locator("[data-cancel]").click();
   await waitText(page, "#ticket-count", "0 張");
@@ -321,12 +368,19 @@ try {
   await page.locator('#stage[data-shot="duel"] #rival-mark:not([hidden])').filter({ hasText: "02" }).waitFor();
   assert(await page.locator("#ticket-start").isHidden());
   await waitText(peer, "#phase", "賽事進行中");
+  await page.locator("#to-lobby").click();
+  await waitText(page, "#entry-title", "繼續觀賽");
+  await enter(page);
+  await page.locator("#pane-track").waitFor();
+  await waitText(page, "#balance", "910");
   await waitText(page, "#subject-label", "TRACKING");
   assert(await peer.locator("#bet-form").isHidden());
   assert.equal(await peer.locator("[data-cancel]").count(), 0);
   await page.locator("#speed").click();
   await waitText(page, "#speed", "轉播 2×");
+  await panel(page, "camera");
   await page.locator('[data-cam="auto"]').click();
+  await panel(page, "track");
   await page.locator('#order-runners [data-runner="4"]').click();
   await page.reload();
   await ready(page);
@@ -352,6 +406,7 @@ try {
     assert.equal(await page.locator('#report-moments [data-reached="true"]').count(), 1);
     assert.match(await page.locator("#report-call").innerText(), /出閘搶位/);
   }
+  await panel(page, "camera");
   for (const [cam, num] of [
     ["radar", 3],
     ["pack", 5],
@@ -447,6 +502,7 @@ try {
     await peer.locator("#late-status").filter({ hasText: locked }).waitFor();
     assert(await peer.locator("#late-options").isHidden());
   }
+  await panel(peer, "more");
   await peer.locator("#meet-button").click();
   await waitText(peer, "#meet-summary", "已跑 0／6 場");
   if (!realtime) await context.clock.setFixedTime(now + 100000);
@@ -490,6 +546,7 @@ try {
   const finishes = await page.locator(".position-chart g text:last-child").allTextContents();
   assert.deepEqual(finishes, compared.map(i => String(order.indexOf(i) + 1)));
   await page.locator("#close").click();
+  await panel(page, "slip");
   await pairReceipt.locator(".ticket-finish").filter({ hasText: "4 號第 " + (order.indexOf(3) + 1) +
     " 名 · 2 號第 " + (order.indexOf(1) + 1) + " 名" }).waitFor();
   await pairReceipt.getByRole("button").click();
@@ -580,7 +637,8 @@ try {
   await waitText(page, "#hero-bib", "04");
   await page.locator("#full").click();
   await waitText(page, "#balance", expected);
-  await page.locator("#history-button").click();
+  await panel(page, "more");
+  await page.locator('[data-action="history-button"]').click();
   assert.equal(await page.locator(".history-row").count(), 1);
   await page.locator(".history-row summary").click();
   await page.locator(".history-row p").filter({ hasText: "二重彩" }).filter({ hasText: "1 赤焰流星 → 3 黃金時刻" }).waitFor();
@@ -594,6 +652,7 @@ try {
   await peer.locator("#replay-scope").selectOption("full");
   await peer.locator("#replay-line").click();
   await waitText(peer, "#replay-play", "播放");
+  await panel(page, "track");
   await page.locator("#next").click();
   await waitText(page, "#meet-number", "R02");
   await waitText(page, "#ticket-count", "0 張");
@@ -604,6 +663,7 @@ try {
   await page.locator('#stage[data-render="3d"][data-venue="bay"]').waitFor({ timeout: 60000 });
   await peer.locator('#stage[data-venue="bay"]').waitFor({ timeout: 60000 });
   await waitText(page, "#start", "跟拍心水馬開跑　▶");
+  await panel(peer, "more");
   await peer.locator("#player-card-button").click();
   assert(await peer.locator(".card-runners button").nth(4).isDisabled());
   assert.equal(await peer.locator(".card-runners button").first().getAttribute("aria-pressed"), "true");
@@ -613,12 +673,14 @@ try {
   assert(await page.locator("#order-strip").isHidden());
   assert(await page.locator("#race-report").isHidden());
   assert(await peer.locator("#replay-deck").isHidden());
+  await panel(page, "field");
   await page.locator('[data-price="place"][data-runner="4"]').click();
   assert.equal(await page.locator("#pick").inputValue(), "4");
   assert.equal(await page.locator('[data-market="place"]').getAttribute("aria-pressed"), "true");
   assert.equal(await page.locator("#form-guide .form-rank").innerText(), String(order.indexOf(4) + 1));
   await waitText(page, "#ticket-count", "0 張");
   await page.setViewportSize({ width: 390, height: 844 });
+  await panel(page, "track");
   await page.locator("#open-slip").click();
   assert(await page.locator("#pick").evaluate(el => el === document.activeElement));
   assert(
@@ -630,10 +692,12 @@ try {
   await page.locator("#pick").selectOption("4");
   assert.notEqual(await page.locator("#second").inputValue(), "4");
   assert.equal(await page.locator("#form-guide .form-rank").count(), 2);
-  await page.locator("#rules-button").click();
+  await panel(page, "more");
+  await page.locator('[data-action="rules-button"]').click();
   assert(await page.locator("#dialog").isVisible());
   assert(await page.locator('#dialog a[href="https://freesound.org/people/Canukfa/sounds/143306/"]').isVisible());
   await page.locator("#close").click();
+  await panel(page, "track");
   await page.locator("#full").click();
   await page.locator("#stage #start").click();
   await waitText(page, "#phase", "賽事進行中");
@@ -646,9 +710,11 @@ try {
   await peer.close();
   if (!realtime) {
     const challengeStart = now + 100000;
+    await chooseChallenge(page);
     await page.locator("#challenge-link").click();
     await ready(page);
     assert(await page.locator("#bet-form").isHidden());
+    await panel(page, "track");
     await page.locator("#start").click();
     await waitText(page, "#phase", "賽事進行中");
     await page.locator("#bug-distance").filter({ hasText: /彎位/ }).waitFor();
@@ -696,6 +762,7 @@ try {
     await ready(page);
     assert(await page.locator("#start").isHidden());
     assert(await page.locator("#challenge-score").isVisible());
+    assert(await page.locator("#next").isHidden());
     await page.locator("#review-pick").click();
     await waitText(page, "#phase", "揀馬回看");
     await waitText(page, "#hero-bib", "01");
@@ -708,12 +775,14 @@ try {
     });
     assert.match(await page.locator("#replay-pick-note").innerText(), /揀馬時第 [1-6] 位.*近 3 秒.*最終第 [1-6] 名/);
     await page.locator("#replay-exit").click();
-    await page.locator('nav a[href="./"]').click();
+    await page.locator("#to-lobby").click();
+    await enter(page);
     await ready(page);
     await waitText(page, "#meet-number", "R02");
     await waitText(page, "#ticket-count", "0 張");
     assert(await page.locator("#challenge-card").isHidden());
     await exerciseBudget(page, challengeStart + 90000, expected);
+    await page.locator("#to-lobby").click();
     await page.locator("#season-link").click();
     await ready(page);
     await waitText(page, "#balance", "1,000");
@@ -734,11 +803,13 @@ try {
     await relayLegs.first().click();
     await relayChoices.nth(1).click();
     await relayLegs.first().filter({ hasText: "海風奏鳴" }).waitFor();
+    await panel(page, "slip");
     await page.locator('[data-market="trifecta"]').click();
     await page.locator("#podium-slots button").nth(1).filter({ hasText: "海風奏鳴" }).waitFor();
     assert.equal(await page.locator("#podium-slots .silk:visible").count(), 3);
     await page.locator("#confirm").click();
     await waitText(page, "#balance", "950");
+    await panel(page, "track");
     await page.locator("#start").click();
     await waitText(page, "#phase", "賽事進行中");
     await waitText(page, "#podium-verdict", "等待開閘");
@@ -807,11 +878,16 @@ try {
     await waitText(page, "#balance", (950 + paid).toLocaleString("zh-HK"));
     console.log("Season relay handovers, auto-follow, trifecta, finish duel and replays verified.");
   }
-  await page.locator('nav a[href*="studio.html"]').click();
+  await page.locator("#to-lobby").click();
+  await page.locator('#lobby a[href*="studio.html"]').click();
   await page.waitForSelector("#stage[data-ready=true]", {
     state: "attached",
     timeout: 60000,
   });
+  for (const name of ["asset-cards", "venues", "compare"]) {
+    await page.locator(`.collection-tabs [aria-controls="${name}"]`).click();
+    await page.locator(`#${name} > :first-child`).waitFor();
+  }
   await page.locator('[data-model-key="ranch"]').click();
   await page.waitForSelector('#stage[data-model="ranch"]', { timeout: 40000 });
   assert.equal(await page.locator("#hero-bib").innerText(), "01");
@@ -828,6 +904,10 @@ try {
   assert.equal(await page.locator("[data-winner]").count(), 0);
   await page.locator("#photo-answers button").first().click();
   await page.locator("#photo-verdict").filter({ hasText: /先過線，快 0\.\d{3} 秒/ }).waitFor();
+  await page.locator(".back-link").click();
+  await page.locator("#challenges").waitFor();
+  await page.locator("#challenges [data-back]").click();
+  await page.locator("#enter-race").waitFor();
   assert.deepEqual(faults, []);
   console.log(
     "PASS: 3D, concurrent bets, official settlement, independent finish replay, freeze at winning time, fullscreen playback, race-card odds, form, cross-tab next race, mobile, model studio and photo judgement.",
