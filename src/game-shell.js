@@ -207,7 +207,7 @@ export function mountShell({ version, special, challenge, onCamera, onReturn }) 
       }
       if (race.phase === "running") {
         if (!$("pane-slip").contains($("closed"))) $("pane-slip").append($("closed"));
-      } else if (!$("pane-track").contains($("closed"))) $("result").after($("closed"));
+      } else if (!$("pane-track").contains($("closed"))) $("analyst-result").after($("closed"));
       const next = $("closed").querySelector("#next");
       if (next && !challenge) $("watch-replay").after(next);
       $("entry-title").textContent = race.phase === "running" ? "繼續觀賽" :

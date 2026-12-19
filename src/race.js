@@ -1,4 +1,5 @@
 import { courseLength, courseOval, courseStart, LENGTH, venueForRace } from "./course.js";
+import { lockAnalyst } from "./analyst.js";
 import { planLeadChanges } from "./gallop-lead.js";
 import { planRacingLines } from "./traffic.js";
 import { duelCard, meetNumber, meetRound, pointsByRank, racesPerMeet } from "./meet.js";
@@ -261,6 +262,7 @@ function varyFinish(plan, order, rng) {
 export function start(game, now = Date.now(), rng = uniform) {
   requireOpen(game.race);
   sealCarry(game);
+  lockAnalyst(game);
   const race = game.race;
   const finishModel = game.dailyChallenge ? null : game.matchCode?.startsWith("v1-") ? legacyFinish : varyFinish;
   race.plan = drawPlan(race, rng, finishModel);
@@ -525,6 +527,7 @@ export function settle(game, now = Date.now()) {
     ...(carry && { carry }),
     ...(r.latePick && { latePick: { ...r.latePick } }),
     ...(r.duel && { duel: { ...r.duel } }),
+    ...(r.versus && { versus: { ...r.versus } }),
     ...(r.relay && { relay: structuredClone(r.relay) }),
   });
   game.history = game.history.slice(0, game.season ? seasonRaces : 20);

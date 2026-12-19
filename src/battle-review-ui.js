@@ -41,6 +41,13 @@ export function mountBattleReview(mode, watch) {
   $("review-battle").onclick = watch;
   return {
     remember,
+    choose(r, runner, rival) {
+      if (!race || !r.settlement || raceKey(race) !== raceKey(r) || runner === rival) return false;
+      select(runner, rival);
+      if (!review) return false;
+      remember(r, runner, rival);
+      return true;
+    },
     get current() { return review; },
     show(r, ready, replay, fallback) {
       $("battle-review").hidden = !ready || !!replay || !r.settlement;

@@ -238,15 +238,22 @@
                 hidden
                 aria-label="賽果與派彩"
               ></section>
+              <section id="analyst-result" aria-label="賽日對決賽果" hidden></section>
               <div id="closed" class="closed" hidden></div>
               <div class="line-up">
-                <h2>亮相圈<small>獨贏賠率</small></h2>
+                <section id="analyst-open" aria-label="免費賽日對決" hidden>
+                  <button type="button" id="analyst-board" aria-haspopup="dialog"></button>
+                  <div class="analyst-pair"><div id="analyst-preview"></div><i>VS</i><div id="analyst-rival"></div></div>
+                  <div class="analyst-move"><span id="analyst-hint"></span><button type="button" id="analyst-choose"></button></div>
+                </section>
+                <h2>亮相圈<small id="parade-caption">獨贏賠率</small></h2>
                 <div class="parade-field" id="parade-field" role="group" aria-label="亮相圈，選擇跟拍馬匹" hidden></div>
               </div>
               <div id="track-features">
                 <div class="order-strip" id="order-strip" role="group" aria-label="馬匹走位，點選馬號切換焦點" hidden>
                   <span id="order-kind">走位</span><div id="order-runners"></div>
                 </div>
+                <button type="button" id="analyst-live" hidden></button>
                 <div class="live-story" id="live-story" hidden>
                   <p id="live-caption"></p>
                   <div class="live-chase-row">

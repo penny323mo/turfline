@@ -26,3 +26,9 @@
 - `baseline/finish.mp4` 對照 `round2/final/finish.mp4`，同一局、04、導播。註明兩邊鏡頭係今輪要改嘅變量。原版 `scenes` 同名 wire 截圖對照 `round2/final/scenes`，另附 photo-in、photo、photo-out 三個過線時刻。
 - `round2/before.log`、`near-red.log`、`verified/lens.log`、`fields.json` 同 `final/{unit,dual}.log`。初次 smoke、WebKit 及雙 3D 分開。最終柱位修正後已重測雙 3D，整合版再覆蓋全部模式。
 - `round2/pilot`、`high`、`outside` 及 `obstruction` 只作機位取捨同已修正問題嘅實拍證據，唔係最終版本。
+
+### Round 3
+
+- `round3/before.log`、`strategy.log`、`verify.log`、`tests.log`、`duo.log` 為邏輯、整合及跨尺寸驗證。可喺 build 啟動後執行 `npm run smoke:meeting`，設 `TURFLINE_ENGINE=webkit` 驗證 WebKit，設 `TURFLINE_SKIP_CLOSER=1` 重現尾場未派馬。
+- `baseline/scenes/` 對 `round3/scenes/` 同名六張 paddock，同一局、同一 04 號。中途排版問題見 `round3/pilot/compact-valley-paddock.jpg`。
+- `round3/meeting.mp4` 為實際網頁操作錄影，測試時鐘跳去途中及過線，無音軌。原始名次、餘額及操作截圖喺 `meeting-chrome/`、`meeting-webkit/`。另見 `round3-skip-before/failure.jpg` 及 `skip-after/R6-skip.jpg`，兩次賽果獨立抽籤，僅比較有冇日結。

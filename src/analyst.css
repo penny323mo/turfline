@@ -1,0 +1,119 @@
+/* The space remaining after the broadcast and dock governs the field layout. */
+#pane-track { container: race-panel / size; }
+#analyst-open, #analyst-result, #analyst-day, #analyst-live {
+  border:1px solid #56797280; border-radius:10px; overflow:hidden;
+  background:linear-gradient(110deg,#1d3937,#172c30 64%,#152b30); color:#f6f7f1;
+}
+#analyst-open { margin-bottom:13px; }
+#analyst-board, .analyst-summary, .analyst-score, .analyst-foot, .analyst-comparison,
+.analyst-move, #analyst-live, #analyst-day h3 {
+  display:flex; align-items:center; gap:7px;
+}
+#analyst-board, .analyst-summary {
+  width:100%; min-height:var(--touch); padding:4px 10px; border:0; border-radius:0;
+  background:#0e21258a; color:inherit; font-size:14px;
+}
+#analyst-board > svg:first-child { color:var(--green); }
+#analyst-board > small, .analyst-score { color:#c5d6d3; font-size:12px; }
+.analyst-score { margin-left:auto; white-space:nowrap; gap:6px; font-weight:500; }
+.analyst-score b { font:italic 700 22px/1 var(--display); color:var(--green); }
+.analyst-score b:last-child { color:#84e8dc; }
+.analyst-score i { font-style:normal; color:#829b9e; }
+.analyst-pair {
+  display:grid; grid-template-columns:1fr auto 1fr; gap:9px; padding:10px; align-items:center;
+}
+.analyst-pair > div { display:flex; align-items:center; gap:8px; }
+#analyst-rival { flex-direction:row-reverse; text-align:right; }
+.analyst-pair span, .analyst-legs span { display:grid; gap:3px; }
+.analyst-pair strong { font-size:15px; }
+.analyst-pair small, .analyst-foot, .analyst-move { font-size:12px; color:#d1deda; }
+.analyst-pair i, .analyst-comparison i, #analyst-live i { font:italic 700 16px/1 var(--display); color:#98b5b3; }
+.race-silk {
+  display:inline-grid; place-items:center; min-width:32px; height:36px; color:#081719;
+  background:var(--silk); font:italic 700 21px/1 var(--display); border-radius:4px; transform:skew(-6deg);
+}
+.analyst-move, .analyst-foot {
+  justify-content:space-between; padding:4px 6px 4px 10px; border-top:1px solid #ffffff14;
+}
+#analyst-choose, #analyst-review {
+  background:var(--green); color:#11231e; border:none; min-height:var(--touch); border-radius:6px;
+  padding:4px 13px; font-size:14px; white-space:nowrap; font-weight:700;
+}
+#analyst-choose[aria-pressed=true], #analyst-review {
+  color:var(--green); background:#b9e58e12; box-shadow:inset 0 0 0 1px #d9f66b60;
+}
+#analyst-open:not([hidden]) ~ #parade-field {
+  grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px;
+}
+#analyst-open:not([hidden]) ~ #parade-field button {
+  grid-template-columns:23px 18px 1fr auto; gap:4px; min-height:max(46px,var(--touch));
+  padding:5px; font-size:13px;
+}
+#analyst-open:not([hidden]) ~ #parade-field .silk { width:23px; height:23px; }
+#analyst-open:not([hidden]) ~ #parade-field :is(small,b) { font-size:16px; }
+#parade-field button.is-entered { box-shadow:inset 0 -3px var(--green); }
+#parade-field button.is-rival:not(.is-entered) { box-shadow:inset 0 -2px #84e8dca6; }
+#analyst-live {
+  width:100%; justify-content:center; padding:5px 10px; min-height:var(--touch); font-size:13px;
+  font-weight:500; font-variant-numeric:tabular-nums;
+}
+#analyst-live strong { margin-left:auto; color:var(--green); white-space:nowrap; }
+#analyst-live b, .analyst-comparison b { min-width:23px; height:26px; font-size:17px; }
+.analyst-comparison { padding:10px 4px; font-size:13px; justify-content:center; }
+.analyst-comparison i { margin-inline:4px; }
+#analyst-day { padding:10px; margin-bottom:12px; }
+#analyst-day h3 { margin:0 0 10px; font-size:15px; }
+#analyst-day p { font-size:13px; color:#cedeDC; margin:9px 0 0; line-height:1.5; }
+.analyst-legs { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; }
+.analyst-legs span {
+  border-radius:4px; text-align:center; padding:6px 0; background:#06141766;
+  font:600 18px/1.2 var(--display); color:#d3dfdf;
+}
+.analyst-legs small { font-size:12px; font-weight:500; }
+.analyst-legs [data-result="勝"] { color:var(--green); }
+.analyst-legs [data-result="負"] { color:#94e8e0; }
+@container race-panel (width >= 540px) {
+  #analyst-open:not([hidden]) ~ #parade-field { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .analyst-pair { padding:10px 6%; }
+}
+@container race-panel (width < 324px) {
+  #analyst-open:not([hidden]) ~ #parade-field button { grid-template-columns:18px 1fr auto; gap:2px; padding:3px; font-size:12px; }
+  #analyst-open:not([hidden]) ~ #parade-field .silk, #analyst-board > svg:first-child { display:none; }
+  #analyst-board, .analyst-summary { padding-inline:6px; font-size:13px; gap:4px; }
+  .analyst-score { gap:4px; }
+  .analyst-pair { padding:7px; gap:4px; }
+  .analyst-pair > div { gap:5px; }
+  .analyst-pair strong { font-size:13px; }
+  .analyst-pair small { font-size:11px; }
+  .analyst-pair b { min-width:22px; height:28px; font-size:17px; }
+  #analyst-live, .analyst-comparison { padding-inline:4px; gap:4px; font-size:12px; }
+  #analyst-live span { display:none; }
+  #analyst-choose, #analyst-review { padding-inline:8px; font-size:13px; }
+}
+@container race-panel (height < 337px) {
+  #analyst-open { margin-bottom:6px; }
+  .analyst-pair { padding-block:6px; }
+  #analyst-open:not([hidden]) ~ #parade-field button { min-height:var(--touch); padding-block:3px; }
+  #analyst-open:not([hidden]) + h2 { margin-bottom:4px; font-size:15px; }
+}
+@container race-panel (height < 292px) {
+  #pane-track #analyst-open:not([hidden]) ~ #parade-field {
+    grid-template-columns:repeat(6,minmax(0,1fr)); gap:3px;
+  }
+  #analyst-open:not([hidden]) ~ #parade-field button {
+    display:flex; flex-direction:column; justify-content:center; padding:2px 0; gap:1px;
+    line-height:1; border-left-width:1px; min-height:var(--touch);
+  }
+  #analyst-open:not([hidden]) ~ #parade-field :is(.silk,span) { display:none; }
+  #analyst-open:not([hidden]) ~ #parade-field small { font-size:14px; }
+  #analyst-open:not([hidden]) + h2 { display:none; }
+  .analyst-pair { padding:4px 8px; }
+  .analyst-pair span { gap:0; }
+  .analyst-move { padding-block:2px; }
+}
+@container race-panel (width < 300px) and (height < 292px) {
+  .analyst-pair { padding-inline:4px; grid-template-columns:1fr auto 1.12fr; gap:3px; }
+  .analyst-pair > div { gap:3px; }
+  .analyst-pair small { font-size:11px; letter-spacing:-.02em; white-space:nowrap; }
+  .analyst-move { padding-inline:5px; gap:4px; }
+}

@@ -57,6 +57,7 @@ import { checkpoints, raceMoments } from "./race-moments.js";
 import { createRaceReport } from "./race-report.js";
 import { availableMeets, meetNumber, meetRound, meetStandings, playerCard, pointsByRank, racesPerMeet, selectMeetRunner } from "./meet.js";
 import { mountMeetCard } from "./meet-card.js";
+import { analystBoard, mountAnalyst } from "./analyst-ui.js";
 import { racePace } from "./race-pace.js";
 import { distanceLabel, suitedRunners } from "./race-distance.js";
 import { createLatePick, describeLatePick } from "./late-pick-ui.js";
@@ -305,6 +306,35 @@ const showRaceReport = createRaceReport(index => {
   else beginReplay("moment", index);
   if (!$("stage").contains($("replay-deck"))) $("stage").scrollIntoView({ block: "nearest" });
 }, finishTime);
+function reviewPair(runner, rival) {
+  if (!replay && battleReview.choose(game.race, runner, rival)) beginReplay("battle");
+}
+const analyst = showMeetTools && !budget && !season ? mountAnalyst({
+  board: () => showMeet(null, true),
+  choose: async (number, selected, next) => {
+    unlock();
+    const accepted = await act(g => {
+      if (g.meetPicks?.[number] !== selected) throw Error("心水卡已更新，請重新選擇。");
+      selectMeetRunner(g, next, number);
+    }, next == null ? "已收回今場心水。" : "已派 " + horses[next].name + " 對決，開跑前可改。", number);
+    if (accepted) audio.cue();
+  },
+  follow: () => {
+    const race = game.race;
+    if (replay || race.phase !== "running" || !race.versus) return;
+    const { player, opponent } = race.versus;
+    if (player === opponent) updateCamera(player, "auto", null);
+    else if (straightLock?.analyst) updateCamera(player, straightLock.cam, null);
+    else {
+      battleReview.remember(race, player, opponent);
+      updateCamera(player, "duel", null, {
+        rival: opponent, cam: straightLock?.cam ?? cameraState.cam, race: race.number, analyst: true,
+      });
+    }
+    tick();
+  },
+  review: reviewPair,
+}) : null;
 new ResizeObserver(() => drawRadar()).observe(mapCanvas);
 new ResizeObserver(() => {
   const deck = $("replay-deck");
@@ -453,6 +483,7 @@ function updateCamera(horse = cameraState.selected, cam = cameraState.cam,
   const h = horses[horse];
   $("hero-bib").style.setProperty("--silk", h.color);
   paradeButtons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === horse)));
+  if (game.race.phase === "open") analyst?.preview(game, horse, ready && !busy);
   $("hero-bib").textContent = pad(h.number);
   $("hero-name").textContent = h.name;
   $("hero-en").textContent = h.en.toUpperCase();
@@ -883,7 +914,7 @@ function display() {
         horses[today.pick.runner].name + " · 主力第 " + today.rounds[round-1].rank + " 名" +
         (today.rounds[round-1].double ? " · 雙倍" : "") + " +" + today.rounds[round-1].points +
         " 分 · 今日 " + today.points + " 分" + icon("arrow") + "</button>" : "") +
-      (cardPick != null && card ? '<p class="card-result">' + horses[cardPick].name + '第 ' +
+      (cardPick != null && card && !r.versus ? '<p class="card-result">' + horses[cardPick].name + '第 ' +
         card.rounds[round - 1].rank + ' 名 · 心水 +' + card.rounds[round - 1].points + ' 分 · 賽日累計 ' + card.points + ' 分</p>' : '') +
       (!showMeetTools ? "" :
       '<button type="button" id="result-meet" class="meet-result" aria-haspopup="dialog">' +
@@ -898,6 +929,7 @@ function display() {
   showForm();
   quote();
   shell.sync(r, replay);
+  analyst?.show(game, cameraState.selected, ready && !busy, replay);
   if ($("dialog").open && $("meet-select")) renderMeet();
   if ($("dialog").open && $("form-comparison")) renderForm?.();
   tick();
@@ -1075,6 +1107,7 @@ function tick() {
   if (!showDuel?.(game, snap, !!replay, ready && !busy))
     showLatePick(r, snap, !!replay, ready && !busy);
   showRelay?.(game, snap, replay, ready && !busy, cameraState.selected);
+  analyst?.progress(r, snap, !!straightLock?.analyst);
   syncSound(snap);
   paintInset(r, live || replay ? snap : null, cameraState.selected);
   drawRadar(snap);
@@ -1512,11 +1545,12 @@ function showHorseGuide(first, second) {
   });
 }
 let renderPlayerCard;
-function showMeet(event) {
+function showMeet(event, versus = false) {
   dialog("賽日積分",
     '<div class="meet-board"><div class="meet-board-header">' +
     '<label for="meet-select" class="sr-only">選擇賽日</label><select id="meet-select"></select>' +
     '<p id="meet-summary" role="status"></p></div>' +
+    (analyst ? '<section id="analyst-day" aria-label="賽日對決"></section>' : '') +
     '<details id="player-card" class="player-card"></details>' +
     '<div id="duel-board"></div><div id="relay-board"></div>' +
     '<table aria-label="馬匹賽日積分"><thead><tr>' +
@@ -1525,7 +1559,7 @@ function showMeet(event) {
     '<p class="meet-rules">每場第 1 至 6 名得 ' + pointsByRank.join("、") +
     ' 分。同分先比頭馬次數，再比最近一場名次。</p></div>');
   $("meet-select").onchange = renderMeet;
-  $("player-card").open = event.currentTarget.id === "player-card-button";
+  $("player-card").open = versus || event?.currentTarget?.id === "player-card-button";
   renderPlayerCard = mountMeetCard($("player-card"), async (runner, number) => {
     if (busy || !ready) return;
     if (!await act(g => selectMeetRunner(g, runner, number))) {
@@ -1545,6 +1579,7 @@ function renderMeet() {
     picker.replaceChildren(...options);
   }
   picker.value = String(selection);
+  if (analyst) $("analyst-day").innerHTML = analystBoard(game, selection);
   renderPlayerCard(game, selection);
   if (showDuel) $("duel-board").innerHTML = duelBoard(game.history, selection);
   if (showRelay) $("relay-board").innerHTML = relayBoard(game.history, selection);
