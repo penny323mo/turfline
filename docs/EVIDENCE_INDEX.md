@@ -115,3 +115,7 @@
 - R12 A19／A19.1　`round11/{studio,card}/` 同 `round12/{verified-studio,verified-card}/`，兩邊同名嘅 `chrome-compact-full.jpg` 同 `chrome-phone-card.jpg`。切成空閘再還原嘅逐像素核對見 `round12/verified-studio/visibility.json`，第一版重入問題見 `round12/card-reentry/`，正式相片 `round12/card-final/gate.jpg`。
 - R12 A20　`round11/opening-matched/` 對 `round12/confirmed/`，兩邊同名嘅 `chrome-compact-valley-1200-4-full-3d-standard-open.jpg` 同 `launch-{chrome,webkit}.json`，核對閘位、馬匹同操作時間。雨夜窄屏見 `round12/{width-check,wet-final}/`。機械聲見 `round12/sound/{before,final}/opening.mp4` 及旁邊嘅 `mix-{chrome,webkit}.json`，只開音效，保留切換同靜音段落。
 - R12 回歸　`round12/fit/gate-fit.json`、`round12/{venues,venues-wk}/{gates,choice}.json`、`round12/scene-pairs.json` 同 `round12/scenes/index.json`。測試報告見 `round12/r12-verified.log`、`r12-verified-card.log`、`r12-studio-check.log` 同 `r12-replay-confirmed.log`。
+
+- R12 本機量度　`round12/run/{compare,after-line}.{md,json}` 同 `round12/run/{original,candidate}/run-*.json`。第三場擷取回調低位及刻意定格無刪除。
+
+- 全場重播聲音覆測　`round12/sound/full/{mix-chrome.json,mix-webkit.json,full.mp4}`，`round12/r12-full-sound.log`。以 −3 秒自然開播，至首次開閘約 6 秒，之後保留手動跨過 0 秒、暫停、慢放、原速、靜音、退出。
