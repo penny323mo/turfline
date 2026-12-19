@@ -89,3 +89,5 @@
 
 - R8a　`round8/{before,mix}/air.mp4`、`air-settled.json`、`air.json`。種子 142、952×586、全螢幕 1×。mix 記錄音訊節點 call key、時間、字幕及延遲，`round8/speed/twice.mp4` 係同場 2× 尾段。實錄取遊戲 Web Audio 混音，唔代表揚聲器或耳機實測。
 - 聲音及介面　`round8/booth/{selected.wav,feed-red.log}`、`round8/checks/booth{,-wk}.json`、`round8/original/fullscreen`、`round8/broadcast-{0,1}/fullscreen`。0 代表 Chrome，1 代表 WebKit。原本未加總音量、四位數錯位、改後同畫幅分別見 original、bars-0、broadcast-0 裡面嘅 cover-auto-initial 或 cover-auto-duel。
+
+- R8a 覆核修正　`round8/fix/speech-red.log`、`round8/fix/{chrome,webkit}/narration.json` 同層 retry / restored 截圖。真實遊戲以受控粵語接口記錄最後 50 米兩個位置，另攔截首次 MP3 請求做失敗重試，第二次由實際 build 播放。

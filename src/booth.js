@@ -59,20 +59,21 @@ export function raceBooth(ctx, render) {
   function announce(event, rate, left) {
     const now = ctx.currentTime;
     const key = event.clip;
-    if (!mode || !key || document.hidden || ctx.state !== "running") return;
-    const pass = key.startsWith("pass"), result = key.startsWith("result");
+    if (!mode || event.silent || document.hidden || ctx.state !== "running") return;
+    const pass = key?.startsWith("pass"), identify = key?.startsWith("lead");
+    if (device) {
+      const important = !pass && !identify;
+      if (event.caption && (important || now - last > 3.4)) speak(event,important);
+      return;
+    }
+    if (!buffer || !clips[key]) return;
+    const result = key.startsWith("result");
     const post = key === "photo" || key === "line";
     // Don't bury a distance call, or name a move so late that a live crossing
     // has already happened by the second syllable. At 2x, leave more air.
     if (pass && (now - last < (left <= 65 ? 1.14 : 3.7) ||
         left < 21*rate || [100,200].some(mark => left > mark && left < mark+31*rate))) return;
-    const identify = key.startsWith("lead");
     if (rate > 1 && (key === "level" || identify)) return;
-    if (device) {
-      if ((!pass && !identify) || now - last > 3.4) speak(event,!pass && !identify);
-      return;
-    }
-    if (!buffer || !clips[key]) return;
     // Only a confirmed decision may follow a short call at the post.
     // Other cues never queue up while time moves on.
     if (through > now && !result) {

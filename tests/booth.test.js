@@ -102,3 +102,41 @@ test("1x and 2x leave space for the actual finish and never overlap calls", asyn
     assert.ok(!hits.some(h => h.stopAt));
   }
 });
+
+test("device narration reads each fresh 50 m caption even without a recorded cue or at double speed", async t => {
+  const {ctx,booth,hits,ready} = bench(t);
+  await ready;
+  const words = [];
+  const voice = { lang:"yue-Hant-HK", localService:true };
+  globalThis.window = {
+    speechSynthesis:{ getVoices:() => [voice], speak:line => words.push(line.text), cancel() {} },
+    SpeechSynthesisUtterance:class { constructor(text) { this.text = text; } },
+  };
+  globalThis.SpeechSynthesisUtterance = window.SpeechSynthesisUtterance;
+  t.after(() => { delete globalThis.SpeechSynthesisUtterance; delete globalThis.window; });
+  const race = { number:1, phase:"running" };
+  booth.setMode("device");
+  for (const rate of [1,2]) for (const gap of [.9,4]) {
+    const feed = createRaceFeed();
+    const tick = (t, remaining) => {
+      const event = feed(race,{ t,remaining,order:[0,1,2,3,4,5],ds:[1150,1150-gap] });
+      if (event) booth.announce(event,rate,remaining);
+      ctx.currentTime += .1;
+      return event;
+    };
+    const before = words.length;
+    tick(64,51);
+    assert.equal(words.length,before);
+    const line = tick(64.1,50);
+    assert.equal(line.clip, gap > 1.5 ? undefined : "level");
+    assert.equal(words.length,before+1);
+    assert.equal(words.at(-1),line.caption);
+    assert.match(words.at(-1),/五十米/);
+    tick(64.2,49);
+    feed(race,null);
+    tick(64.3,48);
+    tick(67.5,0);
+    assert.equal(words.length,before+1);
+    assert.equal(hits.length,0);
+  }
+});

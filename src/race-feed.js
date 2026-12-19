@@ -42,6 +42,9 @@ export function createRaceFeed() {
     const settled = race.phase === "settled" && race.settlement;
     const current = settled ? "result" : sectionOf(race,remaining);
     if (current !== section) {
+      // Joining a section updates its text silently. A live marker can still
+      // have a caption for the device voice without a matching recording.
+      const markerEvent = (caption,clip) => continuous ? { caption,clip } : { caption,silent:true };
       section = current;
       leader = a;
       contender = undefined;
@@ -51,11 +54,10 @@ export function createRaceFeed() {
         section === "off" ? t+3.8 : section === "two" ? t+1.8 : undefined;
       if (settled) {
         const winner = field[settled.order[0]];
-        return { caption:winner.name + "勝出！", clip:continuous ? "result" + winner.number : undefined };
+        return markerEvent(winner.name + "勝出！","result" + winner.number);
       }
       const gap = Math.abs(frame.ds[a] - frame.ds[b]);
-      const [caption,clip] = marker(section,field[a].name,field[b].name,gap);
-      return { caption, clip:continuous ? clip : undefined };
+      return markerEvent(...marker(section,field[a].name,field[b].name,gap));
     }
     if (settled || remaining === 0) return;
     if (leader === a) {
@@ -81,6 +83,7 @@ export function createRaceFeed() {
     return {
       caption:field[a].name + "越過" + field[old].name + "，升上首位！",
       clip:"pass" + field[a].number,
+      pass:{ runner:a, rival:old, number:race.number, t },
     };
   };
 }

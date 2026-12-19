@@ -44,13 +44,20 @@ export function soundControls(sync, status) {
   };
   let started = false, opening = false, request = 0;
 
+  // The output can be connected while its only selected channel is
+  // loading or unavailable. The master must reflect what can actually play.
+  function soloBooth(state) {
+    return audio.active && prefs.commentary && !prefs.music && !prefs.effects && audio.boothState === state;
+  }
   function render() {
-    const on = audio.active;
-    const pending = opening && !on;
+    const retry = soloBooth("unavailable");
+    const pending = opening && !audio.active || soloBooth("loading");
+    const on = audio.active && !pending && !retry;
     master.setAttribute("aria-busy", String(pending));
     master.setAttribute("aria-pressed", String(on));
-    master.setAttribute("aria-label", pending ? "正在接通，撳一下取消" : on ? "全部靜音" : "開啟遊戲聲音");
-    master.querySelector("span").textContent = pending ? "接通" : on ? "有聲" : "開聲";
+    master.setAttribute("aria-label", pending ? "正在接通，撳一下取消" : on ? "全部靜音" :
+      retry ? "報馬暫時未能播放，撳一下重試" : "開啟遊戲聲音");
+    master.querySelector("span").textContent = pending ? "接通" : on ? "有聲" : retry ? "重試" : "開聲";
     for (const [button, name, label] of channels) {
       const selected = audio.active && prefs[name];
       if (selected && name === "commentary" && audio.boothState === "unavailable") {
@@ -102,7 +109,7 @@ export function soundControls(sync, status) {
     apply(sample);
   }
   master.onclick = () => {
-    prefs.muted = opening || audio.active;
+    prefs.muted = opening || audio.active && !soloBooth("unavailable");
     choose(!prefs.music);
   };
   for (const [button, name] of channels) {

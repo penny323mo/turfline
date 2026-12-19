@@ -79,7 +79,7 @@ export function createLiveCommentary(onFollow, onLock, announce) {
     if (panel.hidden) return;
     if (event) {
       caption.textContent = event.caption;
-      if (event.clip) announce(event,frame.remaining);
+      if (!event.silent) announce(event,frame.remaining);
     }
     const horses = fieldOf(race);
     const name = i => horses[i].name;
