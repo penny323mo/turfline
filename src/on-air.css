@@ -3,22 +3,29 @@
 #stage:has(#race-call:not([hidden])) :is(.feed-meta,.race-bug),
 #stage:has(#wire-story:not([hidden])) :is(.lower-third,.broadcast-mark),
 #stage.on-air-photo #cam-label, #stage.cinema :is(#race-call,#wire-story) { display:none; }
+#stage[data-phase="running"] .fallback-note { display:none; }
 
 #race-call {
-  position:absolute; top:14px; left:calc(14px + var(--left)); z-index:2;
-  display:flex; align-items:stretch; background:#081920ee; color:#f7faf7;
+  position:absolute; top:9px; left:calc(14px + var(--left)); z-index:2;
+  display:flex; align-items:center; height:44px; font:inherit; border:0; padding:0;
+  background:transparent; opacity:1; color:#f7faf7;
+}
+#race-call .call-bar {
+  position:relative; display:flex; align-items:stretch; background:#081920ee;
   border-radius:5px; overflow:hidden; padding:0 0 3px;
   box-shadow:0 2px 12px #07141030; font-size:13px; font-weight:750;
-  pointer-events:none; font-variant-numeric:tabular-nums; white-space:nowrap;
+  font-variant-numeric:tabular-nums; white-space:nowrap;
 }
+#race-call[aria-pressed="true"] .call-live { background:#205664; }
+#race-call:disabled .call-live { display:none; }
 .call-live, #race-call strong, #sprint-duel {
   display:flex; align-items:center; white-space:nowrap;
 }
 .call-live {
   padding:0 13px 0 9px; background:#c83534; color:white; text-align:center;
-  font:bold 11px/1 var(--mono); letter-spacing:.08em;
+  font:700 12px/1 system-ui,sans-serif; gap:3px;
 }
-.call-live::before { content:""; width:5px; height:5px; background:currentColor; border-radius:50%; margin-right:5px; }
+.call-live::before { content:"● LIVE"; font:700 11px/1 var(--mono); letter-spacing:.05em; margin-right:7px; }
 #race-call strong {
   background:var(--green); color:#122316; min-height:34px; padding:1px 14px; gap:7px;
   margin-left:-6px; clip-path:polygon(6% 0,100% 0,94% 100%,0 100%);
@@ -71,7 +78,7 @@
 #stage:is(:fullscreen,.expanded) #sprint-duel { display:none; }
 
 @media (prefers-reduced-motion:no-preference) {
-  body:not([data-motion="off"]) #race-call { animation:call-in .34s cubic-bezier(.22,.83,.3,1); }
+  body:not([data-motion="off"]) #race-call .call-bar { animation:call-in .2s ease-out; }
   body:not([data-motion="off"]) #sprint-rail { transition:transform .12s linear; }
   body:not([data-motion="off"]) #race-call strong::after {
     content:""; position:absolute; inset:0; background:linear-gradient(110deg,transparent 20%,#ffffffe0,transparent 80%);
@@ -83,15 +90,17 @@
   body:not([data-motion="off"]) #race-call[data-mark="0"] strong::after { animation-name:none; }
   body:not([data-motion="off"]) #wire-story { animation:wire-in .39s cubic-bezier(.16,.82,.25,1); }
 }
-@keyframes call-in { from { transform:translateX(-24px); opacity:0; } }
+@keyframes call-in { from { opacity:.65; } }
 @keyframes call-sweep { from { transform:translateX(-120%); } }
 @keyframes call-hundred { from { transform:translateX(-120%); } }
 @keyframes call-fifty { from { transform:translateX(-120%); } }
 @keyframes wire-in { from { clip-path:inset(0 100% 0 0); transform:translateX(-16px); } to { clip-path:inset(0); } }
 
 @container telecast (width < 530px) {
-  #race-call { top:9px; left:calc(10px + var(--left)); font-size:12px; }
-  .call-live { padding:0 9px 0 6px; font-size:10px; }
+  #race-call { top:2px; left:calc(10px + var(--left)); }
+  #race-call .call-bar { font-size:12px; }
+  .call-live { padding:0 10px 0 6px; font-size:11px; }
+  .call-live::before { display:none; }
   #race-call strong { gap:4px; min-height:26px; padding:1px 9px; }
   #sprint-left { font-size:18px; min-width:33px; }
   #sprint-duel { gap:4px; padding:2px 6px 2px 3px; }
@@ -109,6 +118,9 @@
 }
 @container telecast (width < 361px) {
   #race-call { left:calc(6px + var(--left)); }
+  #sprint-name { display:none; }
+  #race-call strong { padding-inline:6px; }
+  #sprint-duel { gap:3px; padding-inline:1px 5px; }
   .call-live::before, #wire-review svg { display:none; }
   #wire-name { font-size:14px; }
   #wire-margin { font-size:11px; }
@@ -117,7 +129,7 @@
 }
 /* On a shallow screen the judge's panel sits beside the horses, with the
    camera axis still on the post. Neither nose sits under the result. */
-@container telecast (height < 285px) and (aspect-ratio > 1.4) {
+@container telecast (height < 416px) and (aspect-ratio > 1.4) {
   #stage.on-air-photo #wire-story {
     display:grid; grid-template-columns:31px auto; align-items:center; width:125px;
     padding:0 6px; gap:5px; bottom:8px;
@@ -126,6 +138,8 @@
     display:flex; align-items:center; gap:4px; padding:4px; margin:0 -6px;
     grid-column:1/-1; justify-content:space-between;
   }
+  #stage.on-air-photo .wire-rank strong { font-size:17px; }
+  #stage.on-air-photo .wire-rank small { font-size:11px; letter-spacing:0; }
   #stage.on-air-photo #wire-silk { font-size:19px; margin:0; padding:4px; border-radius:3px; }
   #stage.on-air-photo .wire-decision { display:contents; }
   #stage.on-air-photo #wire-name { font-size:12px; }
@@ -137,7 +151,6 @@
   #stage.on-air-photo :is(#finish-nose,#rival-nose) { width:12px; height:12px; }
 }
 @media (orientation:landscape) and (max-height:530px) {
-  #stage:is(:fullscreen,.expanded) #race-call .call-live,
   #stage:is(:fullscreen,.expanded) #sprint-name { display:none; }
   #stage:is(:fullscreen,.expanded) #wire-story { bottom:66px; }
 }

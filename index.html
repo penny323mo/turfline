@@ -115,12 +115,14 @@
             <div class="race-bug" id="race-bug" hidden>
               <strong id="bug-distance"></strong><span id="bug-rank"></span>
             </div>
-            <div id="race-call" hidden>
-              <span class="call-live">LIVE</span>
+            <button type="button" id="race-call" aria-pressed="false" aria-label="睇領先兩駒" hidden>
+              <span class="call-bar">
+              <span class="call-live"><span id="front-switch">睇爭先</span> ›</span>
               <strong><span id="sprint-name">衝刺</span> <b id="sprint-left"></b></strong>
               <span id="sprint-duel"><i id="sprint-a"></i><span id="sprint-gap"></span><i id="sprint-b"></i></span>
               <span id="sprint-rail"></span>
-            </div>
+              </span>
+            </button>
             <div id="wire-story" role="status" aria-atomic="true" hidden>
               <div class="wire-rank"><small id="wire-kind"></small><strong id="wire-time"></strong></div>
               <b id="wire-silk"></b>
@@ -531,6 +533,7 @@
                   <button class="sounds" id="commentary" type="button" aria-pressed="false">報馬 關</button>
                 </div>
               </div>
+              <p class="camera-tip">最後 200 米，撳畫面左上「睇爭先」追住頭兩匹。再撳一次就返去跟你揀嘅馬。</p>
             </div>
             <div class="pane" id="pane-more" tabindex="-1" hidden>
               <h2>賽事選單</h2>

@@ -141,3 +141,12 @@ test("neighbour sound follows projected direction when the camera reverses, neve
   assert.equal(fieldSound("radar",close,2).pan,0);
   assert.equal(sound(NaN).pan,0);
 });
+
+test("a live cut holds the same side through a swap and follows a new contender", async () => {
+  const {frontPair} = await import("../src/on-air.js");
+  assert.deepEqual(frontPair([5,0,2,3,1,4],4),[5,0]);
+  assert.deepEqual(frontPair([5,2,3,1,0,4],5),[5,2]);
+  assert.deepEqual(frontPair([5,3,2,1,0,4],5),[5,3]);
+  assert.deepEqual(frontPair([3,5,2,1,0,4],5),[5,3]);
+  assert.deepEqual(frontPair([3,2,5,1,0,4],5),[3,2]);
+});

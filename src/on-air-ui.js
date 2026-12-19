@@ -10,21 +10,32 @@ function silk(el,horse) {
   el.style.setProperty("--silk",horse.color);
 }
 
-export function mountBroadcast({ review, cut, time }) {
+export function mountBroadcast({ review, cut, time, switchFront }) {
   const stage = $("stage"), strip = $("race-call"), result = $("wire-story");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const director = finishDirector();
   let photo, lastMark, lastResult;
   const animate = () => !motion.matches && document.body.dataset.motion !== "off";
   $("wire-review").onclick = review;
+  strip.onclick = switchFront;
 
-  function sprint(call,field) {
+  function sprint(call,field,home) {
     if (!call) {
       if (!strip.hidden) strip.hidden = true;
       lastMark = undefined;
       return;
     }
     if (strip.hidden) strip.hidden = false;
+    const back = home !== undefined, name = back ? "返 " + pad(field[home].number) : "睇爭先";
+    if ($("front-switch").textContent !== name) {
+      $("front-switch").textContent = name;
+      strip.setAttribute("aria-pressed",String(back));
+      strip.setAttribute("aria-label",back ? "返回跟拍 " + field[home].name : "睇領先兩駒");
+    }
+    // A spectator following the leaders can still return to a trailing runner
+    // while the judge waits for the rest of the field.
+    const disabled = !call.mark && !back;
+    if (strip.disabled !== disabled) strip.disabled = disabled;
     if (call.mark !== lastMark) {
       lastMark = call.mark;
       strip.dataset.mark = String(call.mark);
@@ -67,12 +78,13 @@ export function mountBroadcast({ review, cut, time }) {
     reveal(null);
     sprint(null);
   }
-  function update(race,frame,field,{ replay, selected, auto, map, locked }) {
-    const display = !document.hidden && document.body.dataset.screen === "race" &&
-      !stage.classList.contains("cinema") && !map && stage.dataset.render === "3d";
+  function update(race,frame,field,{ replay, selected, auto, map, locked, home }) {
+    const visible = !document.hidden && document.body.dataset.screen === "race" &&
+      !stage.classList.contains("cinema");
+    const display = visible && !map && stage.dataset.render === "3d";
     const canDirect = auto && !locked;
-    const show = display && !replay && race.phase === "running";
-    sprint(show ? callAt(frame) : null,field);
+    const show = (display || (visible && map)) && !replay && race.phase === "running";
+    sprint(show ? callAt(frame) : null,field,home);
     const card = director.update(race,frame?.t, {display, replay, selected, canDirect, motion:animate()});
     reveal(card,field,selected);
   }

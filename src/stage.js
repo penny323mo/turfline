@@ -158,6 +158,7 @@ export async function startStage(canvas, state, refresh) {
   const nosePoint = new THREE.Vector3();
   const trackingMark = document.getElementById("tracking-mark"), rivalMark = document.getElementById("rival-mark");
   const markerPoint = new THREE.Vector3();
+  const raceCall = document.getElementById("race-call");
   const lowerThird = canvas.parentElement.querySelector(".lower-third");
   let cut = true,
     lastFrame = 0,
@@ -242,8 +243,19 @@ export async function startStage(canvas, state, refresh) {
       markerPoint.y = 2.8;
     }
     markerPoint.project(camera);
-    const x = (markerPoint.x + 1) * viewWidth / 2;
-    const y = Math.max(22, (1 - markerPoint.y) * viewHeight / 2);
+    let x = (markerPoint.x + 1) * viewWidth / 2;
+    let y = Math.max(22, (1 - markerPoint.y) * viewHeight / 2);
+    if (raceCall && !raceCall.hidden && !canvasBox.contains(orderStrip)) {
+      // The top-left sprint switch is 44px high. On shallow shots move an
+      // obstructed tag toward the saddle, clear of the jockey's helmet.
+      const floor = viewWidth < 530 ? 68 : 75;
+      if (y < floor && x < (viewWidth < 530 ? 266 : 367)) {
+        const drop = floor-y;
+        if (lastShot === "tele") x += x < viewWidth/2 ? -drop*.9 : drop*.9;
+        else if (lastShot === "duel") x += Math.min(22,drop);
+        y = floor;
+      }
+    }
     marker.style.left = x + "px";
     marker.style.top = y + "px";
     return { x, y };
@@ -519,7 +531,7 @@ export async function startStage(canvas, state, refresh) {
     if (freeze || shift) {
       // Keep both noses and the post coincident while reserving the left
       // third for the judge's card on a short broadcast window.
-      const offset = state.onAirPhoto && camera.aspect > 1.4 && viewHeight < 285 ? .55 : .42;
+      const offset = state.onAirPhoto && camera.aspect > 1.4 && viewHeight < 416 ? .55 : .42;
       camera.projectionMatrix.elements[8] += freeze ? -offset : shift * camera.projectionMatrix.elements[0];
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     }

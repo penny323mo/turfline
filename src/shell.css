@@ -1,6 +1,7 @@
 @import "./analyst.css";
 @import "./on-air.css";
 @import "./track-controls.css";
+@import "./fullscreen.css";
 
 /* Each screen owns the viewport. Only the active control panel can scroll. */
 html, body.arcade { height:100%; overflow:hidden; overscroll-behavior:none; }
@@ -267,6 +268,7 @@ body:not([data-phase="open"]) #pane-slip .slip { display:none; }
 #pane-track .result-panel .podium span { display:flex; align-items:center; gap:5px; font-size:14px; }
 #pane-track :is(#budget-panel,#match-panel,#season-panel) { display:flex; flex-wrap:wrap; padding:12px; text-align:left; gap:6px; }
 #pane-camera .live-controls { display:grid; grid-template-columns:1fr 1fr; padding:0; gap:12px 8px; background:none; border:none; }
+#pane-camera .camera-tip { margin:14px 0 0; font-size:14px; line-height:1.6; color:#bccdc8; }
 #camera-switch { grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
 #camera-switch button, .live-controls .sounds, #mix-options .sounds {
   border:1px solid #ffffff1a; background:#ffffff05; border-radius:6px; min-height:var(--touch);

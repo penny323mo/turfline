@@ -5,6 +5,7 @@ import { dayScore, seasonComplete } from "./season.js";
 import { mountSeason } from "./season-ui.js";
 import { mountPodiumSlip, mountPodiumWatch, podiumVerdict, replaceRunner } from "./podium-ui.js";
 import { mountTicketWatch } from "./ticket-watch-ui.js";
+import { frontPair } from "./on-air.js";
 import { duplicateIds, postReviewed } from "./ticket-watch.js";
 import { lightForRace, lightNames } from "./race-light.js";
 import { version } from "../package.json";
@@ -199,6 +200,16 @@ lightPicker.addEventListener("change", () => {
 const liveTV = mountBroadcast({
   time: finishTime,
   cut: () => stage?.cut(),
+  switchFront() {
+    if (game.race.phase !== "running" || replay) return;
+    const frame = snapshot(game.race);
+    if (straightLock?.front) returnFromFront();
+    else if (frame.remaining && frame.remaining <= 200) {
+      const {selected,cam,ticketId} = cameraState;
+      followFront(frame,{selected,cam,ticketId,lock:straightLock});
+    }
+    tick();
+  },
   review: () => {
     if (replay || game.race.phase !== "settled") return;
     beginReplay();
@@ -267,6 +278,7 @@ const cameraState = {
     frame.oval = this.oval;
     frame.plan = game.race.plan;
     if (photo) frame.battle = { tight:true, rival:photo.rival };
+    else if (straightLock?.front) frame.battle = { tight:true, rival:straightLock.rival };
     else if (this.cam === "auto") frame.battle = straightBattle(game.race, frame, this.selected);
     frame.speeds = game.race.plan.map((runner, i) => (frame.ds[i] - distance(runner, frame.t - 0.05)) / 0.05);
     frame.stops = game.race.plan.map(stopDistance);
@@ -286,7 +298,8 @@ const showLiveCommentary = createLiveCommentary((runner, pair) => {
   $("stage").focus({ preventScroll: true });
 }, (runner, rival) => {
   if (game.race.phase !== "running" || replay || runner !== cameraState.selected) return;
-  if (straightLock) updateCamera(runner, straightLock.cam, null);
+  if (straightLock?.front) returnFromFront();
+  else if (straightLock) updateCamera(runner, straightLock.cam, null);
   else if (cameraState.ticketPartner === undefined) {
     battleReview.remember(game.race, runner, rival);
     updateCamera(runner, "duel", null, { rival, cam: cameraState.cam, race: game.race.number });
@@ -490,9 +503,21 @@ function showShot(shot) {
   $("cam-label").textContent = mapActive ? "2D　/　RACE RADAR"
     : (cameraState.cam === "auto" ? "導播" : "CAM " + pad(i + 1)) + "　/　" + raceCameras[i].en;
 }
+function followFront(frame,front) {
+  const [focus,rival] = frontPair(frame.order,cameraState.selected);
+  if (straightLock?.front && focus === cameraState.selected && straightLock.rival === rival) return;
+  const camera = forceMap || front.cam === "radar" ? "radar" : "auto";
+  updateCamera(focus,camera,null,{front,cam:front.cam,rival,race:game.race.number});
+}
+function returnFromFront() {
+  const {front,race} = straightLock;
+  const restoreLock = game.race.number === race && game.race.phase === "running" && front.lock;
+  const cam = !restoreLock && front.lock ? front.lock.cam : front.cam;
+  updateCamera(front.selected,cam,front.ticketId,restoreLock || null,false);
+}
 function updateCamera(horse = cameraState.selected, cam = cameraState.cam,
   ticketId = horse === cameraState.selected && cam === cameraState.cam ? cameraState.ticketId : null,
-  lock = null) {
+  lock = null, remember = true) {
   if (replay?.battle && horse !== replay.battle.runner) {
     const { runner, rival } = replay.battle;
     const pair = reviewBattle(game.race, horse, horse === rival ? runner : rival);
@@ -536,7 +561,7 @@ function updateCamera(horse = cameraState.selected, cam = cameraState.cam,
     row.querySelector(".follow").setAttribute("aria-pressed", String(active));
   }
   if (changed) {
-    if (!replay && !challenge && !lock) saveView(horse, cam, ticketId || undefined, season);
+    if (remember && !replay && !challenge && !lock) saveView(horse, cam, ticketId || undefined, season);
     stage?.cut();
     syncSound();
   }
@@ -776,7 +801,9 @@ function display() {
     opened = r.phase === "open",
     done = r.phase === "settled";
   if (season) syncSeasonField(r);
-  if (straightLock && (!r.plan || done || r.number !== straightLock.race || replay))
+  if (straightLock?.front && (!r.plan || r.number !== straightLock.race || replay))
+    returnFromFront();
+  else if (straightLock && !straightLock.front && (!r.plan || done || r.number !== straightLock.race || replay))
     updateCamera(cameraState.selected, straightLock.cam, null);
   podiumWatch.setRace(r);
   ticketWatch.setRace(r);
@@ -1037,6 +1064,7 @@ function tick() {
     $("countdown").hidden = true;
   } else {
     snap = replay ? snapshotAt(r, replay.position()) : snapshot(r);
+    if (live && straightLock?.front) followFront(snap,straightLock.front);
     if (replay) renderReplayClock(snap.t);
     const count = Math.ceil(-snap.t);
     const stripKind = replay ? "重播走位" : !live ? "賽果" : count > 0 ? "檔位" : "走位";
@@ -1138,8 +1166,10 @@ function tick() {
   }
   liveTV.update(r, snap, horses, {
     replay:!!replay, selected:cameraState.selected, auto:cameraState.cam === "auto",
-    map:forceMap || cameraState.cam === "radar", locked:!!straightLock,
+    map:forceMap || cameraState.cam === "radar", locked:!!straightLock && !straightLock.front,
+    home:straightLock?.front?.selected,
   });
+  if (!live && straightLock?.front && !liveTV.photo) returnFromFront();
   showRaceReport(r, snap?.t, replay);
   const speed = live && snap ? playbackSpeed(r, snap.t) : 1;
   cameraState.speed = speed;
@@ -1433,6 +1463,7 @@ function playScope(scope, first = false, momentIndex = 0) {
 }
 function beginReplay(scope = "finish", momentIndex = 0) {
   if (replay || game.race.phase !== "settled") return;
+  if (straightLock?.front) returnFromFront();
   unlock();
   const picker = $("crossing-rank");
   picker.replaceChildren(...game.race.settlement.order.map((i,rank) =>

@@ -175,7 +175,7 @@ export function createRadar(canvas, onPick) {
     radius = Math.max(9, Math.min(14, Math.min(w,h) * 0.038));
     const stage = canvas.parentElement, rect = canvas.getBoundingClientRect();
     let top = radius + 4, bottom = h - radius - 4;
-    for (const el of stage.querySelectorAll(".feed-meta,.race-bug,.order-strip")) {
+    for (const el of stage.querySelectorAll(".feed-meta,.race-bug,.order-strip,#race-call")) {
       const bounds = el.getBoundingClientRect();
       if (bounds.height) top = Math.max(top,bounds.bottom-rect.top+radius+4);
     }

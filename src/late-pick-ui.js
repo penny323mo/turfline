@@ -63,6 +63,8 @@ export function createLatePick(onPick, unit = "枚", allowBend = true) {
     collapse.hidden = clock.hidden = !windowKey;
     options.hidden = !windowKey || folded;
     if (panel.hidden) return;
+    const state = pick ? "locked" : available ? "open" : "waiting";
+    if (panel.dataset.pick !== state) panel.dataset.pick = state;
     const rate = playbackSpeed(race, frame?.t);
     assist.hidden = !!pick || rate !== 2 || frame.remaining <= latePickEnd;
     assist.setAttribute("aria-pressed", String(race.assistAt != null));

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium, webkit } from "playwright-core";
 import { ticketGoal } from "../src/ticket-watch.js";
+import { leaderTimeAt, snapshotAt } from "../src/race.js";
 
 const env = process.env, base = env.TURFLINE_URL || "http://127.0.0.1:4174/";
 const folder = env.TURFLINE_SHOTS, wk = env.TURFLINE_ENGINE === "webkit";
@@ -112,6 +113,28 @@ try {
   await tap('[data-watch-ticket="0"]');
   await el('body[data-pane="track"]').waitFor();
   assert.equal(await el("#hero-bib").textContent(),"04");
+  // Look away from the slip at the leaders, then take the camera back after
+  // the first nose crosses. A runner still out on the course must be reachable.
+  const {plan, anchor} = started.race;
+  const now = Math.ceil(leaderTimeAt(plan,1070)*1000);
+  await context.clock.setFixedTime(anchor+now);
+  await el('#race-call:enabled').waitFor();
+  const home = await el("#fs-camera").inputValue();
+  await checkVisible("#race-call");
+  await tap("#race-call");
+  await el('#race-call[aria-pressed="true"]').waitFor();
+  const pair = snapshotAt(started.race,now/1000).order.slice(0,2);
+  assert.ok(pair.includes(Number(await el("#hero-bib").textContent())-1));
+  await capture("leaders");
+  const times = plan.map(h=>h.finish);
+  const mid = Math.round(500*(Math.min(...times)+Math.max(...times)));
+  await context.clock.setFixedTime(anchor+mid);
+  await el('#race-call[data-mark="0"]:enabled').waitFor();
+  await tap("#race-call");
+  await el('#race-call:disabled').waitFor();
+  assert.equal(await el("#hero-bib").textContent(),"04");
+  assert.equal(await el("#fs-camera").inputValue(),home);
+  await capture("take-back");
   assert.deepEqual(await read(),started);
   await context.clock.setFixedTime(started.race.anchor+100000);
   await el('body[data-phase="settled"] #ticket-grade').waitFor();

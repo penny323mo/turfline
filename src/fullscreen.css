@@ -1,0 +1,120 @@
+/* The bottom row holds the camera and focus. Leave the middle of the
+   portrait broadcast clear for the runner even while predictions are open. */
+#stage:is(:fullscreen,.expanded) #race-call .call-live::before { display:none; }
+#stage:is(:fullscreen,.expanded)[data-phase="running"]:has(#race-call:not([hidden]))
+    #late-pick[data-pick="waiting"]:has(#duel-live[hidden]):not(.relay-playing) { display:none; }
+@media (orientation:portrait) {
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] .feed-meta { display:none; }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #race-bug {
+    top:calc(14px + var(--top)); left:10px;
+  }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #race-bug::before {
+    content:""; border-radius:50%; background:#ff5f59; width:6px; height:6px; margin:0 5px;
+  }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #bug-rank { display:none; }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #bug-distance { padding-inline:4px; }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #sprint-name { display:none; }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #order-strip {
+    top:calc(54px + var(--top)); left:50%; width:calc(100% - 20px); max-width:570px; padding:0 3px;
+    border-radius:6px; background:#08171be6;
+  }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #order-strip :is(#order-kind,.order-place) { display:none; }
+  #stage:is(:fullscreen,.expanded) #order-runners button { min-height:40px; padding:2px 4px; }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #late-pick {
+    left:50%; transform:translateX(-50%); top:calc(100px + var(--top));
+    width:min(570px,calc(100% - 20px)); padding:2px 6px 5px; border-radius:8px;
+    border-color:#aabdb758; background:#0b2023ed;
+  }
+  #stage:is(:fullscreen,.expanded) #late-pick :is(.late-heading,.duel-heading) {
+    gap:3px 8px; align-items:center; min-height:32px; line-height:1.18;
+  }
+  #stage:is(:fullscreen,.expanded) #late-pick :is(#straight-assist,#late-collapse,#duel-fold) {
+    min-height:32px; font-size:11px; padding:2px 8px;
+  }
+  #stage:is(:fullscreen,.expanded) #late-pick :is(#late-pick-title,#duel-title,#late-clock,#duel-clock) { font-size:12px; }
+  #stage:is(:fullscreen,.expanded) #late-pick #duel-soon { display:none; }
+  #stage:is(:fullscreen,.expanded) #late-pick:has(#late-options:not([hidden])) #late-pick-title::after {
+    content:" · 揀頭馬"; color:#e2eae5; font-weight:500;
+  }
+  #stage:is(:fullscreen,.expanded) #late-pick:has(#late-options:not([hidden]) [data-kind="bend"]) #late-pick-title::after {
+    content:" · 追前二";
+  }
+  #stage:is(:fullscreen,.expanded) #late-pick:has(#late-options:not([hidden])) #late-status:not([data-error]) {
+    position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap;
+  }
+  #stage:is(:fullscreen,.expanded) #late-pick #late-options {
+    display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; margin-top:3px;
+  }
+  #stage:is(:fullscreen,.expanded) #late-options button {
+    grid-template-columns:1fr; justify-items:center; gap:1px; align-items:center; min-width:0;
+    min-height:59px; padding:3px 0; border-radius:5px; line-height:1.15; font-variant-numeric:tabular-nums;
+  }
+  #stage:is(:fullscreen,.expanded) #late-options :is(.pick-horse,.pick-gap,strong) {
+    grid-column:1; font-size:11px; white-space:nowrap;
+  }
+  #stage:is(:fullscreen,.expanded) #late-options :is(.pick-horse span,.pick-trend) { display:none; }
+  #stage:is(:fullscreen,.expanded) #late-options .pick-horse b {
+    display:block; min-width:24px; margin:0; text-align:center; font-size:15px; font-weight:750; line-height:1.25;
+  }
+  #stage:is(:fullscreen,.expanded) #late-options .pick-gap { font-size:0; }
+  #stage:is(:fullscreen,.expanded) #late-options .pick-gap::before { content:attr(data-short); font-size:11px; }
+  #stage:is(:fullscreen,.expanded) #late-options .pick-gap[data-trend="gain"] { color:#bae8be; }
+  #stage:is(:fullscreen,.expanded) #late-options .pick-gap[data-trend="loss"] { color:#f7c296; }
+  #stage:is(:fullscreen,.expanded) #late-options button:disabled strong { font-size:10px; }
+  #stage:is(:fullscreen,.expanded) #duel-prompt { font-size:11px; margin:1px 0 4px; line-height:1.18; }
+  #stage:is(:fullscreen,.expanded) #duel-options button {
+    display:grid; grid-template-columns:auto auto; justify-content:center;
+    column-gap:7px; align-items:center; min-height:var(--touch); padding:3px; font-size:12px; line-height:1.1;
+  }
+  #stage:is(:fullscreen,.expanded) #duel-options small { grid-column:1/-1; }
+  #stage:is(:fullscreen,.expanded) #duel-options .silk { width:16px; height:16px; }
+  #stage:is(:fullscreen,.expanded) #duel-options .duel-gap { font-size:11px; }
+  #stage:is(:fullscreen,.expanded) .duel-timer { margin-top:3px; }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] .lower-third {
+    left:50%; transform:translateX(-50%); bottom:calc(74px + var(--bottom)); width:calc(100% - 20px); max-width:570px;
+  }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] .runner-graphic:has(~ #live-story:not([hidden])) { display:none; }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #live-story {
+    width:100%; max-width:none; margin:0; padding:4px 8px; font-size:12px; line-height:1.3;
+    background:linear-gradient(100deg,#091a1def,#0e2326df); border-radius:4px;
+  }
+  #stage:is(:fullscreen,.expanded) #live-story .live-chase-row { flex-wrap:nowrap; gap:6px; margin-top:2px; }
+  #stage:is(:fullscreen,.expanded) #straight-battle { flex:1; min-width:0; gap:5px; margin:0; }
+  #stage:is(:fullscreen,.expanded) #straight-battle svg { max-width:86px; height:28px; }
+  #stage:is(:fullscreen,.expanded) #battle-trend { margin:1px 0 0; }
+  #stage:is(:fullscreen,.expanded) #live-story :is(#lock-battle,#follow-ticket) {
+    flex:none; font-size:11px; padding:3px 7px; min-height:36px;
+  }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #fs-horse,
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #fs-camera { min-height:31px; }
+}
+@media (orientation:portrait) and (min-width:375px) {
+  #stage:is(:fullscreen,.expanded):not(.cinema,[data-shot="radar"])[data-phase="running"] #course-inset:not([hidden]) {
+    display:block; left:122px; width:min(82px,calc(100% - 320px)); bottom:auto; top:calc(13px + var(--top));
+  }
+}
+@media (orientation:portrait) and (min-width:555px) {
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #race-call:not([disabled]) #sprint-duel { display:flex; }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #race-call #sprint-name { display:inline; }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #race-bug { left:calc(50% - 190px); }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] .feed-meta { display:flex; }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] .feed-id { display:none; }
+  #stage:is(:fullscreen,.expanded):not(.cinema,[data-shot="radar"])[data-phase="running"] #course-inset:not([hidden]) {
+    left:calc(50% - 25px); top:calc(11px + var(--top));
+  }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"]:has(#race-call:not([hidden])) #course-inset:not([hidden]) {
+    left:295px; width:min(78px,calc(100% - 530px));
+  }
+}
+@media (orientation:portrait) and (max-width:372px) {
+  #stage:is(:fullscreen,.expanded) #late-options button:disabled strong { font-size:9px; }
+  #stage:is(:fullscreen,.expanded) #duel-options .silk,
+  #stage:is(:fullscreen,.expanded) #straight-battle:has(~ #follow-ticket:not([hidden])) svg { display:none; }
+  #stage:is(:fullscreen,.expanded) #late-pick:has(#straight-assist:not([hidden])) .late-heading { column-gap:4px; }
+}
+@media (orientation:landscape) and (max-width:760px) {
+  #stage:is(:fullscreen,.expanded) #race-call { left:calc(5px + var(--left)); }
+  #stage:is(:fullscreen,.expanded) #race-call strong { padding-inline:6px; min-height:27px; }
+  #stage:is(:fullscreen,.expanded) #sprint-left { min-width:33px; font-size:17px; }
+  #stage:is(:fullscreen,.expanded) #race-call .call-live { padding-inline:5px 10px; font-size:11px; }
+}

@@ -46,3 +46,14 @@
 - `round5/{before,after}/slips/` 同名 56 對實拍及 `index.json`。例如 `cover-bend.jpg`、`compact-straight.jpg`、`thin-duel.jpg`、`cover-repeat.jpg`、`phone-result.jpg`。重買對話框開啟後只驗證框內選項。
 - `round5/{all,large-fixed}/taps/index.json` 為實際點按座標、馬號、尺寸、命中、回到注單證據。2× 及大按鈕失敗畫面見 `taps-pilot/taps/compact-straight-2.jpg`、`large/taps/thin-duel-1.jpg`。
 - `round5/review-{chrome,web}/` 同注、過期、撤回、雙駒、交鋒、賽果。可重跑 `npm run smoke:tickets` 同 `TURFLINE_ENGINE=webkit npm run smoke:tickets`。首次檢查喺鏡頭更新前讀取對手，圖上已畫出 06，改等畫面標記對應同一幀再驗。另見 `green.log`、`r5-final.log` 及 `r5first.log`。
+
+### Round 5b–c
+
+- `round5b/{before,after}/front/`。相同 05 號長焦。用 `cover-wire-passed.jpg` 對照 52 米，`after` 係有按「睇爭先」嘅結果。另有 home、take、return、switch、photo、end。入口相差約 6 米，唔用嚟做同幀比較。`front-red.log` 原版直播列不可撳。首測全屏將隱藏嘅聲音總掣當成可見掣，已改量全屏實際音樂掣重跑。
+- `round5c/{before,after}/fullscreen/` 同名 54 對真實全屏。以 `cover-auto-straight.jpg`、`cover-auto-duel.jpg`、`compact-auto-wire.jpg` 最容易睇差異。`index.json` 嘅 pct 係垂直空間比率，唔代表像素面積或性能。附原本覆蓋問題 `pilot/` 同修訂版 `next/`。
+
+### Round 5d
+
+- `round5d/{before,after,webkit}/handback/` 有指定 05 號長焦、手動走位圖及強制無 WebGL，分別喺 110 米及第一匹已到而最後一匹未到嘅畫面。first-over → return 係實際點按。強制造成嘅 WebGL context 錯誤已記入 deliberateContextFailures。
+- `round5d/r5d-info.log` 第一幀曾經 x = −18，`round5d/final/tickets-{c,wk}/` 同 `r5d-fixed.log` 為固定熱區後重跑結果，對應 `scripts/tickets.mjs`。
+- `round5d/{check,webcheck}/fullscreen/index.json` 同名截圖。分別係 Chrome、WebKit，另有 `r5d-webkit-hud.log`。

@@ -8,6 +8,12 @@ export function callAt(frame) {
     margin: !mark ? null : gap < .05 ? "並排" : gap.toFixed(1) + " m" };
 }
 
+// A lead change within the same pair should not cut across the track. Only
+// reframe when a third runner enters contention or the spectator asks to.
+export function frontPair(order, focus) {
+  return focus === order[1] ? [order[1],order[0]] : [order[0],order[1]];
+}
+
 export function finishCard(race) {
   if (race.phase !== "settled" || !race.settlement) return null;
   const [winner, second] = race.settlement.order;
