@@ -10,6 +10,7 @@ import { groundContact } from "./ground-contact.js";
 import { rivalGlance } from "./jockey.js";
 import { raceLighting, raceRain } from "./atmosphere.js";
 import { broadcastLens, focalRange } from "./broadcast-lens.js";
+import { lensSweep } from "./on-air.js";
 import { turfKick } from "./turf-kick.js";
 
 import { paradePoint, ringCentre } from "./parade.js";
@@ -516,14 +517,17 @@ export async function startStage(canvas, state, refresh) {
     } else if (camera.view?.enabled) camera.clearViewOffset();
     camera.updateProjectionMatrix();
     if (freeze || shift) {
-      camera.projectionMatrix.elements[8] += freeze ? -0.42 : shift * camera.projectionMatrix.elements[0];
+      // Keep both noses and the post coincident while reserving the left
+      // third for the judge's card on a short broadcast window.
+      const offset = state.onAirPhoto && camera.aspect > 1.4 && viewHeight < 285 ? .55 : .42;
+      camera.projectionMatrix.elements[8] += freeze ? -offset : shift * camera.projectionMatrix.elements[0];
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     }
     camera.updateMatrixWorld();
     if (postLens) {
       const depth = i => -markerPoint.copy(runnerPositions[i]).setY(1.32).applyMatrix4(camera.matrixWorldInverse).z;
       focusRange = focalRange(shot, depth(state.selected), rival == null ? null : depth(rival), judging, parade);
-      pan = following ? THREE.MathUtils.smoothstep(speed, 3, 18) * 0.40 : 0;
+      pan = lensSweep(speed, race?.remaining ?? LENGTH, following || shot === "duel", state.reducedMotion);
     }
     scenery.cull?.(camera,fogDensity,gl.drawingBufferHeight);
     const ayan = actors === loadedActors.get(makeAyanHorse);
@@ -664,6 +668,10 @@ export async function startStage(canvas, state, refresh) {
   draw();
   renderer.setAnimationLoop(render);
   return {
+    screenSeparation(runner, foil) {
+      const x = markerPoint.copy(runnerPositions[runner]).setY(1.25).project(camera).x;
+      return markerPoint.copy(runnerPositions[foil]).setY(1.25).project(camera).x - x;
+    },
     setField(field) {
       actors.forEach((actor, i) => actor.setCoat?.(field[i].coat));
       cut = true;

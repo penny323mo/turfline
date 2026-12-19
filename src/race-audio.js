@@ -1,5 +1,6 @@
 import { distance, snapshotAt, stopDistance } from "./race.js";
-import { crowdLevel, grandstand, rainfall } from "./grandstand.js";
+import { crowdLevel, grandstand, rainfall, trackAir } from "./grandstand.js";
+import { crowdLift, fieldRecordings, fieldSound, gateRelease, standReserve } from "./field-sound.js";
 import { racingDistance } from "./racing-line.js";
 import { rightLead } from "./gallop-lead.js";
 import { raceStride, stanceStarts } from "./stride.js";
@@ -76,15 +77,28 @@ function turfImpact(ctx, hoof, variant) {
 
 export function raceAudio(onState) {
   let ctx, buffers, crowd, rain, score, music = false, effects = false, schedule = null;
+  let recordings, air, gate, lastFrame, cheer, reserve, preparedRace;
+  const reserveSound = () => reserve ??= standReserve(ctx);
+  function prepareStand() {
+    crowd.prepare();
+    recordings.prepare();
+  }
   const voices = new Set();
 
-  function play(source, gain, when, duration) {
-    source.connect(gain).connect(ctx.destination);
+  function play(source, gain, when, duration, pan = 0) {
+    const panner = pan ? ctx.createStereoPanner?.() : null;
+    if (panner) {
+      panner.pan.value = pan;
+      source.connect(panner);
+      panner.connect(gain);
+    } else source.connect(gain);
+    gain.connect(ctx.destination);
     const voice = { source, gain, when };
     voices.add(voice);
     source.onended = () => {
       voices.delete(voice);
       source.disconnect();
+      panner?.disconnect();
       gain.disconnect();
     };
     source.start(when);
@@ -110,15 +124,52 @@ export function raceAudio(onState) {
     resetHooves();
     crowd?.stop();
     rain?.stop();
+    air?.stop();
+    stopCheer();
+    lastFrame = undefined;
   }
 
-  function strike(event, number, when, strength) {
+  function stopCheer() {
+    if (!cheer) return;
+    const now = ctx.currentTime;
+    cheer.gain.gain.setTargetAtTime(0,now,.01);
+    cheer.source.stop(now+.055);
+    cheer = undefined;
+  }
+
+  function standReaction(race, frame, replay, duck) {
+    const now = ctx.currentTime;
+    const continuous = lastFrame && lastFrame.number === race.number && !replay &&
+      frame.t >= lastFrame.t && frame.t - lastFrame.t < .7 && now - lastFrame.now < .65;
+    if (!continuous) stopCheer();
+    if (continuous && lastFrame.left > 0 && !frame.remaining) {
+      const source = ctx.createBufferSource(), gain = ctx.createGain();
+      source.buffer = recordings.cheer || reserveSound();
+      source.connect(gain).connect(ctx.destination);
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+        if (cheer?.source === source) cheer = undefined;
+      };
+      const level = .15 + .19*crowdLift(frame);
+      gain.gain.value = 0;
+      source.start(now);
+      cheer = { source, gain, level, start:now };
+    }
+    if (cheer) {
+      const release = Math.max(0,1 - Math.max(0,now-cheer.start-1.5)/3.2);
+      cheer.gain.gain.setTargetAtTime(duck * cheer.level * release,now,.075);
+    }
+    lastFrame = replay ? undefined : { number:race.number, t:frame.t, left:frame.remaining, now };
+  }
+
+  function strike(event, number, when, strength, wet, pan) {
     const source = ctx.createBufferSource(), gain = ctx.createGain();
-    const variant = ((event.stride + number + event.hoof) % 3 + 3) % 3;
-    source.buffer = buffers[event.hoof][variant];
-    source.playbackRate.value = 0.98 + 0.015 * variant;
-    gain.gain.value = [0.64, 0.75, 0.70, 0.83][event.hoof] * strength;
-    play(source, gain, when);
+    const variant = Math.abs(event.stride * 13 + number * 7 + event.hoof * 5) % 3;
+    source.buffer = (recordings.feet ?? buffers)[event.hoof][variant];
+    source.playbackRate.value = (wet ? .90 : .97) + .018 * variant + .006*(number-3);
+    gain.gain.value = [.59,.84,.66,.97][event.hoof] * strength;
+    play(source, gain, when, undefined, pan);
   }
 
   function chime(notes, volume, length) {
@@ -153,21 +204,26 @@ export function raceAudio(onState) {
       if (playMusic) score ??= raceMusic(ctx);
       if (playEffects) {
         buffers ??= stanceStarts.map((_, hoof) => [0, 1, 2].map(variant => turfImpact(ctx, hoof, variant)));
-        crowd ??= grandstand(ctx);
+        crowd ??= grandstand(ctx,reserveSound);
         rain ??= rainfall(ctx);
-        crowd.prepare();
+        air ??= trackAir(ctx);
+        recordings ??= fieldRecordings(ctx);
+        gate ??= gateRelease(ctx);
+        prepareStand();
       }
       music = playMusic;
       effects = playEffects;
       await started;
     },
-    step(race, runner, t, rate, until, replay, frame, duck = 1, stride = false) {
+    step(race, runner, t, rate, until, replay, frame, duck = 1, stride = false, shot, screenSeparation) {
       if (!this.active) return;
       const live = race.plan ? frame ?? snapshotAt(race, t) : null;
       if (music) {
         const part = replay ? (rate > 0 && !stride ? "race" : null)
           : !live ? "paddock" : !live.remaining ? "finish" : live.remaining <= 240 ? "sprint" : "race";
-        score.update(part, duck);
+        const space = part === "sprint" ? .78 - .55 * Math.max(0,1-live.remaining/135)
+          : part === "finish" && live.t < (race.plan[live.order?.[0]]?.finish ?? 0)+2 ? .32 : 1;
+        score.update(part, duck * space);
       }
       if (!effects || !live || rate <= 0 || t < 0) {
         if (schedule) resetEffects();
@@ -179,14 +235,25 @@ export function raceAudio(onState) {
       if (cut || drift > 0.4 * rate) {
         crowd.stop();
         rain.stop();
+        air.stop();
       }
       if (cut || schedule.runner !== runner || drift > 0.045 * rate) {
         if (schedule) resetHooves();
         schedule = { race: race.number, runner, replay, rate, t, now, until: t };
       }
       const finish = race.plan[live.order[0]].finish;
-      crowd.mix(stride ? 0 : duck * crowdLevel(live, finish), t);
+      if (preparedRace !== race.number) {
+        preparedRace = race.number;
+        prepareStand();
+      }
+      const perspective = shot && !stride ? fieldSound(shot,live,runner,screenSeparation) : null;
+      const speed = live.ds[runner] - distance(race.plan[runner],t-.2);
+      const moving = Math.max(0,Math.min(1,speed/3.6));
+      const drive = crowdLift(live);
+      crowd.mix(stride ? 0 : duck * crowdLevel(live,finish) * (.82+.56*drive),t);
+      air.mix(perspective ? .115 * perspective.air * moving * duck : 0,t);
       rain.mix(!stride && race.surface === "wet" ? duck * .105 : 0, t);
+      standReaction(race,live,replay,duck);
       // The output clock corresponds to the frame being heard. An output
       // timestamp can be absent during startup or on a suspended device.
       const stamp = ctx.getOutputTimestamp?.();
@@ -198,17 +265,28 @@ export function raceAudio(onState) {
       const audibleStart = t + (now - outputNow) * rate;
       const from = Math.max(audibleStart, schedule.until), to = Math.min(until, audibleStart + lookahead * rate);
       if (from >= to) return;
-      const plan = race.plan[runner];
-      for (const event of hoofContacts(plan, runner + 1, from, to)) {
-        const step = raceStride(runner + 1, racingDistance(plan, runner, distance(plan, event.time)),
-          racingDistance(plan, runner, stopDistance(plan)));
-        const strength = step.weight * (1 - 0.55 * step.short) * (rate > 1 ? 0.72 : 1);
-        strike(event, runner + 1, Math.max(now, outputNow + (event.time - t) / rate), strength);
+      function scheduleRunner(index, strength, pan) {
+        const plan = race.plan[index];
+        for (const event of hoofContacts(plan,index+1,from,to)) {
+          const step = raceStride(index+1, racingDistance(plan,index,distance(plan,event.time)),
+            racingDistance(plan,index,stopDistance(plan)));
+          const level = step.weight * (1 - .55*step.short) * (rate>1 ? .72 : 1);
+          strike(event,index+1,Math.max(now,outputNow+(event.time-t)/rate),
+            strength*level*(.55+.45*duck), race.surface === "wet", pan);
+        }
       }
+      scheduleRunner(runner,perspective?.body ?? 1,0);
+      if (perspective?.foil !== undefined && perspective.company > .03)
+        scheduleRunner(perspective.foil,perspective.company,perspective.pan);
       schedule.until = to;
     },
     bell() {
-      chime([[0, 720], [0.13, 980]], 0.09, 0.22);
+      if (!effects || !this.active) return;
+      const source = ctx.createBufferSource(), gain = ctx.createGain();
+      source.buffer = gate;
+      gain.gain.value = .65;
+      play(source,gain,ctx.currentTime);
+      chime([[0,720],[.08,1076]],.064,.36);
     },
     cue() {
       chime([[0, 587], [0.075, 880]], 0.065, 0.15);

@@ -32,3 +32,11 @@
 - `round3/before.log`、`strategy.log`、`verify.log`、`tests.log`、`duo.log` 為邏輯、整合及跨尺寸驗證。可喺 build 啟動後執行 `npm run smoke:meeting`，設 `TURFLINE_ENGINE=webkit` 驗證 WebKit，設 `TURFLINE_SKIP_CLOSER=1` 重現尾場未派馬。
 - `baseline/scenes/` 對 `round3/scenes/` 同名六張 paddock，同一局、同一 04 號。中途排版問題見 `round3/pilot/compact-valley-paddock.jpg`。
 - `round3/meeting.mp4` 為實際網頁操作錄影，測試時鐘跳去途中及過線，無音軌。原始名次、餘額及操作截圖喺 `meeting-chrome/`、`meeting-webkit/`。另見 `round3-skip-before/failure.jpg` 及 `skip-after/R6-skip.jpg`，兩次賽果獨立抽籤，僅比較有冇日結。
+
+### Round 4
+
+- `round4/{before,after}/air.mp4` 為 Chrome 自動導播同局同段實速原聲。以 `air.json` 對照播放時間、`air-settled.json` 對照落注、計時及派彩，`loudness.log` 量度編碼後音軌。第一個混音試驗 `mix1/` 無採用。
+- `round4/{before,after}/wire/` 有同名 36 張對照及附加邊界狀態，`vision1/wire/cover-auto-judgement.jpg` 係被擋嘅舊定格，`after/wire/cover-auto-judgement.jpg` 為修正。以 `*-call-50.jpg` 睇即時形勢。靜幀由測試時鐘指定實際賽事進度。
+- `round4/after/soundcheck*.json`、`round4/r4*.log` 及 `round4/audio/` 分別為排程／缺檔回退、整合驗證、音源同剪輯紀錄。公開授權見 [實錄來源](../public/licenses/track-audio.txt)。
+
+- `round4/review-red.log` → `review-green.log`、`r4-review.log` 和 `review/soundcheck{,-wk}.json` 對應獨立覆核指出嘅漏聲及聲像問題。覆核前 `after` 缺檔樣本無歡呼，覆核後 JSON `reserve` 為合成歡呼次數。

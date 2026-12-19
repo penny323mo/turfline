@@ -1,4 +1,5 @@
 @import "./analyst.css";
+@import "./on-air.css";
 
 /* Each screen owns the viewport. Only the active control panel can scroll. */
 html, body.arcade { height:100%; overflow:hidden; overscroll-behavior:none; }
@@ -340,7 +341,6 @@ body[data-pane="slip"] #open-slip, [data-phase="open"] .control-room .race-progr
   body:is([data-pane="field"],[data-pane="slip"],[data-pane="more"]) .viewer-box { visibility:hidden; }
   [data-phase="replay"]:is([data-pane="track"],[data-pane="camera"]) .race-floor { grid-template-rows:65% minmax(0,1fr); }
   #replay-home:has(#replay-deck:not([hidden])) { padding:0; }
-  body[data-phase="settled"][data-pane="track"] .race-floor { grid-template-rows:29% minmax(0,1fr); }
   .lobby-tools { right:auto; left:var(--gutter); }
   .menu-row small { font-size:clamp(10px,3vw,13px); }
 }

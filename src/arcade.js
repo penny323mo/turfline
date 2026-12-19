@@ -58,6 +58,7 @@ import { createRaceReport } from "./race-report.js";
 import { availableMeets, meetNumber, meetRound, meetStandings, playerCard, pointsByRank, racesPerMeet, selectMeetRunner } from "./meet.js";
 import { mountMeetCard } from "./meet-card.js";
 import { analystBoard, mountAnalyst } from "./analyst-ui.js";
+import { mountBroadcast } from "./on-air-ui.js";
 import { racePace } from "./race-pace.js";
 import { distanceLabel, suitedRunners } from "./race-distance.js";
 import { createLatePick, describeLatePick } from "./late-pick-ui.js";
@@ -194,6 +195,15 @@ lightPicker.addEventListener("change", () => {
   showLight();
   stage?.cut();
 });
+const liveTV = mountBroadcast({
+  time: finishTime,
+  cut: () => stage?.cut(),
+  review: () => {
+    if (replay || game.race.phase !== "settled") return;
+    beginReplay();
+    reviewCrossing(game.race.settlement.order[0]);
+  },
+});
 const cameraState = {
   selected: initialView.horse,
   cam: initialView.cam,
@@ -224,6 +234,7 @@ const cameraState = {
   },
   get studyMode() { return replay?.scope === "stride"; },
   get battleFreeze() {
+    if (liveTV.photo && !replay) return true;
     const battle = replay?.battle;
     if (!battle || this.cam !== "duel" || replay.playing) return false;
     const t = replay.position();
@@ -238,18 +249,24 @@ const cameraState = {
   get oval() { return courseOval(game.race); },
   get light() { return lightForRace(game.race.number, lightPicker.value); },
   get wet() { return surfaceOf(game.race).id === "wet"; },
+  get reducedMotion() { return !liveTV.animate(); },
+  get onAirPhoto() { return !!liveTV.photo && !replay; },
   get parade() { return game.race.phase === "open"; },
   get paradeTime() { return Date.now() / 1000; },
   get staticPose() {
-    return replay ? !replay.playing : game.race.phase === "settled" && elapsed(game.race) >= runOutEnd(game.race);
+    return replay ? !replay.playing : !!liveTV.photo ||
+      (game.race.phase === "settled" && elapsed(game.race) >= runOutEnd(game.race));
   },
   courseFrame() {
     if (game.race.phase === "open") return null;
-    const frame = replay ? snapshotAt(game.race, replay.position()) : snapshot(game.race);
+    const photo = !replay && liveTV.photo;
+    const frame = replay ? snapshotAt(game.race, replay.position())
+      : photo ? snapshotAt(game.race, photo.time) : snapshot(game.race);
     frame.start = courseStart(game.race);
     frame.oval = this.oval;
     frame.plan = game.race.plan;
-    if (this.cam === "auto") frame.battle = straightBattle(game.race, frame, this.selected);
+    if (photo) frame.battle = { tight:true, rival:photo.rival };
+    else if (this.cam === "auto") frame.battle = straightBattle(game.race, frame, this.selected);
     frame.speeds = game.race.plan.map((runner, i) => (frame.ds[i] - distance(runner, frame.t - 0.05)) / 0.05);
     frame.stops = game.race.plan.map(stopDistance);
     return frame;
@@ -476,6 +493,7 @@ function updateCamera(horse = cameraState.selected, cam = cameraState.cam,
     focusFootfall(horse,replay.position());
   const changed = horse !== cameraState.selected || cam !== cameraState.cam || ticketId !== cameraState.ticketId ||
     lock !== straightLock;
+  if (changed && liveTV.photo) liveTV.cancel();
   straightLock = lock;
   cameraState.selected = horse;
   cameraState.cam = cam;
@@ -974,7 +992,9 @@ function syncSound(frame) {
   const end = replay ? replay.to : r.plan ? runOutEnd(r) : 0;
   const current = frame?.t ?? (replay ? replay.position() : elapsed(r));
   const duck = window.speechSynthesis?.speaking ? 0.35 : 1;
-  audio.step(r, cameraState.selected, current, current >= end ? 0 : rate, end, !!replay, frame, duck, replay?.scope === "stride");
+  const shot = $("stage").dataset.shot;
+  audio.step(r, cameraState.selected, current, current >= end ? 0 : rate, end, !!replay, frame, duck,
+    replay?.scope === "stride", shot, shot === "radar" ? undefined : stage?.screenSeparation);
 }
 function tick() {
   const r = game.race,
@@ -1086,11 +1106,15 @@ function tick() {
       snap.t >= Math.max(...r.plan.map((h) => h.finish))
     ) {
       settling = true;
-      act((g) => settle(g), challenge ? "" : "賽果已確認，派彩已計入餘額。").finally(() => {
+      act((g) => settle(g)).finally(() => {
         settling = false;
       });
     }
   }
+  liveTV.update(r, snap, horses, {
+    replay:!!replay, selected:cameraState.selected, auto:cameraState.cam === "auto",
+    map:forceMap || cameraState.cam === "radar", locked:!!straightLock,
+  });
   showRaceReport(r, snap?.t, replay);
   const speed = live && snap ? playbackSpeed(r, snap.t) : 1;
   cameraState.speed = speed;
@@ -1617,13 +1641,15 @@ $("rules-button").onclick = () =>
     "<li><b>封盤及觀賽</b><span>確認投注後可撳注單下方嘅跟拍掣開跑。純觀賽可撳「不投注開跑」。點走位列馬號揀焦點。按 1 至 3 切換跟拍、俯視或長鏡，4 睇全場並可點馬，5 開自動導播，8 用雙駒跟拍睇焦點馬同對手。可選 2× 轉播。</span></li>" +
     "<li><b>直路追擊</b><span>最後 320 米，綠色係焦點馬，米色係對手。近四秒走勢線高過虛線代表焦點馬領先。撳「鎖定兩駒」跟住呢一對到衝線，解除後返回原本機位。鎖定唔會落注。</span></li>" +
     "<li><b>交鋒重溫</b><span>完場後揀兩駒，重睇最後 320 米嘅反超或最近一刻。拖動走勢圖可以前後睇，綠線喺中線以上代表焦點馬領先。撳「壓線」停喺兩駒之中第一匹過線嗰刻。3D 定格會單獨顯示兩駒，圓圈標示馬鼻。</span></li>" +
-    "<li><b>賽程與心水卡</b><span>六場有 1,000、1,200 同 1,400 米，途程同地況都會影響賠率。心水卡可預排本賽日未開跑嘅場次，每匹馬只可用一次。</span></li>" +
+    "<li><b>臨場判決</b><span>末段 200 米留意領先兩駒嘅實際距離。用自動導播跟住其中一匹，頭兩匹相差 0.1 秒以內，核實賽果後會短暫定格。撳頭馬結果可再睇壓線，手動鏡頭會保留。</span></li>" +
+    "<li><b>賽日對決</b><span>喺正賽免費同馬評員比六場，兩邊各自每匹馬限用一次。第 1 至 6 名得 10、6、4、3、2、1 分。可用心水卡預排，封盤前可改派，雙方揀同一匹就打和。跳過嗰場唔計分，唔影響代幣。</span></li>" +
     "<li><b>兩關過關券</b><span>連續兩場揀位置。首關中咗可以兌現，亦可以帶住回報續攻，兩關都中嘅派彩加 10%。第二場直接開跑會自動兌現未續攻嘅回報。</span></li>" +
     "<li><b>分段競猜</b><span>每場可以免費估一次。跑過頭 100 米後，揀暫排第 3 至 6 位嘅馬追入前二，差距會同第 2 位比較。亦可以留到入直路揀頭馬，最後 200 米截止。用 2× 轉播時，可撳「直路轉 1×」預留揀馬時間。收起競猜面板後倒數會繼續。</span></li>" +
     "<li><b>衝線單挑</b><span>正賽同賽季餘 200 米時，揀距離最接近嘅兩駒之中邊匹先過線，餘 80 米截止。連中依次得 10、15、20 分，之後每次 20 分。估錯或跳過會斷連勝。單挑每日重新計分，唔影響代幣或主力馬積分。</span></li>" +
     "<li><b>六場限額挑戰</b><span>獨立用 " + BUDGET_START + " 枚代幣跑六場，完場餘額達 " + BUDGET_GOAL + " 枚就過關。途中可以跳過投注，無代幣補充，競猜以分數另計。</span></li>" +
     "<li><b>派彩及存檔</b><span>全場衝線後一次過結算，正賽保存最近 20 場，賽季生涯保存今季全部場次。本機瀏覽器記錄進度。代幣只供遊戲使用。餘額不足 10 枚且無未結算注項時可免費補充。</span></li></ul>" +
-    '<p>看台聲取自 Canukfa 嘅 <a href="https://freesound.org/people/Canukfa/sounds/143306/">crowd at the fence during a race.wav</a>，經剪輯、濾音、壓縮及循環處理。<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></p>',
+    '<p>看台聲取自 Canukfa 嘅 <a href="https://freesound.org/people/Canukfa/sounds/143306/">crowd at the fence during a race.wav</a>，經剪輯、濾音、分層、壓縮及循環處理。<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></p>' +
+    '<p>草地蹄聲由 Joseph Sardin 錄製，終點歡呼取自 FoolBoyMedia，均為 CC0。<a href="./licenses/track-audio.txt" target="_blank" rel="noopener">錄音來源與剪輯說明</a></p>',
   );
 $("history-button").onclick = () =>
   dialog(

@@ -27,6 +27,7 @@ function ambience(ctx, load) {
       const buffer = level > 0 && load();
       if (!buffer) { stop(); return; }
       const now = ctx.currentTime;
+      if (voice && voice.source.buffer !== buffer) stop();
       if (!voice) {
         const source = ctx.createBufferSource(), gain = ctx.createGain();
         source.buffer = buffer;
@@ -43,10 +44,10 @@ function ambience(ctx, load) {
   };
 }
 
-export function grandstand(ctx) {
+export function grandstand(ctx, reserve) {
   let buffer, loading;
   return {
-    ...ambience(ctx, () => buffer),
+    ...ambience(ctx, () => buffer || reserve?.()),
     prepare() {
       if (buffer || loading) return;
       loading = fetch("./audio/grandstand.mp3").then(async response => {
@@ -55,6 +56,30 @@ export function grandstand(ctx) {
       }).catch(() => {}).finally(() => { loading = null; });
     },
   };
+}
+
+// A band of air across the course microphone, with no repeated rhythm. The
+// cut-off and perspective are separate from the wet-day rain channel.
+export function trackAir(ctx) {
+  let sample;
+  return ambience(ctx, () => {
+    if (sample) return sample;
+    const rate = 24000;
+    sample = ctx.createBuffer(2, rate * 3, rate);
+    for (let side = 0; side < 2; side++) {
+      const data = sample.getChannelData(side);
+      let seed = 5191 + side, low = 0, mid = 0, hiss = 0;
+      for (let i = 0; i < data.length; i++) {
+        seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+        const noise = seed / 2147483648 - 1;
+        low += .044 * (noise - low);
+        mid += .21 * (noise - mid);
+        hiss += .56 * (noise - hiss);
+        data[i] = (mid - low + .18 * (hiss - mid)) * Math.min(1,i/160,(data.length-i)/160);
+      }
+    }
+    return sample;
+  });
 }
 
 export function rainfall(ctx) {

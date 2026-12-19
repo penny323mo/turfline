@@ -1,0 +1,24 @@
+Turfline race audio
+
+turf-strikes.wav
+Twelve individual grass contacts, edited from two horse field recordings by Joseph Sardin.
+The two source recordings were released under CC0 1.0.
+https://bigsoundbank.com/horse-gallop-tall-grass-s1850.html
+https://bigsoundbank.com/horse-gallop-passage-tall-grass-s1851.html
+https://creativecommons.org/publicdomain/zero/1.0/
+Mono downmix, filtering, gain matching, fades, low-frequency impact support and sample packing by Turfline.
+
+finish-crowd.mp3
+Crowd Cheer by FoolBoyMedia. CC0 1.0.
+https://freesound.org/people/FoolBoyMedia/sounds/397434/
+https://creativecommons.org/publicdomain/zero/1.0/
+Excerpt, filtering, fades and re-encoding by Turfline.
+
+grandstand.mp3
+crowd at the fence during a race.wav by Canukfa. Licensed under Creative Commons Attribution 3.0.
+https://freesound.org/people/Canukfa/sounds/143306/
+https://creativecommons.org/licenses/by/3.0/
+Excerpt, filtering, compression, stereo layering, looping and re-encoding by Turfline.
+
+Music, wind, rain, the starting gate, synthetic impact fallback and broadcast cues are generated in the game.
+No endorsement of Turfline by the recordists is implied.
