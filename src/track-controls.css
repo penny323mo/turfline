@@ -76,6 +76,30 @@ body[data-phase="replay"] #race-app #pane-track #ticket-audit { display:none; }
   #ticket-audit #ticket-net, #ticket-audit #ticket-grade { font-size:11px; }
 }
 
+@container race-panel (max-height:220px) {
+  #race-app #pane-track #result .podium { margin:0; }
+  #race-app #pane-track #result .podium strong { margin:0; }
+  #race-app #pane-track #result .podium span {
+    display:flex; flex-flow:row wrap; justify-content:center; gap:2px 4px; line-height:1.15;
+  }
+  body[data-phase="settled"] #race-app #pane-track #ticket-audit:has(#ticket-more[hidden]) {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px;
+  }
+  #race-app #pane-track #ticket-audit > div { display:grid; gap:2px; }
+}
+@container race-panel (max-height:220px) and (max-width:305px) {
+  #race-app #pane-track #ticket-audit #ticket-decision { padding-inline:5px; }
+  #ticket-decision svg { display:none; }
+}
+@container race-panel (max-height:165px) {
+  #race-app #pane-track #result { padding-block:3px; gap:3px; }
+  #race-app #pane-track #ticket-audit { padding:2px 4px; }
+}
+@media (orientation:landscape) and (max-height:350px) {
+  body[data-phase="settled"] #race-app #pane-track { padding-block:3px; }
+  body[data-phase="settled"] #race-app .broadcast-strip { padding-block:3px; }
+}
+
 /* Fixed bib order keeps moving odds from moving the touch targets. */
 #race-app #pane-track #track-features #late-options {
   grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px;

@@ -203,6 +203,21 @@ function reviewWinningMove() {
   const move = raceTurningPoint(game.race)?.move;
   if (move) beginReplay("battle",0,move);
 }
+const winningMove = document.createElement("button");
+winningMove.type = "button";
+winningMove.id = "winning-move";
+winningMove.onclick = reviewWinningMove;
+function showWinningMove(move) {
+  if (!move) return winningMove.remove();
+  const winner = horses[move.runner], rival = horses[move.rival], metres = Math.round(move.left);
+  const where = metres ? "餘 " + metres + " 米" : "壓線前";
+  winningMove.setAttribute("aria-label", "重溫反超，" + where + "，" +
+    pad(winner.number) + " 號" + winner.name + "超越 " + pad(rival.number) + " 號" + rival.name);
+  const bib = horse => '<b style="--silk:' + horse.color + '">' + pad(horse.number) + '</b>';
+  winningMove.innerHTML = "<strong>重溫反超</strong><small>" + bib(winner) + "超" +
+    bib(rival) + "<span>" + (metres ? "餘" + metres + "m" : where) + "</span></small>";
+  $("watch-replay").after(winningMove);
+}
 const liveTV = mountBroadcast({
   time: finishTime, predictionUnit, reviewMove:reviewWinningMove,
   cut: () => stage?.cut(),
@@ -937,7 +952,7 @@ function display() {
       (matchEnd ? '<p><a href="#match-panel">比較同分享對戰賽果</a></p>' : "") +
       (!challenge ? '<button type="button" id="compare-result" aria-haspopup="dialog">賽後拆局 · 兩駒走位圖　↗</button>' : "") +
       '<button class="next-race" id="next">' +
-      (seasonEnd ? "查看賽季總結" : matchEnd ? "開新對戰" : budgetEnd ? "再挑戰一次" : round === racesPerMeet ? "下一個賽日" : "下一場賽事") + '　→</button>'
+      (seasonEnd ? "查看賽季總結" : matchEnd ? "開新對戰" : budgetEnd ? "再挑戰一次" : round === racesPerMeet ? "下一個賽日" : "下一場賽事") + '<span aria-hidden="true">　→</span></button>'
     : '<div class="eyebrow small">BETTING CLOSED</div><h3>投注已封盤</h3><p>本場已確認 ' +
       (r.tickets.length + (currentCarry(game) ? 1 : 0)) +
       ' 張注單。點選下列馬匹可即時跟拍。</p><div id="running-ladder"></div>';
@@ -985,11 +1000,7 @@ function display() {
       finishTime(r.plan[s.order[0]].finish) +
       (challenge ? "　·　挑戰得分 " + format(r.latePick?.paid ?? 0) + " 分"
         : "　·　本場淨額 " + (net >= 0 ? "+" : "") + format(net) + " 枚") + "</p>";
-    const move = !replay && raceTurningPoint(r)?.move;
     $("result-context").innerHTML =
-      (move ? '<button id="winning-move" class="meet-result" type="button">' + icon("play") +
-        '<strong>重溫反超</strong><span>' + (move.left < .5 ? "壓線前" : "餘 " + Math.round(move.left) + " 米") +
-        " · " + pad(horses[move.runner].number) + " 超越 " + pad(horses[move.rival].number) + "</span></button>" : "") +
       (today?.pick ? '<button class="meet-result" id="day-points" aria-haspopup="dialog">' +
         horses[today.pick.runner].name + " · 主力第 " + today.rounds[round-1].rank + " 名" +
         (today.rounds[round-1].double ? " · 雙倍" : "") + " +" + today.rounds[round-1].points +
@@ -1001,17 +1012,17 @@ function display() {
       '<span>' + (standing.champion ? "賽日總冠軍" : "賽日積分領先") + '</span>' +
       '<strong>' + horses[leader.runner].name + ' · ' + leader.points + ' 分</strong>' +
       icon("arrow") + '</button>');
-    $("result-context").hidden = !$("result-context").childElementCount;
-    if (move) $("winning-move").onclick = reviewWinningMove;
+    $("result-context").hidden = !!replay || !$("result-context").childElementCount;
     if ($("day-points")) $("day-points").onclick = seasonUI.open;
     if (showMeetTools) $("result-meet").onclick = showMeet;
-    ticketWatch.result();
+    if (!replay) ticketWatch.result();
   }
   field();
   ticketPanel();
   showForm();
   quote();
   shell.sync(r, replay);
+  showWinningMove(done && !replay && ready && raceTurningPoint(r)?.move);
   analyst?.show(game, cameraState.selected, ready && !busy, replay);
   if ($("dialog").open && $("meet-select")) renderMeet();
   if ($("dialog").open && $("form-comparison")) renderForm?.();

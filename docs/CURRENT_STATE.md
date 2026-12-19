@@ -46,3 +46,7 @@ F1 用 Apple M6、Chrome 160.0.8195.45、ANGLE Metal，952×586 觸控視窗、D
 ## 同類參考及邊界
 
 [SEGA StarHorse4 初學者指南](https://starhorse.sega.jp/sh4/beginner/how-to-play.html) 將賽前新聞、出馬資料同選擇放得近，玩家可以先建立判斷。[Winning Post 10 2025](https://www.gamecity.ne.jp/winningpost10/2025/features/04.html) 嘅對決演出會突出焦點同對手。我哋採用「揀馬有理由、爭先睇得清」兩個原則，唔移植角色、賽場、程式、美術、介面或聲音。模型、音樂及錄音來源沿用 [README](../README.md) 同現有 credits。商業發行前仍需獨立授權審查。
+
+## 2026-12-19 更新
+
+以上分數及量度保留為原版基準。新閘架及直播演出已喺 `5e495d1` 公開版核實，窄屏賽果操作已完成 v1.53.1 本機覆測。每輪改動、回歸及證據以 [實作與驗收](PROGRESS.md) 同 [證據索引](EVIDENCE_INDEX.md) 為準。

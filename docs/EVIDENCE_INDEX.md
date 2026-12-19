@@ -98,3 +98,6 @@
 
 - R9a　`preview/{before,after}/{gate-and-pull-up,live-broadcast}.mp4` 同 `preview/media.json` 記錄片長、碼率相關資料、解碼、大小及 SHA-256。`preview/after/studio.json` 保留整場場景時間，`preview/rider1/` 保留出閘及收步取材。`preview/web/media-{chrome,webkit}.json` 同截圖記錄 Range、起播及跳播。
 - 整合測試　`final/logs/` 內嘅 unit、sound、hud、wire、smoke、meeting-tickets 及 build 紀錄。`final/checks/` 內有解碼、靜音、跳播及失敗後備紀錄。`final/hud-{0,1}/fullscreen/index.json` 及 `round8b/{after,after-wk}/wire/index.json` 有畫面座標、命中狀態及不同機位。
+
+- R9 公開版　`release/r9/{receipt,bytes}.json` 同 `release/r9/live/gates.json`，包括部署時間、27 個檔案摘要同兩個視窗嘅開閘截圖。
+- R10　`round10/{before,before-wk,final,final-wk}/dock.json` 及同層 `compact-142-standard.jpg`、`small-1-large.jpg`、`cover-142-standard.jpg`。首次回歸見 `round10/replay-red.log`、`round10/replay-pilot/cover-142-standard-unexpected.jpg`，修正版見 `round10/final/cover-142-standard-playing.jpg`。兩引擎決勝流程見 `round10/{decisions,decisions-wk}/recap.json`。測試紀錄喺 `round10/`，99 個場景定時資料見 `final/scenes/index.json`。

@@ -172,8 +172,29 @@
 }
 #wire-story[data-recap] :is(#wire-review,#wire-turn,#wire-silk) { flex-shrink:0; }
 #wire-story[data-recap] .wire-rank small { letter-spacing:.035em; }
-#winning-move { background:#102d30; border-color:#38645f; }
-#winning-move span { color:#cdf0e5; }
+/* Keep the decisive pass reachable after the live verdict closes. */
+#race-app .race-actions #winning-move {
+  display:grid; place-content:center; gap:2px; line-height:1.1; padding:3px 10px;
+  color:#e1f6f0; border:1px solid #54918a; background:#15393a; white-space:nowrap;
+}
+#winning-move small {
+  display:flex; align-items:center; justify-content:center; gap:3px;
+  color:#c0dad7; font:650 11px/1.2 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+}
+#winning-move b { background:var(--silk); color:#0b191e; border-radius:2px; padding:1px 2px; }
+#winning-move span { margin-left:2px; color:#e4f6ec; }
+#race-app .race-actions #winning-move:is(:active,:hover) { background:#24504d; }
+@container ticket-dock (max-width:364px) {
+  .race-actions:has(#winning-move) #watch-replay span { display:none; }
+  #race-app .race-actions:has(#winning-move) { gap:4px; }
+  #race-app .race-actions:has(#winning-move) button { padding-inline:5px; }
+}
+@container ticket-dock (max-width:305px) {
+  .race-actions:has(#winning-move) #next span { display:none; }
+  #race-app .race-actions:has(#winning-move) button { padding-inline:3px; }
+  #race-app .race-actions #winning-move { padding-inline:3px; }
+  #winning-move small { gap:2px; }
+}
 #race-call[data-pass] strong, #race-call[data-pass] #sprint-rail { background:#ffdc76; }
 #order-runners.leader-change button:first-child {
   position:relative; box-shadow:inset 0 -3px #ffdc76; background:#563e1b;

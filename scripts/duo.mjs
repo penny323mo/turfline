@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { webkit } from "playwright-core";
 import { duelWindow } from "../src/race.js";
+import { raceTurningPoint } from "../src/wire-recap.js";
 
 // Small and large viewport heights from WebKit's Safari 27.1 iPhone Duo table.
 // https://webkit.org/blog/18486/webkit-features-for-safari-27-1/
@@ -46,6 +47,10 @@ try {
           if (node.clientWidth && node.scrollWidth > node.clientWidth + 1) issues.push(node.id || node.className || node.tagName);
         if (!pane) return issues;
         if (document.body.dataset.pane !== pane) issues.push("changed pane");
+        if (document.body.dataset.phase === "replay") {
+          for (const id of ["ticket-audit", "winning-move", "result-context"])
+            if (get("#" + id)?.getClientRects().length) issues.push("live result in replay " + id);
+        }
         if (pane === "slip" && axis === "rows") {
           const amount = get("#stake").getBoundingClientRect();
           const box = get("#pane-slip").getBoundingClientRect();
@@ -64,6 +69,10 @@ try {
         for (const node of document.querySelectorAll("#race-tabs button, .race-actions button, #to-lobby, #split-screen")) {
           const rect = node.getBoundingClientRect();
           if (!rect.width) continue;
+          if (node.closest(".race-actions") && document.body.dataset.phase === "settled") {
+            const min = parseInt(getComputedStyle(document.body).getPropertyValue("--touch"));
+            if (rect.height < min || node.scrollWidth > node.clientWidth + 1) issues.push("clipped " + node.id);
+          }
           const hit = document.elementFromPoint(rect.left + rect.width/2, rect.top + rect.height/2);
           if (!hit || !node.contains(hit)) issues.push(node.id || node.dataset.pane);
         }
@@ -112,7 +121,18 @@ try {
   await context.clock.setFixedTime(at + 110000);
   await el("body[data-phase=settled] #next").waitFor();
   const settled = await saved();
+  const move = raceTurningPoint(settled.race)?.move;
+  assert.equal(await el("#winning-move").isVisible(), !!move);
   await checkViews("result", "track", true);
+  if (move) {
+    await tap("#winning-move");
+    await el("body[data-phase=replay]").waitFor();
+    assert.equal(await el("#replay-scope").inputValue(), "battle");
+    await tap("#freeze-battle");
+    assert.ok(Math.abs(+await el("#replay-scrub").inputValue() - move.event) < .011);
+    await tap("#replay-exit");
+    assert.deepEqual(await saved(), settled);
+  }
   await tap("#review-battle");
   await tap("#freeze-battle");
   await el("#replay-play").filter({ hasText: /播放|再播/ }).waitFor();
@@ -123,6 +143,7 @@ try {
   assert.deepEqual(await saved(), settled);
   await tap("#next");
   await el("#meet-number").filter({ hasText: "R02" }).waitFor();
+  assert.equal(await el("#winning-move").isVisible(), false);
   await page.setViewportSize({ width: 951, height: 585 });
   await page.reload();
   await el('#race-app[data-split="columns"] #stage[data-render="3d"]').waitFor({ timeout: 60000 });
