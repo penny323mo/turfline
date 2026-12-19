@@ -12,6 +12,7 @@ import {
   odds,
   returns,
   distance,
+  GATE_OPEN_SECONDS,
   RUN_OUT_SECONDS,
   runOutEnd,
   stopDistance,
@@ -21,6 +22,70 @@ import {
   LENGTH,
 } from "../src/race.js";
 import { finishReplay } from "../src/replay.js";
+import { courseStart } from "../src/course.js";
+
+test("opening replay runs from the loaded gate to the first 20 metres of the sealed race", () => {
+  for (const venue of ["valley", "bay"]) for (const metres of [1000, 1200, 1400]) {
+    const rng = seeded(metres), game = newGame(rng, 1, metres, { venue });
+    wager(game, { market: "place", picks: [3], stake: 50, id: "opening" });
+    start(game, 1780000000000, rng);
+    const r = game.race;
+    assert.ok(settle(game, r.anchor + 135000));
+    const original = structuredClone(game);
+    let clock = 0;
+    const clip = finishReplay(r, () => clock, "opening");
+    const origin = courseStart(r);
+    assert.equal(origin, LENGTH - metres);
+    assert.equal(clip.position(), -0.5);
+    assert.equal(clip.rate, 0.5);
+    clock = 1;
+    assert.equal(clip.position(), 0);
+    clip.pauseAt(GATE_OPEN_SECONDS);
+    clock += 2;
+    assert.equal(clip.position(), 0.28);
+    assert.ok(snapshotAt(r, clip.position()).ds.every(d => d >= origin && d < origin + 5));
+    clip.toggle();
+    clock += 10;
+    assert.equal(clip.playing, false);
+    assert.ok(Math.abs(Math.max(...snapshotAt(r, clip.position()).ds) - origin - 20) < 0.001);
+    clip.toggle();
+    assert.equal(clip.position(), -0.5);
+    assert.deepEqual(game, original);
+  }
+});
+
+test("only playing through the start can sound the replay gate", () => {
+  const rng = seeded(142), game = newGame(rng);
+  start(game, 1780000000000, rng);
+  const r = game.race;
+  settle(game, r.anchor + 135000);
+  for (const scope of ["opening", "full", "stride", "finish"]) {
+    let clock = 0;
+    const clip = finishReplay(r, () => clock, scope);
+    const playsGate = scope === "opening" || scope === "full";
+    assert.equal(clip.takeGateCue(clip.position()), false);
+    clock += Math.max(0, -clip.from) / clip.rate;
+    assert.equal(clip.takeGateCue(clip.position()), playsGate);
+    assert.equal(clip.takeGateCue(clip.position()), false);
+    clip.pauseAt(clip.from);
+    clip.pauseAt(0);
+    clip.toggle();
+    assert.equal(clip.takeGateCue(clip.position()), false);
+    clip.pauseAt(-0.2);
+    clip.setRate(0.25);
+    clip.toggle();
+    clock += 0.9;
+    assert.equal(clip.takeGateCue(clip.position()), playsGate);
+    clip.pauseAt(-0.2);
+    clip.toggle();
+    clock += 5;
+    assert.equal(clip.takeGateCue(clip.position()), false);
+    clip.pauseAt(clip.to);
+    clip.toggle();
+    clock += Math.max(0, -clip.from) / clip.rate + 0.01;
+    assert.equal(clip.takeGateCue(clip.position()), playsGate);
+  }
+});
 
 function seeded(seed = 712193) {
   return () =>

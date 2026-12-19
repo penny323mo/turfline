@@ -15,6 +15,7 @@ import { seasonBook, seasonComplete, seasonRaces, seasonStandings } from "./seas
 export { LENGTH } from "./course.js";
 export const RUN_OUT_SECONDS = 8;
 export const GATES = 3;
+export const GATE_OPEN_SECONDS = 0.28;
 export const STARTING_FUNDS = 1000;
 export const BUDGET_START = 300;
 export const BUDGET_GOAL = 360;

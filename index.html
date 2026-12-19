@@ -187,7 +187,7 @@
           </div>
           <div id="replay-home">
             <div class="replay-deck" id="replay-deck" aria-label="賽事重播控制" hidden>
-              <div class="replay-clock"><select id="replay-scope" aria-label="重播片段"><option value="finish">終點慢鏡</option><option value="battle">交鋒重溫</option><option value="moment">分段精華</option><option value="pick" hidden disabled>揀馬回看</option><option value="duel" hidden disabled>衝線單挑</option><option value="relay" hidden disabled>接力重播</option><option value="full">全場重播</option><option value="stride">步姿慢鏡</option><option value="pullup">過線收步</option></select><output id="replay-time"></output></div>
+              <div class="replay-clock"><select id="replay-scope" aria-label="重播片段"><option value="finish">終點慢鏡</option><option value="battle">交鋒重溫</option><option value="moment">分段精華</option><option value="pick" hidden disabled>揀馬回看</option><option value="duel" hidden disabled>衝線單挑</option><option value="relay" hidden disabled>接力重播</option><option value="opening">開閘慢鏡</option><option value="full">全場重播</option><option value="stride">步姿慢鏡</option><option value="pullup">過線收步</option></select><output id="replay-time"></output></div>
               <div class="replay-timeline">
                 <svg id="battle-chart" viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true" hidden>
                   <path d="M0 18H100" stroke="#809091" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"></path>
@@ -202,6 +202,7 @@
                 <select id="moment-picker" aria-label="選擇分段精華" hidden></select>
                 <select id="replay-rate" aria-label="重播速度"><option value="0.25">0.25×</option><option value="0.5" selected>0.5×</option><option value="1">1×</option></select>
                 <button type="button" id="replay-line">頭馬壓線</button>
+                <button type="button" id="replay-gate" hidden>全開定格</button>
                 <button type="button" id="freeze-battle" hidden>定格反超</button>
                 <button type="button" id="battle-post" hidden>壓線</button>
                 <select id="crossing-rank" aria-label="選擇過線名次" hidden></select>

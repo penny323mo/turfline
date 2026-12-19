@@ -876,6 +876,23 @@ footer {
   display: block;
   background: #586b4d;
 }
+.venue-preview {
+  display: block;
+  position: relative;
+}
+.venue-preview:focus-visible { outline-offset: -3px; }
+.venue-preview span {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  padding: 5px 9px;
+  border-radius: 4px;
+  background: #112120ee;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 700;
+}
+.venue-preview:hover span { background: #214233; }
 .asset-content {
   padding: 19px;
 }
@@ -1331,6 +1348,22 @@ dialog li span {
     align-items: center;
   }
 }
+#gate-toggle {
+  position: absolute;
+  z-index: 1;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(32px, env(safe-area-inset-bottom));
+  min-width: 84px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--green);
+  background: #10211de8;
+  border: 1px solid #daedbc7a;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+#gate-toggle:hover, #gate-toggle:focus-visible { background: #22382b; }
 .view-zoom {
   position: absolute;
   z-index: 1;

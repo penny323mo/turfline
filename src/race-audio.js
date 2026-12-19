@@ -331,13 +331,14 @@ export function raceAudio(onState) {
         scheduleRunner(perspective.foil,perspective.company,perspective.pan);
       schedule.until = to;
     },
-    bell() {
+    openGate(replayRate) {
       if (!effects || !this.active) return;
       const source = ctx.createBufferSource(), gain = ctx.createGain();
       source.buffer = gate;
+      if (replayRate) source.playbackRate.value = Math.sqrt(replayRate);
       gain.gain.value = .65;
       play(source,gain,ctx.currentTime);
-      chime([[0,720],[.08,1076]],.064,.36);
+      if (!replayRate) chime([[0,720],[.08,1076]],.064,.36);
     },
     cue() {
       chime([[0, 587], [0.075, 880]], 0.065, 0.15);

@@ -615,7 +615,15 @@ try {
   await waitText(page, "#replay-play", "暫停");
   await page.locator("#full").click();
   assert(await page.locator("#stage #replay-exit").isVisible());
+  await page.locator("#replay-scope").selectOption("opening");
+  await waitText(page, "#phase", "開閘慢鏡");
+  await page.locator("#replay-gate").click();
+  assert.equal(Number(await page.locator("#replay-scrub").inputValue()), 0.28);
+  assert(await page.locator("#replay-line").isHidden());
+  await page.locator("#replay-gate").click();
+  assert.equal(Number(await page.locator("#replay-scrub").inputValue()), -0.5);
   await page.locator("#replay-scope").selectOption("stride");
+  assert(await page.locator("#replay-gate").isHidden());
   await waitText(page, "#phase", "步姿慢鏡");
   await page.locator("#next-hoof").click();
   await page.selectOption("#replay-change","0");
@@ -901,6 +909,21 @@ try {
     await page.locator(`.collection-tabs [aria-controls="${name}"]`).click();
     await page.locator(`#${name} > :first-child`).waitFor();
   }
+  await page.locator('.collection-tabs [aria-controls="venues"]').click();
+  await page.locator('button[data-venue="gate"]').click();
+  await waitText(page, "#hero-name", "起步馬閘");
+  await page.locator("#gate-toggle").click();
+  await waitText(page, "#gate-toggle", "六駒入閘");
+  await page.locator(".view-zoom").click();
+  await waitText(page, ".view-zoom", "1.4×");
+  await page.locator("#nav-library").click();
+  await page.locator('.collection-tabs [aria-controls="asset-cards"]').click();
+  await page.locator('a[data-venue="gate"]').click();
+  await page.locator('#stage[data-view="gate"]').waitFor();
+  await waitText(page, "#gate-toggle", "睇空閘");
+  await waitText(page, ".view-zoom", "1×");
+  await page.locator("#nav-library").click();
+  await page.locator('.collection-tabs [aria-controls="compare"]').click();
   await page.locator('[data-model-key="ranch"]').click();
   await page.waitForSelector('#stage[data-model="ranch"]', { timeout: 40000 });
   assert.equal(await page.locator("#hero-bib").innerText(), "01");

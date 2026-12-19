@@ -110,3 +110,8 @@
 - R10 公開版　`release/r10/{receipt,bytes}.json`、`live/gates.json`、`dock/dock.json`、`dock-wk/dock.json` 保留實際應用程式同媒體比對、10 個起步畫面、三款賽果畫面同各自重播後狀態。
 - R11　`round11/scene-pairs.json` 同 `round11/scenes/index.json` 係 R11 主程式 99 組配對。A7.1 `round11/{streams,gpu}.{json,md}` 記錄同一畫布同時量兩條串流，原始序列喺 `round11/{shared,reversed}/{original,candidate}/`。
 - R11a　`round11/feedback/{before,before-wk,final,final-wk}/stories.json`、`round11/guide/{before,final}/help-{chrome,webkit}.json` 分別核對無效連結、模擬複製同聲音指引。新舊出閘影片 `preview/{before,after}/parade-and-gallop.mp4`，新片來源時間 `preview/after/paddock.json`，影片大小、指紋同音量 `preview/media.json`，本機播放、Range 同跳轉 `round11/on-demand/media-{chrome,webkit}.json`。
+
+- R11 正式版本　`release/r11/{receipt,bytes}.json`、`play/play.mp4`、`live/gates.json`、`live-wk/gates.json`、`r11-public*.log`。效能見 `round11/{run,phone}/compare.md` 同 `round11/compositor/trace.md`，保留所有逐幀資料同有擷取、無擷取嘅分別。
+- R12 A19／A19.1　`round11/{studio,card}/` 同 `round12/{verified-studio,verified-card}/`，兩邊同名嘅 `chrome-compact-full.jpg` 同 `chrome-phone-card.jpg`。切成空閘再還原嘅逐像素核對見 `round12/verified-studio/visibility.json`，第一版重入問題見 `round12/card-reentry/`，正式相片 `round12/card-final/gate.jpg`。
+- R12 A20　`round11/opening-matched/` 對 `round12/confirmed/`，兩邊同名嘅 `chrome-compact-valley-1200-4-full-3d-standard-open.jpg` 同 `launch-{chrome,webkit}.json`，核對閘位、馬匹同操作時間。雨夜窄屏見 `round12/{width-check,wet-final}/`。機械聲見 `round12/sound/{before,final}/opening.mp4` 及旁邊嘅 `mix-{chrome,webkit}.json`，只開音效，保留切換同靜音段落。
+- R12 回歸　`round12/fit/gate-fit.json`、`round12/{venues,venues-wk}/{gates,choice}.json`、`round12/scene-pairs.json` 同 `round12/scenes/index.json`。測試報告見 `round12/r12-verified.log`、`r12-verified-card.log`、`r12-studio-check.log` 同 `r12-replay-confirmed.log`。

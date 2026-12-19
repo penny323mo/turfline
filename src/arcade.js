@@ -47,6 +47,7 @@ import {
   settle,
   next,
   refill,
+  GATE_OPEN_SECONDS,
   LENGTH,
 } from "./race.js";
 import { openGameSave } from "./game-save.js";
@@ -266,6 +267,7 @@ const cameraState = {
     return crossing && Math.abs(replay.position()-crossing.time) < 0.000001 ? crossing : null;
   },
   get studyMode() { return replay?.scope === "stride"; },
+  get openingReplay() { return replay?.scope === "opening"; },
   get battleFreeze() {
     if (liveTV.photo && !replay) return true;
     const battle = replay?.battle;
@@ -397,7 +399,7 @@ new ResizeObserver(() => {
   const deck = $("replay-deck");
   if (!deck.hidden) {
     $("stage").style.setProperty("--replay-height",deck.offsetHeight + "px");
-    if (cameraState.studyMode) stage?.cut();
+    if (cameraState.studyMode || cameraState.openingReplay) stage?.cut();
   }
 }).observe($("replay-deck"));
 document.querySelectorAll("[data-icon]").forEach((el) => {
@@ -945,7 +947,7 @@ function display() {
   }
   $("speed").hidden = r.phase !== "running";
   $("phase").textContent = replay
-    ? { finish: "終點重播", battle: "交鋒重溫", moment: "分段精華", pick: "揀馬回看", duel: "單挑重播", relay: "接力重播", full: "全場重播", stride: "步姿慢鏡", pullup: "過線收步" }[replay.scope]
+    ? { finish: "終點重播", battle: "交鋒重溫", moment: "分段精華", pick: "揀馬回看", duel: "單挑重播", relay: "接力重播", opening: "開閘慢鏡", full: "全場重播", stride: "步姿慢鏡", pullup: "過線收步" }[replay.scope]
     : opened
     ? challenge ? "最後一彎待播" : "接受投注"
     : done
@@ -1203,10 +1205,12 @@ function tick() {
                 : "−" + Math.max(0, leader - snap.ds[i]).toFixed(1) + " m";
       }
     }
+    if (replay?.takeGateCue(snap.t) && document.body.dataset.screen === "race")
+      audio.openGate(replay.rate);
     const raceKey = (game.budgetAttempt ?? 0) + "/" + r.number;
     if (live && snap.t >= 0 && lastBell !== raceKey) {
       lastBell = raceKey;
-      if (snap.t < 0.45 && document.body.dataset.screen === "race") audio.bell();
+      if (snap.t < 0.45 && document.body.dataset.screen === "race") audio.openGate();
     }
     if (
       live &&
@@ -1420,9 +1424,19 @@ function showReplayControls() {
   $("replay-deck").hidden = !replay;
   $("stage").classList.toggle("replaying", !!replay);
   const line = $("fs-camera").querySelector('[value="line"]');
-  line.hidden = line.disabled = !replay;
+  line.hidden = line.disabled = !replay || cameraState.openingReplay;
+  $("replay-gate").hidden = !cameraState.openingReplay;
+  $("replay-deck").classList.toggle("opening-playback", cameraState.openingReplay);
+}
+function atOpenGate(t) {
+  return !replay.playing && Math.abs(t - GATE_OPEN_SECONDS) < 0.000001;
 }
 function renderReplayClock(t) {
+  if (cameraState.openingReplay) {
+    const button = $("replay-gate");
+    const label = atOpenGate(t) ? "返回閘前" : "全開定格";
+    if (button.textContent !== label) button.textContent = label;
+  }
   if (replay.battle) battleReview.draw(replay.battle, t);
   $("replay-scrub").value = t;
   const crossing = cameraState.finishReview;
@@ -1436,7 +1450,8 @@ function renderReplayClock(t) {
   if (replay.scope !== "stride")
     $("subject-label").textContent = crossing ? "終點判讀" : replay.battle ? "交鋒重溫" : replay.scope === "moment"
       ? checkpoints[replay.momentIndex].label : replay.scope === "pick" ? "揀馬回看"
-        : replay.scope === "duel" ? "衝線單挑" : replay.scope === "relay" ? relayNames[replay.momentIndex] : "RACE REPLAY";
+        : replay.scope === "duel" ? "衝線單挑" : replay.scope === "relay" ? relayNames[replay.momentIndex]
+          : cameraState.openingReplay ? "開閘慢鏡" : "RACE REPLAY";
   if (replay.scope === "stride") {
     const {previous,current,next} = replay.footsteps(cameraState.selected,t);
     $("previous-hoof").disabled = !previous;
@@ -1486,7 +1501,9 @@ function playScope(scope, first = false, momentIndex = 0, broadcastPair) {
   $("replay-rate").value = String(replay.rate);
   const pickNote = $("replay-pick-note");
   pickNote.hidden = !replay.battle && scope !== "pick" && scope !== "duel" && scope !== "relay";
-  if (replay.battle) {
+  if (cameraState.openingReplay) {
+    updateCamera(previousView.horse, forceMap ? "radar" : "track", null);
+  } else if (replay.battle) {
     updateCamera(replay.battle.runner, "duel", null);
   } else if (scope === "moment") {
     updateCamera(raceMoments(game.race)[momentIndex].leader, checkpoints[momentIndex].camera);
@@ -1595,6 +1612,10 @@ function reviewCrossing(runner) {
   stage?.cut();
   tick();
 }
+$("replay-gate").onclick = () => {
+  if (cameraState.openingReplay)
+    pauseReplayAt(atOpenGate(replay.position()) ? replay.from : GATE_OPEN_SECONDS);
+};
 $("replay-line").onclick = () => {
   reviewCrossing(game.race.settlement.order[0]);
   $("crossing-rank").focus({preventScroll:true});

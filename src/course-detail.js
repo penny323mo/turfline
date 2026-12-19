@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { coursePoint, LENGTH } from "./course.js";
+import { coursePoint, LENGTH, studioOval } from "./course.js";
 
 // Bend the tree line along the same station coordinates as the rails.
 // Ripple its lower edge towards the ground to avoid a straight cut at the verge.
@@ -73,7 +73,17 @@ export async function addCourseDetail(group, oval, ring, shutter, conditions) {
     mesh.scale.set(width, height, 1);
     parent.add(mesh);
   }
-  const foliage = sheet(575, 984), lower = sheet(311, 480), upper = sheet(144, 317);
+  const foliage = sheet(575, 984);
+  if (oval === studioOval) {
+    // The straight preview ends behind the stalls. Return the tree line
+    // around that end without placing any panels across the live course.
+    for (const side of [-1, 1])
+      group.add(new THREE.Mesh(treeLine(0, side * 20, 10.8, side < 0, oval), material));
+    panel(group, foliage, 0, -26, 0, 54, -0.6, 11);
+    panel(group, foliage, -10, -38, 0, -70, -0.5, 15);
+    return;
+  }
+  const lower = sheet(311, 480), upper = sheet(144, 317);
   function section(d, offset, geo, width, base, height) {
     const pt = coursePoint(d, offset, oval);
     // Only the faces looking onto the course are visible. A long lens can

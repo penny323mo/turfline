@@ -280,6 +280,10 @@ export async function startStage(canvas, state, refresh) {
     lastParade = parade;
     const z = race ? race.ds[state.selected] : 10 + t * (1190 / duration);
     const shot = raceShot(state.cam, race, state.selected);
+    const ayan = actors === loadedActors.get(makeAyanHorse);
+    const studioGate = !onRaceCourse && shot === "gate";
+    const emptyGate = studioGate && (!ayan || state.gateEmpty);
+    const waiting = studioGate || race?.t < 0;
     const freeze = shot === "duel" && state.battleFreeze;
     const rival = shot === "duel"
       ? state.ticketPartner ?? race.battle?.rival ?? chaseRival(race.order, race.order.indexOf(state.selected)) : undefined;
@@ -296,14 +300,22 @@ export async function startStage(canvas, state, refresh) {
     for (let i = 0; i < actors.length; i++) {
       const spec = horses[i],
         g = actors[i].group;
+      // Only Ayan has a fitted waiting pose. Hide both the mounted pair
+      // and its ground shadow when inspecting the empty starting stalls.
+      const frame = runnerFrames[i];
+      if (!onRaceCourse) frame.visible = !emptyGate;
+      if (emptyGate) {
+        shadowVisible[i] = false;
+        continue;
+      }
       const d = race ? race.ds[i] : z + spec.z + 1.65 * Math.sin(t * 0.32 + i * 0.88);
       const runner = race?.plan[i];
       const lane = runner ? laneX(i) : spec.x;
       const moving = race ? THREE.MathUtils.smoothstep(race.speeds[i], 0, 3) : 1;
       const sway = race ? moving * 0.06 * Math.sin(Math.max(0, race.t) * 0.4 + i) : 0.1 * Math.sin(t * 0.38 + i);
       const pt = parade ? paradePoint(i, paradeTime) : runner?.line ? linePose(runner, i, d, race.speeds[i]) :
-        onRaceCourse ? coursePoint(d, lane + sway, oval) : { x: lane + sway, z: d, heading: 0 };
-      const frame = runnerFrames[i];
+        onRaceCourse ? coursePoint(d, lane + sway, oval) : studioGate ? { x: laneX(i), z: 0, heading: 0 } :
+        { x: lane + sway, z: d, heading: 0 };
       if (photoPair) frame.visible = photoPair.includes(i);
       else if (freeze || wasFreeze) frame.visible = !freeze || i === state.selected || i === rival;
       const lean = pt.lean ?? (onRaceCourse ? bendLean(d, race ? race.speeds[i] : 15.7, lane, oval) : 0);
@@ -311,17 +323,17 @@ export async function startStage(canvas, state, refresh) {
       field[i].lean = lean;
       placeRunnerFrame(frame, pt, lean);
       g.position.set(0, 0, 0);
-      g.rotation.y = parade || runner?.line ? 0 : moving * 0.008 * Math.cos((race ? race.t : t) * 0.38 + i);
+      g.rotation.y = parade || studioGate || runner?.line ? 0 : moving * 0.008 * Math.cos((race ? race.t : t) * 0.38 + i);
       // Sample the same stride from race time in live coverage and on replay.
       if (parade) actors[i].walk(pt.metres);
-      else if (race && race.t < 0) actors[i].waitAt(race.t);
+      else if (waiting) actors[i].waitAt(race?.t ?? -0.5);
       else if (race)
         actors[i].seekDistance(racingDistance(runner, i, d), race.t > 0, racingDistance(runner, i, race.stops[i]),
           lean, pt.curvature, runner.leadChanges, THREE.MathUtils.smoothstep(d, LENGTH - 400, LENGTH - 80) *
             (1 - THREE.MathUtils.smoothstep(d, LENGTH, LENGTH + 45)));
       else if (actors[i].seek && cut) actors[i].seek(t + i * 0.147, true, 15.7);
       else actors[i].update(dt, true, 15.7);
-      if (race) g.position.z = -(race.t < 0 ? actors[i].restNose : actors[i].noseLead);
+      if (race || studioGate) g.position.z = -(waiting ? actors[i].restNose : actors[i].noseLead);
       frame.localToWorld(runnerPositions[i].copy(g.position));
       shadowVisible[i] = frame.visible;
     }
@@ -340,12 +352,14 @@ export async function startStage(canvas, state, refresh) {
     focus.copy(runnerPositions[state.selected]).applyMatrix4(inverseFrame);
     const clean = canvasBox.classList.contains("cinema");
     let unobstructed = crossing || state.studyMode || clean ? null : clearFrame;
-    if (shot === "duel" && !clean && !unobstructed && canvasBox.contains(orderStrip)) {
+    const openingOverlay = state.openingReplay && canvasBox.contains(replayDeck);
+    if ((shot === "duel" || openingOverlay) && !clean && !unobstructed && canvasBox.contains(orderStrip)) {
       const { top: origin, width, height } = canvasBox.getBoundingClientRect();
       const headerBottom = width < height && canvasBox.contains(predictionPanel) && !predictionPanel.hidden
         ? predictionPanel.getBoundingClientRect().bottom : orderStrip.getBoundingClientRect().bottom;
       const top = headerBottom - origin + 12;
-      const bottom = lowerThird.getBoundingClientRect().top - origin - 8;
+      const controls = openingOverlay ? canvasBox.querySelector(".fs-tools") : lowerThird;
+      const bottom = controls.getBoundingClientRect().top - origin - 8;
       if (bottom > top) unobstructed = { width, height, top, bottom };
     }
     camera.aspect = unobstructed
@@ -472,7 +486,8 @@ export async function startStage(canvas, state, refresh) {
       fov = 11.8;
     }
     if (race && !judging && !venue && z - start < 18) {
-      const gate = startingLens(shot, camera.aspect, focus.x, framed[rival]?.x);
+      const gate = state.openingReplay && shot === "track" ? gateLens(camera.aspect, true)
+        : startingLens(shot, camera.aspect, focus.x, framed[rival]?.x);
       if (gate) {
         const hold = shot === "track" ? .8 : 3.2;
         const gateView = 1 - THREE.MathUtils.smoothstep(z-start, hold, 18);
@@ -497,7 +512,7 @@ export async function startStage(canvas, state, refresh) {
     scenery.land.cheer?.(race);
     scenery.land.update(parade ? ringCentre.z : venue ? venue.target[2] : z,
       race?.t ?? 0, !groupShot, parade ? ringCentre : null, start,
-      race && !clean && !judging && z-start < 18 ? state.selected : undefined);
+      race && !clean && !judging && z-start < 18 ? state.selected : undefined, studioGate);
     const a = cut ? 1 : 1 - Math.exp(-15 * Math.max(dt, 1 / 60));
     cameraEye.lerp(eye, a);
     cameraAim.lerp(look, a);
@@ -567,7 +582,6 @@ export async function startStage(canvas, state, refresh) {
       pan = lensSweep(speed, race?.remaining ?? LENGTH, following || shot === "duel", state.reducedMotion);
     }
     scenery.cull?.(camera,fogDensity,gl.drawingBufferHeight);
-    const ayan = actors === loadedActors.get(makeAyanHorse);
     if (ayan) adjustDetail?.(camera,gl.drawingBufferHeight);
     if (finishGuide) {
       finishGuide.hidden = !crossing && !freeze;
@@ -605,7 +619,7 @@ export async function startStage(canvas, state, refresh) {
         hoofMark.style.top = (1 - solePoint.y) * 50 + "%";
       }
     }
-    if (software) {
+    if (software && !emptyGate) {
       // The animated meshes have no fixed bind-pose bounds. Cull the whole
       // mounted pair with room for an extended leg and the rider's lean.
       view.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));

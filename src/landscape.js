@@ -5,7 +5,7 @@ import { addCourseDetail, floodlights, railFinish, turfShader } from './course-d
 import { addSpectators } from "./spectators.js";
 import { laneX } from './data.js';
 import { bayOval, coursePoint, raceOval, RAIL_OFFSET, studioOval } from './course.js';
-import { LENGTH } from './race.js';
+import { GATE_OPEN_SECONDS, LENGTH } from './race.js';
 
 const CHUNK = 120;
 const TAU = Math.PI * 2;
@@ -544,7 +544,7 @@ export function attachStartingStalls(group, scene) {
       signs[focus]?.(true);
       highlighted = focus;
     }
-    const progress = THREE.MathUtils.clamp(raceSeconds / 0.28, 0, 1);
+    const progress = THREE.MathUtils.clamp(raceSeconds / GATE_OPEN_SECONDS, 0, 1);
     if (progress === last) return;
     last = progress;
     const angle = Math.PI / 2 * (1 - (1 - progress) ** 3);
@@ -712,6 +712,8 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   if (paradeGroup) treeGroups.push(paddockTrees(paradeGroup));
   const grass = grassTufts(software), secondGrass = grass.clone();
   const gateFrame = new THREE.Group();
+  const gateTrees = onRaceCourse ? null : new THREE.Group();
+  if (gateTrees) gateFrame.add(gateTrees);
   function align(object, d) {
     const pt = onRaceCourse ? coursePoint(d, 0, oval) : { x: 0, z: d, heading: 0 };
     object.position.set(-pt.x, 0, pt.z);
@@ -737,12 +739,13 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   group.add(floor, mountains, grass, secondGrass, gateFrame, track, ...chunks.map(chunk => chunk.group));
   if (oval === bayOval) group.add(bayWaterfront());
   let setGates, lastStart = 0;
-  function update(playerZ = 0, raceSeconds = 0, showBackdrop = true, backdropCentre = null, start = 0, gateFocus) {
+  function update(playerZ = 0, raceSeconds = 0, showBackdrop = true, backdropCentre = null, start = 0, gateFocus, studioGate = false) {
     if (start !== lastStart) {
       align(gateFrame, start);
       lastStart = start;
     }
     setGates?.(raceSeconds, gateFocus);
+    if (gateTrees) gateTrees.visible = studioGate;
     mountains.visible = showBackdrop && !onRaceCourse;
     if (backdropCentre) mountains.position.set(-backdropCentre.x,0,backdropCentre.z);
     else align(mountains, playerZ);
@@ -770,6 +773,6 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   return { group, update, setConditions, setLens, cheer,
     prepareVisibility: () => courseVisibility(group,[grass,secondGrass],new Set([floor,track,...mountains.children])),
     ready: Promise.all([grassReady, addOaks(treeGroups), addVenue(group, gateFrame, oval),
-    onRaceCourse && addCourseDetail(group, oval, paradeGroup, shutter, conditions),
+    addCourseDetail(gateTrees ?? group, oval, paradeGroup, shutter, conditions),
     loadVenueFile('starting-stalls').then(({ scene }) => { setGates = attachStartingStalls(gateFrame, scene); })]) };
 }

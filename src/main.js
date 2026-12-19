@@ -11,7 +11,8 @@ const cameras = [...fieldCameras, riderCamera];
 const view = new URLSearchParams(location.search).get("view");
 const state = {
   selected: 0,
-  cam: cameras.find(c => c.id === view)?.id ?? "track",
+  cam: [...cameras, ...venues].find(c => c.id === view)?.id ?? "track",
+  gateEmpty: false,
   time: 0.65,
   speed: 1,
   paused: false,
@@ -94,7 +95,26 @@ zoom.onclick = () => {
   zoom.textContent = state.zoom + "×";
   stage?.cut();
 };
-$("stage").append(zoom);
+const defaultScene = $("race-canvas").getAttribute("aria-label");
+const gateToggle = document.createElement("button");
+gateToggle.id = "gate-toggle";
+gateToggle.type = "button";
+gateToggle.onclick = () => {
+  state.gateEmpty = !state.gateEmpty;
+  refreshGate();
+  stage?.cut();
+};
+function refreshGate() {
+  const gateView = state.cam === "gate";
+  $("stage").dataset.view = state.cam;
+  const vacant = activeModel !== "ayan" || state.gateEmpty;
+  $("race-canvas").setAttribute("aria-label", gateView
+    ? (vacant ? "空閘全景，六個活動檔同兩邊封閉檔" : "起步馬閘，六匹賽駒同騎師已經入閘")
+    : defaultScene);
+  gateToggle.hidden = !gateView || activeModel !== "ayan";
+  gateToggle.textContent = state.gateEmpty ? "六駒入閘" : "睇空閘";
+}
+$("stage").append(zoom, gateToggle);
 const thumb = (name) => "./views/" + name + ".jpg";
 
 const libraryCards = [
@@ -145,8 +165,9 @@ const libraryCards = [
   {
     title: "草地馬場",
     tag: "03　/　RACECOURSE",
-    image: "stand",
-    text: "使用 3DAssets.dev 馬場套件組裝六格馬閘、看台、欄杆、終點柱及判決鏡。主直路長 1,200 米。",
+    image: "gate",
+    venue: "gate",
+    text: "六個活動檔、兩邊封閉檔延伸到欄邊。切換六駒待閘同空閘，睇清楚起步位置。場地採用 3DAssets.dev 馬場套件。",
     links: [
       [
         "場地套件 · CC0",
@@ -157,15 +178,19 @@ const libraryCards = [
     ],
   },
 ];
+function cardImage(c) {
+  const image = '<img class="asset-photo" src="' + thumb(c.image) + '" alt="' + c.title + '實際 3D 畫面">';
+  return c.venue
+    ? '<a class="venue-preview" href="./studio.html?view=' + c.venue + '" data-venue="' + c.venue + '">' +
+      image + '<span>睇 3D 起步閘　→</span></a>'
+    : image;
+}
 function drawCards() {
   $("asset-cards").innerHTML = libraryCards
     .map(
       (c) =>
-        '<article class="asset-card"><img class="asset-photo" src="' +
-        thumb(c.image) +
-        '" alt="' +
-        c.title +
-        '實際 3D 畫面"><div class="asset-content"><div class="eyebrow small">' +
+        '<article class="asset-card">' + cardImage(c) +
+        '<div class="asset-content"><div class="eyebrow small">' +
         c.tag +
         "</div><h2>" +
         c.title +
@@ -255,6 +280,7 @@ function refresh() {
   $("scrub").style.setProperty("--progress", p + "%");
 }
 function updateInfo() {
+  refreshGate();
   const h = horses[state.selected],
     i = cameras.findIndex((c) => c.id === state.cam),
     v = venues.find((v) => v.id === state.cam);
@@ -289,6 +315,11 @@ function updateInfo() {
   $("speed").disabled = Boolean(v);
 }
 function camera(id) {
+  if (id === "gate") {
+    state.zoom = 1;
+    zoom.textContent = "1×";
+    state.gateEmpty = false;
+  }
   state.cam = id;
   updateInfo();
   stage?.cut();
@@ -314,9 +345,10 @@ $("cams").addEventListener("click", (e) => {
   const b = e.target.closest("[data-cam]");
   if (b) camera(b.dataset.cam);
 });
-$("venues").addEventListener("click", (e) => {
+$("library").addEventListener("click", (e) => {
   const b = e.target.closest("[data-venue]");
-  if (!b) return;
+  if (!b || (b.href && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey))) return;
+  e.preventDefault();
   location.hash = "studio";
   camera(b.dataset.venue);
 });
@@ -431,6 +463,7 @@ async function chooseModel(key) {
     if (activeModel !== key) await stage.replace(factory);
     modelSelect.value = key;
     activeModel = key;
+    refreshGate();
     $("stage").dataset.model = key;
   } catch (error) {
     console.error(error);

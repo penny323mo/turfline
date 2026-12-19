@@ -50,6 +50,39 @@ body:is(.collection,.photo-game) {
 .collection #studio .meet { display:none; }
 .collection .model-picker { display:flex; }
 .collection .model-picker select { min-height:40px; }
+@media (orientation:landscape) and (max-height:500px) {
+  .collection #studio:has([data-view=gate]) .intro { padding-block:6px; }
+  .collection #stage[data-view=gate]:not(:fullscreen,.expanded) {
+    width:100%;
+    min-height:0;
+    aspect-ratio:auto;
+    height:max(170px, calc(100dvh - 128px - env(safe-area-inset-bottom)));
+    flex:none;
+  }
+}
+.collection #stage[data-view=gate] :is(.view-zoom,.fullscreen) {
+  width:44px; height:44px; top:8px;
+  padding:0; background:#10211dba;
+}
+.collection #stage[data-view=gate] .fullscreen { right:8px; }
+.collection #stage[data-view=gate] .view-zoom { right:58px; }
+.collection #stage[data-view=gate]:is(:fullscreen,.expanded) {
+  --gate-safe-top:max(8px, env(safe-area-inset-top));
+  --gate-safe-right:max(8px, env(safe-area-inset-right));
+}
+.collection #stage[data-view=gate]:is(:fullscreen,.expanded) .fullscreen { top:var(--gate-safe-top); right:var(--gate-safe-right); }
+.collection #stage[data-view=gate]:is(:fullscreen,.expanded) .view-zoom { top:var(--gate-safe-top); right:calc(var(--gate-safe-right) + 50px); }
+.collection #stage[data-view=gate]:is(:fullscreen,.expanded) .feed-meta { top:calc(var(--gate-safe-top) + 8px); left:max(12px, env(safe-area-inset-left)); }
+.collection #stage[data-view=gate]:is(:fullscreen,.expanded) .lower-third { left:max(14px, env(safe-area-inset-left)); bottom:max(15px, env(safe-area-inset-bottom)); }
+.collection #stage[data-view=gate] { container-type:inline-size; }
+@container (max-width:332px) {
+  .collection #stage[data-view=gate] :is(#cam-code,.thin-div) { display:none; }
+}
+@media (max-width:420px), (orientation:landscape) and (max-height:500px) {
+  .collection #stage[data-view=gate]:not(:fullscreen,.expanded) :is(.feed-kicker,.horse-en,.broadcast-mark) { display:none; }
+  .collection #stage[data-view=gate]:not(:fullscreen,.expanded) .lower-third { left:12px; bottom:14px; }
+  .collection #stage[data-view=gate]:not(:fullscreen,.expanded) #gate-toggle { bottom:6px; }
+}
 @media (orientation:portrait) {
   .photo-board { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr) auto; }
   .photo-pad { padding-top:8px; }
