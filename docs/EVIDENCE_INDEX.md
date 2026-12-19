@@ -64,3 +64,8 @@
 - `round6/{before,probe,probe2,connect}/init-time.json`。連續新開瀏覽器，開聲、取樣率同輸出接通試驗。採用瀏覽器原取樣率，只有喺支援嘅介面才非同步連接預設輸出，唔查詢其他聆聽裝置。行為參考 [Chrome Web Audio 文件](https://developer.chrome.com/blog/audiocontext-setsinkid/)。
 - `round6/cancel-red/activation.json` 原生輸出仍然 running 嘅失敗例。修正後 `round6/settle-output/activation.json` 交替取消／喚醒，`round6/ready/activation{,-wk}.json` 正常、切換、拒絕及無支援等情況。WebKit 無提供同種裝置切換 API 嘅測試，只按可用正常途徑測兩項。另見 `round6/connect/soundcheck{,-wk}.json` 雙引擎賽事實測。
 - `round6/run/{original,candidate}/run-{1,2,3}.json` 同名 `.metrics.json` 為完整賽事。各次相同輸出尺寸、種子、抽籤、賠率、履歷隔離。順序舊新、新舊、舊新。程式比較在 `run/compare.json`，計算及界線見技術規格。
+
+### Round 7a
+
+- `round7/before/views/index.json` 同名實拍 83 張，`pilot/views/` 日、夜、濕地 18 張。前後 `{before,pilot}/stride/01.jpg` 至 `20.jpg` 原始全屏，同時間同資料，09 為 948.010 米。每邊 `hock.jpg` 只係原幀局部排列。
+- `round7/{before,pilot}/trackside.mp4` 及 `trackside-settled.json`，真速度同局兩條影片，逐幀時間有少量錄影偏差。精準比較用上述定時畫面。幾何投影以 `hocks.json` 嘅 widths 欄位同 `measure.json` 按脛骨方向量度，唔採用跨多段重疊幾何嘅 slices。另見 `hock-red.log`、`hock-green.log`、`r7a-tests.log` 同 `stride-pilot.log`。

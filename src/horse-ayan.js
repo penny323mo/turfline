@@ -9,6 +9,7 @@ import { walkStride } from './parade.js';
 import { lateralBalance, sampleLead } from './gallop-lead.js';
 import { hoofPlant } from './hoof-plant.js';
 import { bindShoulderSkin } from './shoulder-skin.js';
+import { fitHocks } from './hock-skin.js';
 import { shapeForelegs } from './foreleg-shape.js';
 import { flexMuscles, muscleShapes } from './stride-muscles.js';
 import { windSilks } from './silks.js';
@@ -134,6 +135,7 @@ export function makeAyanHorse(spec, { software = false } = {}) {
   const body = horse.getObjectByName('Object_11');
   const breath = { value: 0 };
   const setCoat = finishCoat(body, spec.coat, spec.number, breath);
+  const bendHocks = fitHocks(body,SCALE);
   fitEyes(horse.getObjectByName('Object_19'));
   horse.traverse(object => {
     if (!object.isMesh) return;
@@ -227,6 +229,7 @@ export function makeAyanHorse(spec, { software = false } = {}) {
     if (walking) walkAction.play();
     walkAction.enabled = walking;
     mixer.setTime(lead?.time ?? phase);
+    bendHocks();
     flexMuscles(body.morphTargetInfluences, phase, weight, short, walking, lead);
     windSilks(rider.mesh, phase, walking ? 0.1 : weight * (1-0.7*short));
     placeRider(phase, weight, short, walking);

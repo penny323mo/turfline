@@ -57,6 +57,39 @@ test("the actual white beams meet end to end on both sides of both tracks, inclu
   }
 });
 
+test("both hocks keep their silhouette through flexion without inverting the upper skin", async () => {
+  const bytes = await asset("horse-ayan.glb");
+  await loadAyanHorse("data:model/gltf-binary;base64," + bytes.toString("base64"));
+  const horse = makeAyanHorse(horses[0]), body = horse.group.getObjectByName("Object_11");
+  const point = i => body.getVertexPosition(i,new Vector3()).applyMatrix4(body.matrixWorld);
+  const joint = name => horse.group.getObjectByName(name).getWorldPosition(new Vector3());
+  // Opposite edges of the same two loops on either side of the bind mesh.
+  // Project onto each posed shin's depth axis. A signed width catches a fold
+  // through the limb that a simple point-to-point distance would miss.
+  function widths() {
+    horse.group.updateMatrixWorld(true);
+    const axis = (shin,foot) => {
+      const v = joint(shin).sub(joint(foot));
+      return new Vector3(0,v.z,-v.y).normalize();
+    };
+    const right = axis("shinR_60","footR_59"), left = axis("shinL_55","footL_54");
+    return [
+      point(10400).sub(point(10408)).dot(right),
+      point(6684).sub(point(6692)).dot(left),
+      point(3480).sub(point(3488)).dot(right),
+    ];
+  }
+  horse.waitAt(-.85);
+  const rest = widths();
+  assert.ok(rest[0] > .16 && rest[1] > .16 && rest[2] > .13);
+  for (let i=0; i<144; i++) {
+    horse.seekDistance(780 + strideLength(1)*i/144,true,1200);
+    widths().forEach((w,j) => {
+      assert.ok(w > rest[j]*.7 && w < rest[j]*1.15,"hock section " + j + " at phase " + i + " width " + w);
+    });
+  }
+});
+
 test("both forelegs blend into the chest without overstretching the skin through a running stride", async () => {
   const bytes = await asset("horse-ayan.glb");
   await loadAyanHorse("data:model/gltf-binary;base64," + bytes.toString("base64"));
