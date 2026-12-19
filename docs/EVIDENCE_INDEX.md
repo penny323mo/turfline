@@ -95,3 +95,6 @@
 - R8b　`round8b/{before,after}/air.mp4` 同 `air.json`，同場 920 米起 22.49 秒連續聲畫。`round8b/{after,after-wk}/recap.json` 及同層 `compact-142-1-full-auto-player-now-{pass,judgement,recap,replay,freeze,exit}.jpg`，分別為 Chrome 同 WebKit。
 - R9　`round9/{before,final}/gates/compact-valley-1200-4-auto-200.jpg`、`gate.mp4`。同一途程、同一檔位、同一時刻，倒數至開閘後 4.5 秒。另有 `round9/{final,final-wk}/{gates.json,choice.json,choice/}` 及 `manual0/gates`。按鍵切換 01、06、04，逐次記錄選馬、視角同倒數位置。
 - R9 幾何及天空　`round9/final/gate-fit.json`、`round9/{gate-red,gate-aerial-red,manual-framing-red,gate-final-accept,gate-fit-final,gate-choice,r9-integrated}.log`、`round9/horizon.json`、`round9/{horizon0,horizon1}/{bright,silver,wet,dusk,night}/gates`。亮度比較係處理天空嗰次嘅中間版本，唔代表閘門面層嘅最終樣貌。
+
+- R9a　`preview/{before,after}/{gate-and-pull-up,live-broadcast}.mp4` 同 `preview/media.json` 記錄片長、碼率相關資料、解碼、大小及 SHA-256。`preview/after/studio.json` 保留整場場景時間，`preview/rider1/` 保留出閘及收步取材。`preview/web/media-{chrome,webkit}.json` 同截圖記錄 Range、起播及跳播。
+- 整合測試　`final/logs/` 內嘅 unit、sound、hud、wire、smoke、meeting-tickets 及 build 紀錄。`final/checks/` 內有解碼、靜音、跳播及失敗後備紀錄。`final/hud-{0,1}/fullscreen/index.json` 及 `round8b/{after,after-wk}/wire/index.json` 有畫面座標、命中狀態及不同機位。
