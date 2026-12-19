@@ -64,16 +64,17 @@ export async function startStage(canvas, state, refresh) {
   const postLens = onRaceCourse && !software && !state.photoPair ? broadcastLens(renderer, camera) : null;
   let focusRange, pan;
   const ring = onRaceCourse ? makeParadeRing() : null;
-  const housingLayer = 1;
+  const mirrorLayer = 1, postLayer = 2;
   const landscapes = new Map();
   function prepareLandscape(oval, paddock = null) {
     if (!landscapes.has(oval)) {
       const land = createLandscape(onRaceCourse, software, paddock, onRaceCourse ? oval : undefined);
       land.group.scale.x = -1;
       landscapes.set(oval, land.ready.then(() => {
-        // Only the near-side housing gets its own layer. The stripe, far
-        // winning post and both rails must remain in every broadcast shot.
-        land.group.getObjectByName("finish-mirror").layers.set(housingLayer);
+        // Separate the two upright housings. The stripe and both rails
+        // always stay in layer zero, regardless of which bank is filming.
+        land.group.getObjectByName("finish-mirror").layers.set(mirrorLayer);
+        land.group.getObjectByName("winning-post").layers.set(postLayer);
         return { land, cull: software ? land.prepareVisibility() : null };
       }));
     }
@@ -226,8 +227,10 @@ export async function startStage(canvas, state, refresh) {
     if (lastShot === "duel" && !state.photoPair) {
       // In a side-on sprint, a tag over the near helmet can cover the far
       // rider's face. Anchor that tag over the back of the saddle instead.
-      const saddle = wasFreeze || camera.aspect < 1.18 ? 0 :
-        THREE.MathUtils.smoothstep(framed[other].x - framed[runner].x, 0, 1.4) *
+      const directed = state.cam === "auto" && camera.aspect >= 0.8;
+      const lateral = framed[other].x - framed[runner].x;
+      const saddle = wasFreeze || (!directed && camera.aspect < 1.18) ? 0 :
+        THREE.MathUtils.smoothstep(directed ? -lateral : lateral, 0, 1.4) *
         (1 - THREE.MathUtils.smoothstep(Math.abs(framed[other].z - framed[runner].z), 1, 3));
       markerPoint.copy(actors[runner].group.position);
       markerPoint.y = 2.24 - .58 * saddle;
@@ -330,7 +333,7 @@ export async function startStage(canvas, state, refresh) {
       : fullAspect;
     const venue = venueShots[shot];
     const screenWidthBias = Math.max(1, 1.35 / camera.aspect);
-    let fov = 32, fogDensity = shot === "overview" ? 0.00045 : 0.0085;
+    let shift = 0, fov = 32, fogDensity = shot === "overview" ? 0.00045 : 0.0085;
     if (venue) {
       eye.fromArray(venue.eye);
       look.fromArray(venue.target);
@@ -368,10 +371,11 @@ export async function startStage(canvas, state, refresh) {
       }
       const subjects = rival === undefined ? framed : [framed[state.selected], framed[rival]];
       const frame = shot === "duel" && !judging
-        ? duelCamera(subjects, camera.aspect, cameraDistance)
+        ? duelCamera(subjects, camera.aspect, cameraDistance, state.cam === "auto")
         : fieldCamera(subjects, camera.aspect, !!unobstructed || shot === "duel");
       look.set(frame.x, frame.y, frame.z);
       eye.set(frame.eyeX, frame.eyeY, frame.eyeZ);
+      shift = frame.shift ?? 0;
       fov = frame.fov;
       fogDensity = frame.fogDensity;
     } else if (shot === "line") {
@@ -474,10 +478,12 @@ export async function startStage(canvas, state, refresh) {
     camera.lookAt(aim);
     const speed = !race || state.staticPose || state.studyMode ? 0 : race.speeds[state.selected];
     scenery.land.setLens(axis.heading, following ? speed : 0);
-    // The travelling side camera crosses the housing just after the first
-    // nose reaches the stripe. Exclude it for the whole duel, including seeks.
-    if (shot === "line" || shot === "duel") camera.layers.disable(housingLayer);
-    else camera.layers.enable(housingLayer);
+    // A side-on shot passes behind the near post at the photo itself.
+    // Use the far post for the entire shot, including paused replay seeks.
+    camera.layers.enable(mirrorLayer);
+    camera.layers.enable(postLayer);
+    if (shot === "line" || shot === "duel")
+      camera.layers.disable(camera.position.x > 0 ? postLayer : mirrorLayer);
     let near = 0.08;
     // The long lens can sit beyond the near bank of trees. Keep the complete
     // mounted envelope of every framed runner in front of the clipping plane.
@@ -509,8 +515,8 @@ export async function startStage(canvas, state, refresh) {
       camera.setViewOffset(width, height, 0, (bottomInset - topInset) / 2, width, height);
     } else if (camera.view?.enabled) camera.clearViewOffset();
     camera.updateProjectionMatrix();
-    if (freeze) {
-      camera.projectionMatrix.elements[8] -= 0.42;
+    if (freeze || shift) {
+      camera.projectionMatrix.elements[8] += freeze ? -0.42 : shift * camera.projectionMatrix.elements[0];
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     }
     camera.updateMatrixWorld();

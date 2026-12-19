@@ -148,7 +148,7 @@ test("gap traces describe the selected runner, including reversals, and freeze a
   assert.equal(straightBattle(race, done, 0), undefined);
 });
 
-test("both venues hold each selected horse's pair for the whole shot", () => {
+test("both venues hold scheduled pairs until a live contest takes priority at the finish", () => {
   for (const venue of [1, 2]) for (let seed = 1; seed <= 6; seed++) {
     const { at } = straightFixture(seed, venue);
     for (const left of [320, 260, 200, 140, 80]) {
@@ -157,7 +157,13 @@ test("both venues hold each selected horse's pair for the whole shot", () => {
         const { rival, tight } = frame.battle;
         assert.equal(Math.abs(frame.order.indexOf(i) - frame.order.indexOf(rival)), 1);
         assert.equal(tight, Math.abs(frame.ds[i] - frame.ds[rival]) <= 6);
-        assert.deepEqual(at(left === 80 ? 1 : left - 59, i).battle, frame.battle);
+        const end = at(left === 80 ? 1 : left - 59, i);
+        if (left !== 80) assert.deepEqual(end.battle, frame.battle);
+        else if (end.order.indexOf(i) < 2) {
+          const other = end.order[1 - end.order.indexOf(i)];
+          assert.deepEqual(end.battle, { rival: other, tight: Math.abs(end.ds[i]-end.ds[other]) <= 6 });
+        } else if (frame.order.indexOf(i) >= 2) assert.deepEqual(end.battle, frame.battle);
+        else assert.deepEqual(end.battle, straightFixture(seed,venue).at(1,i).battle);
       }
     }
   }
@@ -217,5 +223,71 @@ test("trackside cuts give the mounted passer a clear outside camera during the b
   for (const t of [31,33,30,32]) {
     assert.equal(tracksideSide(plan,2,t,1),1);
     assert.equal(tracksideSide(structuredClone(plan),2,t,1),1);
+  }
+});
+
+test("the director shows the live fight for first after the last scheduled cut", () => {
+  const { at, race } = straightFixture(142);
+  const cleared = race.plan[5].finish;
+  assert.deepEqual(straightBattle(race,snapshotAt(race,cleared+0.45),3),{rival:5,tight:true});
+  assert.equal(straightBattle(race,snapshotAt(race,cleared+1),3),undefined);
+  const finish = at(6,3);
+  assert.deepEqual(finish.order.slice(0,2),[3,5]);
+  assert.deepEqual(finish.battle,{rival:5,tight:true});
+  assert.deepEqual(at(20,5).battle,{rival:3,tight:true});
+  // Rewind to the pass, then seek forwards. Never infer the pair from the winner.
+  assert.equal(at(72,3).order[0],5);
+  for (let d=80; d>0; d-=0.5) assert.equal(at(d,3).battle.rival,5);
+  assert.deepEqual(at(6,3).battle,finish.battle);
+  for (const venue of [1,2]) for (let seed=1;seed<=64;seed++) {
+    const {at} = straightFixture(seed, venue);
+    for (let d=79;d>=1;d-=3) {
+      const {order,ds} = at(d);
+      for (const [index,focus] of order.slice(0,2).entries()) {
+        const current = at(d,focus), rival = order[1-index];
+        assert.equal(current.battle.rival,rival);
+        assert.equal(current.battle.tight,Math.abs(ds[focus]-ds[rival])<=6);
+      }
+    }
+  }
+});
+
+test("a director duel on a square screen shows both horses side-on with head and hoof room", () => {
+  for (const aspect of [.88,1,1.13,1.18,1.6,2.4])
+    for (const spread of [1.4,4,9,16]) for (const gap of [0,.7,3,6]) {
+      const pair=[-.5,.5].map(k=>({x:k*spread,z:k*gap,angle:0,lean:0}));
+      const frame=duelCamera(pair,aspect,1195,true);
+      const camera=new PerspectiveCamera(frame.fov,aspect,.08,2300);
+      camera.position.set(frame.eyeX,frame.eyeY,frame.eyeZ);
+      camera.lookAt(frame.x,frame.y,frame.z);
+      camera.updateMatrixWorld();
+      assert.ok(frame.eyeX > frame.x + 4 && frame.eyeY < frame.y + (frame.eyeX-frame.x)*.6);
+      for (const horse of pair) for (const y of [0,2.60]) for (const x of [-.5,.5]) for (const z of [-1.8,1.8]) {
+        const p=new Vector3(horse.x+x,y,horse.z+z).project(camera);
+        assert.ok(Math.abs(p.x)<1 && Math.abs(p.y)<1, JSON.stringify({aspect,spread,gap,p}));
+      }
+    }
+});
+
+test("a near-lane horse cannot appear ahead of a leader on the far rail in a directed photo", () => {
+  for (const aspect of [0.86,1.13,1.9,3]) for (const spread of [2,6,9,15]) {
+    for (const gap of [-0.72,-.02,0,.02,.72]) {
+      // The local origin is midway between noses, not between the mounts.
+      const pair = [{x:-8, z:gap/2-1.47}, {x:-8+spread, z:-gap/2-1.25}]
+        .map(p=>({...p,lean:0,angle:0}));
+      const f=duelCamera(pair,aspect,1198,true);
+      const camera=new PerspectiveCamera(f.fov,aspect,.08,2300);
+      camera.position.set(f.eyeX,f.eyeY,f.eyeZ);
+      camera.lookAt(f.x,f.y,f.z);
+      camera.updateMatrixWorld();
+      camera.projectionMatrix.elements[8] += (f.shift ?? 0) * camera.projectionMatrix.elements[0];
+      const near=new Vector3(pair[1].x,1.5,-gap/2).project(camera);
+      const far=new Vector3(pair[0].x,1.25,gap/2).project(camera);
+      assert.ok(gap === 0 ? Math.abs(near.x-far.x)<1e-8 : (near.x-far.x)*gap > 0);
+      for (const runner of pair) for (const height of [0,2.65]) for (const z of [-2.05,1.75]) {
+        const p=new Vector3(runner.x,height,runner.z+z).project(camera);
+        assert.ok(Math.abs(p.x)<1 && Math.abs(p.y)<1, JSON.stringify({p,aspect,spread,gap}));
+      }
+    }
   }
 });

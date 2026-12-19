@@ -20,3 +20,9 @@
 - `round1/scenes/` 對照 C 同名圖片，`round1/matched.json` 核對 32 組時間、走位、焦點、視窗及鏡頭。
 - `round1/before-orientation.log`、`direction.log`、`radar-test.json` 及原版與更新版各自嘅 `radar-390.jpg`、`radar-880.jpg`。刻意令 WebGL 建立失敗，單獨記錄預期警告。
 - `baseline/investigate-cpu.json` 用獨立 CPU 錄製定位首個廣角長任務，唔列入幀率比較。
+
+## Round 2　衝線
+
+- `baseline/finish.mp4` 對照 `round2/final/finish.mp4`，同一局、04、導播。註明兩邊鏡頭係今輪要改嘅變量。原版 `scenes` 同名 wire 截圖對照 `round2/final/scenes`，另附 photo-in、photo、photo-out 三個過線時刻。
+- `round2/before.log`、`near-red.log`、`verified/lens.log`、`fields.json` 同 `final/{unit,dual}.log`。初次 smoke、WebKit 及雙 3D 分開。最終柱位修正後已重測雙 3D，整合版再覆蓋全部模式。
+- `round2/pilot`、`high`、`outside` 及 `obstruction` 只作機位取捨同已修正問題嘅實拍證據，唔係最終版本。

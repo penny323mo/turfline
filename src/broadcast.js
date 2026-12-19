@@ -18,7 +18,7 @@ export function readView(season = false) {
     if (Number.isInteger(view?.horse) && horses[view.horse] && liveCameras.some((c) => c.id === view.cam))
       return view;
   } catch { /* Storage can be unavailable in private or sandboxed tabs. */ }
-  return { horse: 0, cam: "track" };
+  return { horse: 0, cam: "auto" };
 }
 
 export function saveView(horse, cam, ticket, season = false) {
@@ -75,7 +75,28 @@ export function chaseRival(order, rank) {
 // keeps the same two silks in view even when replaying or seeking backwards.
 const battles = new WeakMap();
 export function straightBattle(race, frame, runner) {
-  if (frame.remaining > 320 || frame.ds.every(d => d >= LENGTH)) return;
+  if (frame.remaining > 320) return;
+  // After the last scheduled cut, a new runner-up can emerge from behind
+  // the featured pairing. Use only the live order, including on replay seeks.
+  // Exchanging first and second keeps exactly the same two horses in frame.
+  if (frame.remaining <= 80) {
+    const [first, second, third] = frame.order;
+    // In a three-way photo, don't insert a one-frame shot of the horse
+    // just being passed before the challenger gets into second.
+    const contestingSecond = runner === third && frame.ds[second] - frame.ds[third] <= 0.5 &&
+      frame.ds[first] - frame.ds[third] <= 4 && frame.remaining > 0;
+    if (runner === first || runner === second || contestingSecond) {
+      const rival = runner === first ? second : first;
+      if (frame.ds[second] >= LENGTH) {
+        // Let the pair run through the post. No cut to a reversed tracking
+        // angle on the very frame both noses clear the line.
+        if (frame.t - race.plan[second].finish >= 0.9) return;
+        const gap = LENGTH - distance(race.plan[second], race.plan[first].finish);
+        return { rival, tight: gap <= 6 };
+      }
+      return { rival, tight: Math.abs(frame.ds[runner] - frame.ds[rival]) <= 6 };
+    }
+  }
   const mark = Math.max(80, 320 - 60 * Math.floor((320 - frame.remaining) / 60));
   if (!battles.has(race.plan)) battles.set(race.plan, new Map());
   const cuts = battles.get(race.plan);
@@ -160,11 +181,35 @@ export function fieldCamera(runners, aspect, tight = false) {
 
 // Lower the lens along the straight. Keep enough elevation to distinguish
 // adjacent lanes, but don't spend half the frame on turf for a wide pair.
-export function duelCamera(runners, aspect, distance) {
+export function duelCamera(runners, aspect, distance, directed = false) {
   const frame = fieldCamera(runners, aspect, true);
   const [a, b] = runners;
   const spread = Math.abs(a.x - b.x), gap = Math.abs(a.z - b.z);
   const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x*x*(3-2*x);
+  if (directed && aspect >= 0.8) {
+    // In a near-square window a down-track shot shows backs instead of
+    // noses. A long side lens keeps the far horse large. Raise the camera
+    // between adjacent lanes so the second jockey stays visible.
+    // Use the grandstand side throughout the shot. The field usually
+    // hugs the inside rail, so its posts stay behind the horses.
+    const hoofGap = Math.max(0.5, RAIL_OFFSET - Math.max(a.x, b.x) - 0.4);
+    const pitch = Math.max(0.17 + 0.25 * ease((8 - spread) / 6), 1.12 / Math.hypot(hoofGap, 1.12));
+    const side = Math.sqrt(1 - pitch * pitch);
+    const fov = 14, tangent = Math.tan(fov * Math.PI / 360);
+    const dx = spread / 2 + 0.64, dy = 1.38;
+    const width = 2.04 + gap / 2;
+    const height = side * dy + pitch * dx;
+    const nearest = side * dx + pitch * dy;
+    const radius = nearest + Math.max(width / (aspect * 0.86), height / 0.84) / tangent;
+    // The straight's local Z origin bisects the two noses. Put the lens
+    // on that plane and shift the sensor to frame the bodies. Otherwise
+    // perspective can show the nearer horse winning a race it lost.
+    const x = (a.x + b.x) / 2, y = 1.10;
+    const centre = (a.z + b.z) / 2;
+    const z = centre * (1 - ease((distance - LENGTH + 275) / 75));
+    return { x, y, z, fov, eyeX: x + side * radius, eyeY: y + pitch * radius,
+      eyeZ: z, shift: (z - centre) / radius, fogDensity: Math.min(0.0085, 0.29 / radius) };
+  }
   const drive = ease((distance - LENGTH + 220) / 135) * ease((aspect - 1.18) / .38)
     * ease((9 - gap) / 5);
   if (!drive) return frame;
