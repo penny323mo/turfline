@@ -71,7 +71,8 @@ export async function startStage(canvas, state, refresh) {
       const land = createLandscape(onRaceCourse, software, paddock, onRaceCourse ? oval : undefined);
       land.group.scale.x = -1;
       landscapes.set(oval, land.ready.then(() => {
-        // Keep the finish camera housing clear of the finish judgement view.
+        // Only the near-side housing gets its own layer. The stripe, far
+        // winning post and both rails must remain in every broadcast shot.
         land.group.getObjectByName("finish-mirror").layers.set(housingLayer);
         return { land, cull: software ? land.prepareVisibility() : null };
       }));
@@ -473,7 +474,9 @@ export async function startStage(canvas, state, refresh) {
     camera.lookAt(aim);
     const speed = !race || state.staticPose || state.studyMode ? 0 : race.speeds[state.selected];
     scenery.land.setLens(axis.heading, following ? speed : 0);
-    if (shot === "line" || freeze) camera.layers.disable(housingLayer);
+    // The travelling side camera crosses the housing just after the first
+    // nose reaches the stripe. Exclude it for the whole duel, including seeks.
+    if (shot === "line" || shot === "duel") camera.layers.disable(housingLayer);
     else camera.layers.enable(housingLayer);
     let near = 0.08;
     // The long lens can sit beyond the near bank of trees. Keep the complete
