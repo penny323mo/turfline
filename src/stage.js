@@ -352,13 +352,13 @@ export async function startStage(canvas, state, refresh) {
     focus.copy(runnerPositions[state.selected]).applyMatrix4(inverseFrame);
     const clean = canvasBox.classList.contains("cinema");
     let unobstructed = crossing || state.studyMode || clean ? null : clearFrame;
-    const openingOverlay = state.openingReplay && canvasBox.contains(replayDeck);
-    if ((shot === "duel" || openingOverlay) && !clean && !unobstructed && canvasBox.contains(orderStrip)) {
+    const fieldOverlay = state.fieldReplay && !crossing && canvasBox.contains(replayDeck);
+    if ((shot === "duel" || fieldOverlay) && !clean && !unobstructed && canvasBox.contains(orderStrip)) {
       const { top: origin, width, height } = canvasBox.getBoundingClientRect();
       const headerBottom = width < height && canvasBox.contains(predictionPanel) && !predictionPanel.hidden
         ? predictionPanel.getBoundingClientRect().bottom : orderStrip.getBoundingClientRect().bottom;
       const top = headerBottom - origin + 12;
-      const controls = openingOverlay ? canvasBox.querySelector(".fs-tools") : lowerThird;
+      const controls = fieldOverlay ? canvasBox.querySelector(".fs-tools") : lowerThird;
       const bottom = controls.getBoundingClientRect().top - origin - 8;
       if (bottom > top) unobstructed = { width, height, top, bottom };
     }
@@ -486,7 +486,7 @@ export async function startStage(canvas, state, refresh) {
       fov = 11.8;
     }
     if (race && !judging && !venue && z - start < 18) {
-      const gate = state.openingReplay && shot === "track" ? gateLens(camera.aspect, true)
+      const gate = state.fieldReplay && shot === "track" ? gateLens(camera.aspect, true)
         : startingLens(shot, camera.aspect, focus.x, framed[rival]?.x);
       if (gate) {
         const hold = shot === "track" ? .8 : 3.2;

@@ -3,7 +3,18 @@
 #stage:has(#race-call:not([hidden])) :is(.feed-meta,.race-bug),
 #stage:has(#wire-story:not([hidden])) :is(.lower-third,.broadcast-mark),
 #stage.on-air-photo #cam-label, #stage.cinema :is(#race-call,#wire-story) { display:none; }
-#stage[data-phase="running"] .fallback-note { display:none; }
+/* The fallback reason is available on the map and between races. It must
+   never cover the runner controls or steal taps from the course. */
+#stage:is([data-phase="running"],[data-phase="replay"]) .fallback-note { display:none; }
+#stage .fallback-note { pointer-events:none; }
+@container telecast (height < 230px) {
+  #race-app #stage[data-shot="radar"][data-phase="replay"]:not(:fullscreen,.expanded) .feed-id,
+  #race-app #stage[data-shot="radar"][data-phase="replay"]:not(:fullscreen,.expanded) #bug-rank { display:none; }
+  #race-app #stage[data-shot="radar"][data-phase="replay"]:not(:fullscreen,.expanded) #race-bug {
+    top:11px;
+    left:calc(84px + var(--left));
+  }
+}
 
 #race-call {
   position:absolute; top:9px; left:calc(14px + var(--left)); z-index:2;

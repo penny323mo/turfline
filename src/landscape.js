@@ -4,8 +4,8 @@ import { courseVisibility } from './course-visibility.js';
 import { addCourseDetail, floodlights, railFinish, turfShader } from './course-detail.js';
 import { addSpectators } from "./spectators.js";
 import { laneX } from './data.js';
-import { bayOval, coursePoint, raceOval, RAIL_OFFSET, studioOval } from './course.js';
-import { GATE_OPEN_SECONDS, LENGTH } from './race.js';
+import { bayOval, coursePoint, LENGTH, raceOval, RAIL_OFFSET, studioOval } from './course.js';
+import { closedWing, gateAngle, gateEdge, stallUnit } from './starting-gate.js';
 
 const CHUNK = 120;
 const TAU = Math.PI * 2;
@@ -419,7 +419,7 @@ function startingFrame(count) {
   const frame = batch(), tyre = new THREE.CylinderGeometry(1, 1, 1, 16);
   const steel = '#879991', deep = '#314c46', paint = '#24604f', pad = '#184536';
   const ivory = '#e0debc', gold = '#d8a338', rubber = '#252f2c';
-  const edge = RAIL_OFFSET - 0.14, pitch = laneX(1) - laneX(0);
+  const edge = gateEdge;
   const beam = (x, y, z, w, h, d, tone, angle = 0) => frame.box(x, y, z, w, h, d, tone, 0, 0, angle);
   // The front gantry ties the numbered unit and both wings together.
   for (const y of [2.51, 2.96]) beam(0, y, 0.12, edge*2, 0.10, 0.15, deep);
@@ -433,10 +433,10 @@ function startingFrame(count) {
     beam(x, 2.46, 0.26, 1.2, 0.036, 0.05, gold);
   }
   for (const side of [-1, 1]) {
-    const inner = -laneX(side === -1 ? count-1 : 0) + side*pitch/2;
-    const span = edge - Math.abs(inner), bays = Math.round(span/pitch), width = span/bays;
+    const { inner: offset, span, bays, width } = closedWing(-side, count);
+    const inner = -offset;
     const mid = inner + side*span/2;
-    for (const z of [0.08, -3.25]) {
+    for (const z of [0.08, stallUnit.rear]) {
       beam(mid, 0.17, z, span, 0.18, 0.2, deep);
       beam(mid, 2.43, z, span, 0.13, 0.13, steel);
     }
@@ -472,7 +472,7 @@ function startingFrame(count) {
 
 export function attachStartingStalls(group, scene) {
   const fixed = batch(), stalls = new THREE.Group();
-  const width = 0.92, hingeZ = 1.44;
+  const { pitch: width, hingeZ } = stallUnit;
   const bays = Array.from({ length: 6 }, (_, index) => ({
     x: -2.32 + index * width, halves: [batch(), batch()],
   }));
@@ -496,7 +496,7 @@ export function attachStartingStalls(group, scene) {
   const hinges = [], signs = [];
   bays.forEach((bay, index) => {
     for (const [half, data] of bay.halves.entries()) {
-      const side = half === 0 ? -1 : 1, x = bay.x + side * 0.40;
+      const side = half === 0 ? -1 : 1, x = bay.x + side * stallUnit.hinge;
       // Keep the yellow safety edge, with two distinct cushioned pads and
       // a centre seam on the closed doors. Stay inside the steel hinge depth.
       const padX = bay.x + side * 0.194;
@@ -533,9 +533,9 @@ export function attachStartingStalls(group, scene) {
     stalls.add(badge);
   });
   // Align each two-metre lane and lower the loaded floor to turf height.
-  stalls.scale.set(2 / width, 1.12, 1.16);
+  stalls.scale.set(stallUnit.scaleX, 1.12, stallUnit.scaleZ);
   stalls.position.set(-laneX(bays.length - 1) - bays[0].x * stalls.scale.x,
-    -0.26 * stalls.scale.y, 0.24 - hingeZ * stalls.scale.z);
+    -0.26 * stalls.scale.y, stallUnit.front - hingeZ * stalls.scale.z);
   group.add(stalls, startingFrame(bays.length));
   let last = -1, highlighted;
   return (raceSeconds, focus) => {
@@ -544,10 +544,9 @@ export function attachStartingStalls(group, scene) {
       signs[focus]?.(true);
       highlighted = focus;
     }
-    const progress = THREE.MathUtils.clamp(raceSeconds / GATE_OPEN_SECONDS, 0, 1);
-    if (progress === last) return;
-    last = progress;
-    const angle = Math.PI / 2 * (1 - (1 - progress) ** 3);
+    const angle = gateAngle(raceSeconds);
+    if (angle === last) return;
+    last = angle;
     for (const { leaf, side } of hinges) leaf.rotation.y = side * angle;
   };
 }

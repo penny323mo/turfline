@@ -119,3 +119,16 @@
 - R12 本機量度　`round12/run/{compare,after-line}.{md,json}` 同 `round12/run/{original,candidate}/run-*.json`。第三場擷取回調低位及刻意定格無刪除。
 
 - 全場重播聲音覆測　`round12/sound/full/{mix-chrome.json,mix-webkit.json,full.mp4}`，`round12/r12-full-sound.log`。以 −3 秒自然開播，至首次開閘約 6 秒，之後保留手動跨過 0 秒、暫停、慢放、原速、靜音、退出。
+
+- R13 改前　`round13/PLAN.md`、`round13/before/map-start-{chrome,webkit}.json`，同層各 50 張實際 2D 遊戲畫面。例子 `webkit-compact-valley-1200-fallback-replay--500.jpg` 同 `chrome-small-valley-1200-live-900.jpg`。
+
+- R12 發佈　`release/r12/{receipt,bytes}.json`、`source-1cd5063.tar.gz`、`retry-503/`、`{live,live-wk}/gates.json`、`study/venue-*.json`、`card/card-*.json`、`opening/launch-*.json` 同 `{sound,full}/mix-*.json`。
+- R13 檔位同過渡　`round13/{before,panel-before,controls,panel-controls}/map-start-*.json`，每組附原圖。第一輪後備提示、觸控失敗見 `panel-before/`、`verified/chrome-phone-valley-1200-live-issue.jpg` 同當次 JSON。中途 `bootstrap/` 係兩個測試早於預覽伺服器開始聆聽，重新確認服務再跑。
+- 連續時鐘　`round13/{motion-before,motion-before-duo,motion2,motion-final}/motion-*.json`。每 40 ms 嘅六駒馬號位置。另用既有畫面量度嘅遮擋範圍做 72 場 20 種組合補充計算，見 `round13/sweep/sweep.json`。後者並非瀏覽器渲染或效能證據。
+- 全場重播　`round13/{full-before,full-pilot,full-final,field}/launch-*.json`，保留控制列初稿倒退嘅真實尺寸。片段命中區見 `round13/{selector-before,selector}/selector-*.json`。`selector-escape` 係測試先按 Esc 離開咗重播，再等已收起嘅選單，另用直接切換焦點方式完成驗證。
+- 3D 閘架及原有畫面　`round13/fit-final/gate-fit.json`、`round13/{venues,venues-wk}/{gates,choice}.json`、`round13/scene-pairs.json` 同 `round13/scenes/index.json`。
+
+- R13 對照總表　`round13/paired.{md,json}`。原生方向鍵測試 `round13/keys/keys.json`。Page Up 同 Page Down 改前 `round13/paging-red/paging.json`，改後 `round13/paging/paging.json`。完整開閘片段矩陣 `round13/launch/launch-*.json`。十款加大模式 `round13/foldable/map-start-*.json`。
+- 可重測工具　證據目錄 `tools/qa-{gate-radar,gate-motion,gate-sweep,full-view,launch,replay-keys,keyboard-scope,selector-paging}.mjs` 及 `tools/qa-results-13.py`。一般自動測試中新增檔位、門扇、2D 標記、片段選單命中區、鍵盤換片段、全場重播同壓線切換檢查。
+
+- R13 正式測試　`round13/r13-tests.log`、`round13/release-tests/`、`round13/r13-paging.log`。實際無 WebGL 後備會出現預期嘅 WebGL 建立失敗訊息，同頁要繼續完成實際遊戲及結算。

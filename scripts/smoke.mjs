@@ -617,6 +617,18 @@ try {
   assert(await page.locator("#stage #replay-exit").isVisible());
   await page.locator("#replay-scope").selectOption("opening");
   await waitText(page, "#phase", "開閘慢鏡");
+  assert(await page.locator("#replay-scope").evaluate(select => {
+    const { left, right, top, bottom, height } = select.getBoundingClientRect();
+    const time = document.getElementById("replay-time").getBoundingClientRect();
+    const points = [[left + 6, top + 6], [right - 6, top + 6], [left + 6, bottom - 6],
+      [right - 6, bottom - 6], [time.x + time.width / 2, time.y + time.height / 2]];
+    return height >= 44 && points.every(([x, y]) => document.elementFromPoint(x, y) === select);
+  }));
+  const scopePicker = page.locator("#replay-scope");
+  await scopePicker.press("PageDown");
+  await waitText(page, "#phase", "全場重播");
+  await scopePicker.press("PageUp");
+  await waitText(page, "#phase", "開閘慢鏡");
   await page.locator("#replay-gate").click();
   assert.equal(Number(await page.locator("#replay-scrub").inputValue()), 0.28);
   assert(await page.locator("#replay-line").isHidden());
@@ -638,10 +650,18 @@ try {
   await page.locator("#hoof-mark").waitFor({ state: "visible" });
   await page.locator("#replay-scope").selectOption("full");
   await waitText(page, "#phase", "全場重播");
+  const fieldDeck = page.locator("#replay-deck.field-playback");
+  assert(await fieldDeck.isVisible());
+  assert(await page.locator("#replay-line").isVisible());
+  await page.locator("#replay-line").click();
+  await page.locator("#crossing-rank").waitFor({ state: "visible" });
+  assert(await fieldDeck.isHidden());
   assert.equal(await page.locator("#replay-scrub").getAttribute("min"), "-3");
   await page.locator("#replay-scrub").focus();
   await page.keyboard.press("Home");
   await waitText(page, "#replay-time", "−0:03.00");
+  assert(await fieldDeck.isVisible());
+  assert(await page.locator("#replay-line").isVisible());
   await waitText(page, "#countdown", "3");
   await page.locator("#replay-scope").selectOption("pullup");
   await waitText(page, "#phase", "過線收步");

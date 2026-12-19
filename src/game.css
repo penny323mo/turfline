@@ -1676,9 +1676,30 @@
   border-top: 1px solid #495a41;
   color: #edf2e6;
 }
-.replay-clock { display: grid; gap: 1px; }
-.replay-clock select { color: #f0d197; background: #283229; border: 1px solid #56624d; border-radius: 4px; padding: 4px; font: inherit; font-size: 12px; }
-.replay-clock output { font: 600 15px var(--display); font-variant-numeric: tabular-nums; }
+/* The clock shares the native selector's hit area. WebKit otherwise
+   renders a 20px control even with an explicit min-height. */
+.replay-clock {
+  position:relative;
+  display:grid;
+  align-items:center;
+  width:78px;
+}
+.replay-clock select {
+  appearance:none; -webkit-appearance:none;
+  width:100%; min-width:0; height:44px;
+  padding:0 16px 18px 6px;
+  font:inherit; font-size:12px; line-height:18px; text-align:left;
+  color:#f0d197; background:#283229; border:1px solid #56624d; border-radius:4px;
+}
+.replay-clock::after {
+  content:""; position:absolute; left:61px; top:8px;
+  width:6px; height:6px; border:solid #f0d197; border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg); pointer-events:none;
+}
+.replay-clock output {
+  position:absolute; inset:auto 0 3px; pointer-events:none;
+  font:600 15px/17px var(--display); font-variant-numeric:tabular-nums; text-align:center;
+}
 #replay-pick-note {
   grid-column: 1 / -1;
   color: #e0eadb;
@@ -1693,27 +1714,38 @@
 }
 .replay-keys button:hover, #fs-replay:hover { background: #394735; }
 #replay-gate { color: #ffda92; border-color: #af925f; min-height: 44px; }
-.stage:has(> .opening-playback:not([hidden])) :is(.lower-third, #course-inset) { display: none; }
+.stage:has(> .field-playback:not([hidden])) .lower-third,
+.stage:has(> .opening-playback:not([hidden])) #course-inset { display: none; }
+.stage:has(> .field-playback:not([hidden])) #course-inset { bottom:calc(var(--replay-height, 105px) + 66px); }
 @media (max-width:380px) {
-  .stage:is(:fullscreen,.expanded):has(> .opening-playback) .race-bug { top:52px; }
-  .stage:is(:fullscreen,.expanded):has(> .opening-playback) .order-strip { top:81px; }
-  .opening-playback .replay-clock {
-    grid-column:1 / -1;
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-  }
-  .opening-playback .replay-clock select { min-height:40px; }
-  .opening-playback .replay-timeline { grid-column:1 / -1; }
+  .stage:is(:fullscreen,.expanded):has(> .field-playback) .race-bug { top:52px; }
+  .stage:is(:fullscreen,.expanded):has(> .field-playback) .order-strip { top:81px; }
+  .field-playback .replay-clock { grid-column:1 / -1; width:100%; }
+  .field-playback .replay-clock select { padding-block:0; }
+  .field-playback .replay-clock::after { top:16px; }
+  .field-playback .replay-clock output { inset:auto 9px auto auto; }
+  .field-playback .replay-timeline { grid-column:1 / -1; }
 }
 @media (min-width:560px) and (max-height:520px) and (orientation:landscape) {
-  .stage .replay-deck.opening-playback {
+  .stage .replay-deck.field-playback {
     grid-template-columns: auto minmax(60px, 1fr) auto;
     gap:4px;
     padding:4px max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
   }
-  .stage .opening-playback .replay-keys { grid-column:auto; gap:3px; }
-  .stage .opening-playback .replay-keys :is(button,select) { padding-inline:4px; min-height:44px; min-width:44px; }
+  .stage .field-playback .replay-keys { grid-column:auto; gap:3px; }
+  .stage .field-playback .replay-keys :is(button,select) { padding-inline:4px; min-height:44px; min-width:44px; }
+  /* Full race seeks need every pixel. Only the separate 20 m clip can
+     afford to share a row with the time and playback keys. */
+  .stage .replay-deck.field-playback:not(.opening-playback) {
+    grid-template-columns: auto 1fr;
+    row-gap:0;
+  }
+  .stage .field-playback:not(.opening-playback) .replay-timeline { grid-area:1 / 1 / 2 / -1; }
+  .stage .field-playback:not(.opening-playback) .replay-clock { width:148px; }
+  .stage .field-playback:not(.opening-playback) .replay-clock select { padding-block:0; }
+  .stage .field-playback:not(.opening-playback) .replay-clock::after { top:16px; }
+  .stage .field-playback:not(.opening-playback) .replay-clock output { inset:auto 9px auto auto; }
+  .stage .field-playback:not(.opening-playback) .replay-keys { justify-content:flex-end; }
 }
 .stage:fullscreen .replay-deck, .stage.expanded .replay-deck {
   position: absolute; z-index: 3; inset: auto 0 0; background: #131b16f5;

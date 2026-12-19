@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { raceOval, bayOval, courseStart, coursePoint, LENGTH } from "../src/course.js";
-import { courseInsetView, mapView, paradeMapPoint } from "../src/radar.js";
+import { raceOval, bayOval, courseStart, coursePoint, LENGTH, RAIL_OFFSET } from "../src/course.js";
+import { courseInsetView, mapView, paradeMapPoint, startingLabels } from "../src/radar.js";
+import { closedWing, gateAngle, gateEdge, stallPitch, stallUnit } from "../src/starting-gate.js";
+import { laneX } from "../src/data.js";
 import { paradePoint, ringCentre, ringRadius } from "../src/parade.js";
 
 // In a CSS canvas (+y down), a clockwise turn has positive signed area.
@@ -46,4 +48,49 @@ test("the walking ring keeps its own handedness in the radar", () => {
   assert.equal(Math.sign(turn(...map)),Math.sign(turn(...world)));
   for (const {x,y} of map) assert.ok(Math.abs(Math.hypot(x-250,y-130)-90)<1e-7);
   assert.equal(points[0].z,ringCentre.z+ringRadius);
+});
+
+test("the map and the 3D stalls share the two-metre lanes and both closed rail wings", () => {
+  assert.equal(stallPitch, 2);
+  for (const side of [-1, 1]) {
+    const { inner, bays, span, width } = closedWing(side, 6);
+    assert.equal(inner, side < 0 ? -7 : 5);
+    assert.equal(bays, side < 0 ? 2 : 3);
+    assert.ok(width > 0 && Math.abs(width * bays - span) < 1e-8);
+    assert.ok(Math.abs(inner + side * span - side * gateEdge) < 1e-8);
+    assert.ok(Math.abs(RAIL_OFFSET - gateEdge - .14) < 1e-8);
+  }
+  assert.equal(gateAngle(-.5), 0);
+  assert.equal(gateAngle(0), 0);
+  assert.equal(gateAngle(.14), Math.PI * 7 / 16);
+  assert.equal(gateAngle(.28), Math.PI / 2);
+  assert.equal(gateAngle(45), Math.PI / 2);
+  assert.ok(stallUnit.hinge * stallUnit.scaleX < stallPitch / 2);
+  assert.equal(stallUnit.pitch * stallUnit.scaleX, stallPitch);
+});
+
+test("gate bibs keep the original inside-out order and six separate touch centres through the first 22m", () => {
+  for (const oval of [raceOval, bayOval]) for (const metres of [1000, 1200, 1400]) {
+    const plan = Array.from({length:6}, () => ({ metres, venue: oval.id }));
+    const start = courseStart(plan[0]);
+    for (const [w,h,top,bottom] of [[594,368,78,261],[568,320,78,213],[390,844,112,672],[320,568,127,363],[952,586,70,431],[382,210,52,151]]) {
+      const portrait = h > w;
+      const axis = portrait ? "x" : "y";
+      for (const distance of [0,.24,1,4,9,14,20,22]) {
+        const ds = plan.map((_,i) => start + distance * (1 - i * .041));
+        const r = Math.max(9, Math.min(14, Math.min(w,h)*.038));
+        const view = mapView(ds,w,h,top+r+4,bottom-r-4,oval);
+        const dots = ds.map((d,i) => view.project(coursePoint(d,laneX(i),oval)));
+        const before = structuredClone(dots);
+        const marks = startingLabels(dots,r,w,h,top+r+4,bottom-r-4,distance);
+        assert.deepEqual(dots,before);
+        assert.equal(marks.length,6);
+        for (const [i,p] of marks.entries()) {
+          assert.ok(p.x>=r && p.x<=w-r && p.y>=top+r && p.y<=bottom-r);
+          if (i) assert.ok(marks[i-1][axis]>p[axis], `${w}x${h} +${distance}m, bib ${i+1}`);
+          for (const q of marks.slice(0,i)) assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>=2*r+2-1e-6);
+        }
+      }
+    }
+  }
 });

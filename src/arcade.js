@@ -268,6 +268,7 @@ const cameraState = {
   },
   get studyMode() { return replay?.scope === "stride"; },
   get openingReplay() { return replay?.scope === "opening"; },
+  get fieldReplay() { return this.openingReplay || replay?.scope === "full"; },
   get battleFreeze() {
     if (liveTV.photo && !replay) return true;
     const battle = replay?.battle;
@@ -399,7 +400,7 @@ new ResizeObserver(() => {
   const deck = $("replay-deck");
   if (!deck.hidden) {
     $("stage").style.setProperty("--replay-height",deck.offsetHeight + "px");
-    if (cameraState.studyMode || cameraState.openingReplay) stage?.cut();
+    if (cameraState.studyMode || cameraState.fieldReplay) stage?.cut();
   }
 }).observe($("replay-deck"));
 document.querySelectorAll("[data-icon]").forEach((el) => {
@@ -1427,6 +1428,7 @@ function showReplayControls() {
   line.hidden = line.disabled = !replay || cameraState.openingReplay;
   $("replay-gate").hidden = !cameraState.openingReplay;
   $("replay-deck").classList.toggle("opening-playback", cameraState.openingReplay);
+  $("replay-deck").classList.toggle("field-playback", cameraState.fieldReplay && !cameraState.finishReview);
 }
 function atOpenGate(t) {
   return !replay.playing && Math.abs(t - GATE_OPEN_SECONDS) < 0.000001;
@@ -1444,6 +1446,7 @@ function renderReplayClock(t) {
     : t < 0 ? "−" + time(-t) : time(t);
   $("replay-scrub").setAttribute("aria-valuetext", labelTime);
   $("replay-time").textContent = labelTime;
+  $("replay-deck").classList.toggle("field-playback", cameraState.fieldReplay && !crossing);
   $("crossing-rank").hidden = !crossing;
   $("replay-line").hidden = !!crossing || !!replay.battle || replay.scope === "stride" || replay.scope === "moment" || replay.to < replay.winnerTime;
   if (crossing) $("crossing-rank").value = String(cameraState.selected);
@@ -1546,6 +1549,16 @@ function beginReplay(scope = "finish", momentIndex = 0, broadcastPair) {
   $("replay-play").focus({ preventScroll: true });
 }
 $("replay-scope").onchange = e => playScope(e.target.value);
+$("replay-scope").onkeydown = e => {
+  if (!replay || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const step = e.key === "PageDown" ? 1 : e.key === "PageUp" ? -1 : 0;
+  if (!step) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  const available = Array.from(e.currentTarget.options).filter(o => !o.hidden && !o.disabled);
+  const current = available.findIndex(o => o.selected);
+  if (current >= 0 && available[current + step]) playScope(available[current + step].value);
+};
 function leaveReplay() {
   replay = null;
   $("subject-label").removeAttribute("aria-live");
@@ -1854,7 +1867,7 @@ $("history-button").onclick = () =>
   );
 function drawRadar(s = snapshotIfRunning()) {
   if (!mapCanvas.hidden) paintMap(game.race.plan, s?.ds, cameraState.selected,
-    cameraState.parade ? cameraState.paradeTime : null, cameraState.ticketPartner);
+    cameraState.parade ? cameraState.paradeTime : null, cameraState.ticketPartner, s?.t);
 }
 function snapshotIfRunning() {
   return replay ? snapshotAt(game.race, replay.position()) : game.race.plan ? snapshot(game.race) : null;
@@ -1867,6 +1880,8 @@ function enableMap(err) {
   $("race-canvas").hidden = true;
   const note = document.createElement("span");
   note.className = "fallback-note";
+  note.id = "map-unavailable";
+  mapCanvas.setAttribute("aria-describedby", note.id);
   note.textContent = "2D 走位圖 · 3D 未能載入，可重新整理再試";
   $("stage").append(note);
   $("stage").dataset.render = "2d";
