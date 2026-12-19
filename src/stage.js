@@ -470,6 +470,7 @@ export async function startStage(canvas, state, refresh) {
       fov = 11.8;
     }
     const wet = !!state.wet, light = state.light ?? "day";
+    for (const actor of actors) actor.setWet?.(wet);
     const sunOffset = lighting(light, wet, oval);
     if (wet && !judging) fogDensity *= 1.48;
     scene.fog.density = fogDensity;

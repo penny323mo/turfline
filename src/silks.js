@@ -53,8 +53,10 @@ export function silkMaterial(spec) {
     const elbow = y >= 120;
     const gather = elbow ? 1 - ramp(Math.abs(t - .55), .04, .24) : 1 - ramp(t, .17, .59);
     const fold = Math.sin(53*t + 3*Math.sin(tau*u) - 4*Math.cos(tau*u));
-    const crease = 1 + gather * (.065*fold - .12*Math.max(0, -.5 - fold));
-    const tone = seam < 0.003 ? 0.64 : seam < 0.006 ? 1.13 : crease;
+    const crease = 1 + gather * (.10*fold - .20*Math.max(0, -.5 - fold));
+    const cuff = elbow ? Math.abs(t-.815) : Math.abs(t-.893);
+    const stitch = cuff < .005 ? .66 : cuff < .014 ? 1.06 : 1;
+    const tone = (seam < 0.003 ? 0.64 : seam < 0.006 ? 1.13 : crease) * stitch;
     const i = (y*w+x)*4;
     pixels[i] = (c>>16)*tone + thread;
     pixels[i+1] = (c>>8&255)*tone + thread;
@@ -100,7 +102,10 @@ export function tailor(stations, kind) {
       const p = centre.clone().addScaledVector(across,width*x).addScaledVector(depth,height*y).addScaledVector(radial,fold);
       points.push(p.x,p.y,p.z);
       uv.push(u, ((sleeve ? 120 : 0)+1+t*118)/256);
-      const shade = (0.88 + 0.11*y + 13*fold) * (leg ? 1 - 0.21*ramp(t,0.53,0.77) : 1);
+      const tube = .91 + .115*y + 18*fold;
+      const inseam = leg ? .74+.26*ramp(Math.abs(y+.383),.008,.082) : 1;
+      const cuff = leg ? 1 - .20*ramp(t,.51,.8) - .19*ramp(t,.83,.97) : 1;
+      const shade = tube * cuff * inseam;
       colors.push(shade,shade,shade);
       if (!leg) {
         const free = ease*(sleeve ? 0.003 : 0.008*ramp(y,-0.65,0.6));

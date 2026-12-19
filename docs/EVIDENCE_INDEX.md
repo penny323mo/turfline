@@ -78,3 +78,7 @@
 
 - `round7/{legs,terrace}/grandstand.mp4` 係 04 號雙駒跟拍，`terrace.mp4` 係自動導播同直播判決。兩組都用原速 1× 開聲播放至正式名次後，錄影幀距各自有少量偏差。固定時間嘅判決見 `before/views/duo-day-decision.jpg` 同 `lensnative/views/duo-day-decision.jpg`。
 - `round7/{nativetest,nativetest-wk}/proof/index.json` 有兩引擎橫直屏實際畫布、馬鼻附近 14×14、柱身中段同前景逐像素核對。每個寬度都有同一次畫面上 GPU 柔焦前後無損圖及整個遊戲畫面。`lensphoto2/` 係被否決嘅低解像度測試，唔屬交付。`lensnative/proof` 初測曾將直屏柱頂對上 310 px 背景誤計入柱身，後以柱身範圍重測。
+
+### Round 7c
+
+- `round7/{terrace,fitted}/saddle.mp4` 同一個 04 號近鏡，餘 255 米至結算後 6.5 秒，1× 有聲。精準位置用 `before/views/` 與 `fitted/views/` 嘅同名 02／04（bay、saddle），涵蓋日場、黃昏、濕地及夜場。另有 01、03、05、06、雙駒及長焦。`fitted/girth.json` 係馬腹、兩側、靴底共 97 個姿勢嘅採樣，`gearfit.log` 最頭兩行係範圍。測試見 `gear-red.log`、`fitted/gearpass.log`，騎師鏡頭同影片見 `fitted/gearfilm.log`。

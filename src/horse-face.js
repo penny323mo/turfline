@@ -5,9 +5,10 @@ export const faceDetail = `
     if (p.x < .79 || p.y < 1.56) return diffuse;
     vec2 eye = p.xy - vec2(1.066, 1.975);
     float brow = length(vec2(eye.x + .21 * eye.y, eye.y * 1.34));
-    float orbit = 1. - smoothstep(.029, .067, brow);
+    float orbit = 1. - smoothstep(.026, .062, brow);
     float ridge = exp(-16000. * pow(abs(brow - .055), 2.)) * smoothstep(-.004, .024, eye.y);
-    diffuse *= 1. - orbit * .71 + ridge * .36;
+    float margin = exp(-215000. * (brow - .029) * (brow - .029));
+    diffuse *= 1. - orbit * .62 + ridge * .37 - margin * .20;
     // The cheekbone catches light above the hollow leading into the muzzle.
     vec2 cheek = p.xy - vec2(1.048, 1.886);
     float bone = cheek.y + .48 * cheek.x;
@@ -38,22 +39,27 @@ export function fitEyes(eyes) {
     const header = "varying vec2 iris;\n";
     shader.vertexShader = header + shader.vertexShader.replace("#include <begin_vertex>", `
       #include <begin_vertex>
-      iris = vec2(-position.x - 2.418, position.y - 2.228) / .075;
+      iris = vec2(-position.x - 2.422, position.y - 2.241) / .075;
     `);
     shader.fragmentShader = header + shader.fragmentShader
       .replace("#include <color_fragment>", `
         #include <color_fragment>
-        float border = length(iris * vec2(1., 1.32));
-        float pupil = smoothstep(.42, .54, length(iris * vec2(1., 2.24)));
-        diffuseColor.rgb = vec3(.006, .004, .004)
-          + vec3(.19, .081, .033) * pupil * (1. - smoothstep(.56, .91, border));
+        float border = length(iris * vec2(1., 1.24));
+        float pupil = smoothstep(.43,.54,length(iris*vec2(1.,2.16)));
+        float irisBand = pupil*(1.-smoothstep(.64,.92,border));
+        float fleck = .93 + .07*cos(26.*atan(iris.y,iris.x+.0001));
+        diffuseColor.rgb = vec3(.006,.004,.004) + vec3(.074,.029,.01)*irisBand*fleck;
       `)
       .replace("#include <opaque_fragment>", `
-        vec3 ray = reflect(-normalize(vViewPosition), normal);
-        float sky = smoothstep(-.12, .08, ray.y) * (1. - smoothstep(.2, .85, ray.y));
-        float glint = pow(max(0., dot(ray, normalize(vec3(.29,.5,.82)))), 150.);
-        outgoingLight += vec3(.063,.096,.135) * sky + vec3(1.1) * glint;
-        outgoingLight *= (1. - .76 * smoothstep(.54, .87, border));
+        vec3 ray = reflect(-normalize(vViewPosition),normal);
+        // A shaded upper lid leaves a small glint on the convex cornea.
+        // Break up the horizon so the pupil stays visible on a sunny day.
+        float sky = smoothstep(-.04,.64,ray.y) * smoothstep(.0,.68,1.-abs(ray.x));
+        float glint = pow(max(0.,dot(ray,normalize(vec3(.32,.59,.78)))),238.);
+        outgoingLight -= totalSpecular*.63;
+        outgoingLight += vec3(.026,.037,.046)*sky + vec3(.74,.76,.81)*glint;
+        outgoingLight += vec3(.0075,.0035,.0015)*irisBand*fleck;
+        outgoingLight *= (1. - .82*smoothstep(.55,.89,border));
         #include <opaque_fragment>
       `);
   };

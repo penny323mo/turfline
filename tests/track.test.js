@@ -524,6 +524,51 @@ test("the number area clears the moving hindquarters through a complete stride o
   assert.equal(sides.size,2);
 });
 
+test("the girth follows the barrel and both treads stay under the boots", async () => {
+  const bytes = await asset("horse-ayan.glb");
+  await loadAyanHorse("data:model/gltf-binary;base64," + bytes.toString("base64"));
+  const horse = makeAyanHorse(horses[0]), get = name=>horse.group.getObjectByName(name);
+  const gear = get("SaddleFittings"), legs = get("JockeyLegs"), body=get("Object_11");
+  assert.ok(gear);
+  const ray = new Raycaster();
+  function thickness(inner, start, direction) {
+    ray.ray.origin.set(...start).applyMatrix4(gear.matrixWorld);
+    ray.ray.direction.set(...direction).transformDirection(gear.matrixWorld);
+    return ray.intersectObject(inner,false)[0].distance-ray.intersectObject(gear,false)[0].distance;
+  }
+  for (let k=0;k<12;k++) {
+    horse.seekDistance(780+k*strideLength(1)/12,true,1200);
+    horse.group.updateMatrixWorld(true);
+    for (const side of [-1,1]) {
+      const tread=thickness(legs,[side*.314,.81,.039],[0,1,0]);
+      assert.ok(tread>.010 && tread<.022);
+      const flank=thickness(body,[side*.64,1.15,.131],[-side,0,0]);
+      assert.ok(flank>.004 && flank<.024);
+    }
+    const belly=thickness(body,[0,.4,.13],[0,1,0]);
+    assert.ok(belly>.003 && belly<.021);
+  }
+});
+
+test("wet coat exposure follows the current race without staining an independent preview", async () => {
+  const bytes = await asset("horse-ayan.glb");
+  await loadAyanHorse("data:model/gltf-binary;base64," + bytes.toString("base64"));
+  function sample() {
+    const horse = makeAyanHorse(horses[0]);
+    const shader = {uniforms:{},vertexShader:"",fragmentShader:""};
+    horse.group.getObjectByName("Object_11").material.onBeforeCompile(shader);
+    return {horse,damp:shader.uniforms.coatDamp};
+  }
+  const race=sample(), other=sample();
+  assert.equal(race.damp.value,0);
+  race.horse.setWet(true);
+  race.horse.seekDistance(1015,true,1200);
+  assert.equal(race.damp.value,1);
+  assert.equal(other.damp.value,0);
+  race.horse.setWet(false);
+  assert.equal(race.damp.value,0);
+});
+
 test("a rider only glances towards a nearby rival and looks ahead for the line", () => {
   const frame={t: 20*Math.PI/2.26, ds:[700,700.2],remaining:500};
   const pair=[new Vector3(),new Vector3(1.8,0,.2)];

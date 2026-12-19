@@ -63,12 +63,12 @@ export async function loadAyanHorse(url = new URL('models/horse-ayan.glb', docum
   return assetPromise;
 }
 
-function finishCoat(body, coat, number, breath) {
+function finishCoat(body, coat, number, breath, damp) {
   const geometry = body.geometry.clone(), material = body.material.clone();
   const pos = geometry.attributes.position, joints = geometry.attributes.skinIndex, weights = geometry.attributes.skinWeight;
   const base = new THREE.Color(coat), dark = new THREE.Color('#292321'), color = new THREE.Color();
   const shading = new Float32Array(pos.count * 2);
-  const uv = coatSurface(material, geometry, SCALE, REST_GROUND, breath);
+  const uv = coatSurface(material, geometry, SCALE, REST_GROUND, breath, damp);
   const ivory = new THREE.Color('#d7caba');
   const markings = new Float32Array(pos.count);
   const rgb = new Float32Array(pos.count * 3), sourcePoint = new THREE.Vector3();
@@ -135,8 +135,9 @@ export function makeAyanHorse(spec, { software = false } = {}) {
   mixer.update(0);
   horse.updateMatrixWorld(true);
   const body = horse.getObjectByName('Object_11');
-  const breath = { value: 0 };
-  const setCoat = finishCoat(body, spec.coat, spec.number, breath);
+  const breath = { value: 0 }, damp = { value: 0 };
+  const setWet = wet => { damp.value = wet ? 1 : 0; };
+  const setCoat = finishCoat(body, spec.coat, spec.number, breath, damp);
   const bendLegs = fitLegJoints(body,SCALE);
   fitEyes(horse.getObjectByName('Object_19'));
   horse.traverse(object => {
@@ -286,5 +287,5 @@ export function makeAyanHorse(spec, { software = false } = {}) {
   function glance(yaw) {
     rider.head.rotateY(yaw);
   }
-  return { group, setCoat, nosePosition, glance, update, walk, waitAt, restNose, seek, seekDistance, hoofPosition, get noseLead() { return noseLead; } };
+  return { group, setCoat, setWet, nosePosition, glance, update, walk, waitAt, restNose, seek, seekDistance, hoofPosition, get noseLead() { return noseLead; } };
 }

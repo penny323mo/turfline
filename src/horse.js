@@ -1,4 +1,5 @@
 import { tailor, silkMaterial, fitSilks } from './silks.js';
+import { fitGirth, fitIrons } from './racing-tack.js';
 import { fitHelmet } from './jockey-head.js';
 import { skinJockey } from './jockey.js';
 import * as THREE from 'three';
@@ -94,7 +95,7 @@ function saddlecloth({number, color}) {
   const ctx = canvas.getContext('2d');
   const {r,g,b} = new THREE.Color(color);
   const text = 0.2126*r+0.7152*g+0.0722*b > 0.46 ? '#191c28' : '#fff7e6';
-  const positions = [], uvs = [], indices = [];
+  const positions = [], uvs = [], indices = [], colors = [];
   const rows = [
     [0,1.661,0,0], [.21,1.597,.205,.18], [.36,1.536,.291,.24],
     [.49,1.475,.342,.267], [.64,1.406,.364,.28], [.82,1.325,.37,.295], [1,1.245,.374,.307],
@@ -105,6 +106,12 @@ function saddlecloth({number, color}) {
       ctx.fillStyle = paint;
       ctx.fillRect(offset+pad,0,512-pad*2,384-pad);
     }
+    ctx.fillStyle = "#20243382";
+    for (let t=0;t<370;t+=8) {
+      ctx.fillRect(offset+8,t,1,4);
+      ctx.fillRect(offset+503,t,1,4);
+    }
+    for (let a=10;a<500;a+=8) ctx.fillRect(offset+a,375,4,1);
     const centre = offset + (side < 0 ? 144 : 368);
     ctx.fillStyle = text;
     ctx.textAlign = 'center';
@@ -113,27 +120,45 @@ function saddlecloth({number, color}) {
     ctx.fillText(String(number),centre,274);
     ctx.font = '900 17px Arial, sans-serif';
     ctx.fillText('T U R F L I N E',centre,180);
-    for (const [i,[t,y,rear,front]] of rows.entries()) for (let j=0;j<=12;j++) {
-      const u=j/12, v=positions.length/3;
-      const x=THREE.MathUtils.lerp(rear,front,THREE.MathUtils.smoothstep(u,.2,.86));
-      const z=THREE.MathUtils.lerp(-.57+.08*t*t,.225-.019*t,u);
-      positions.push(side*x,y+.025*(1-t)*(1-u),z);
-      uvs.push((offset+1+510*(side>0?1-u:u))/1024,1-t);
-      if (i && j) {
-        if (side > 0) indices.push(v-14,v-13,v-1,v-1,v-13,v);
-        else indices.push(v-14,v-1,v-13,v-1,v,v-13);
+    // A rolled binding, a few soft creases from the rider's knee and a
+    // darker patch under the seat. Both sides use the same physical rows.
+    const columns=28, stride=columns+1, ramp=THREE.MathUtils.smoothstep;
+    const intervals=3*(rows.length-1);
+    for (let i=0;i<=intervals;i++) {
+      const k=Math.min(rows.length-2,Math.floor(i/3));
+      const [t,y,rear,front]=rows[k].map((a,j)=>THREE.MathUtils.lerp(a,rows[k+1][j],i/3-k));
+      for (let j=0;j<=columns;j++) {
+        const u=j/columns, v=positions.length/3;
+        const z=THREE.MathUtils.lerp(-.57+.08*t*t,.205-.065*(1-ramp(t,.11,.6)),u);
+        const edge=Math.min(u,1-u,1-t);
+        const fine = Math.sin(u*37+5*t+1.9*Math.sin(t*6));
+        const knee = Math.exp(-(((u-.775+.115*t)/.102)**2));
+        const pleat = (.63*fine+.37*Math.sin(18*u-23*t)) * ramp(t,.16,.72);
+        const x=THREE.MathUtils.lerp(rear,front,ramp(u,.2,.86))+.0055*(1+.82*pleat)*ramp(t,.22,.66);
+        const dip=.026*ramp(u,.62,1)*(1-ramp(t,.24,.66));
+        positions.push(side*x,y+.025*(1-t)*(1-u)-dip+.0022*pleat,z);
+        const seat=(1-ramp(Math.abs(z+.108),.20,.38))*(1-ramp(t,.28,.58));
+        const contact=.51*seat+.44*knee*ramp(t,.16,.56);
+        const shade=(1-.13*ramp(t,.55,1)+.075*pleat)*(1-contact)*(.68+.32*ramp(edge,0,.045));
+        colors.push(shade,shade,shade);
+        uvs.push((offset+1+510*(side>0?1-u:u))/1024,1-t);
+        if (i && j) {
+          if (side > 0) indices.push(v-stride-1,v-stride,v-1,v-1,v-stride,v);
+          else indices.push(v-stride-1,v-1,v-stride,v-1,v,v-stride);
+        }
       }
     }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  const cloth = new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({ map, side:THREE.DoubleSide, roughness:.78 }));
+  const cloth = new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({ map, vertexColors:true, side:THREE.DoubleSide, roughness:.78 }));
   cloth.name = 'Racecloth';
   cloth.receiveShadow = cloth.castShadow = true;
   return cloth;
@@ -148,6 +173,7 @@ export function makeRacingTack(spec, articulated = false) {
   const skin = ['#e1a47f', '#b77f5e', '#d69971'][((spec.number || 1) - 1) % 3];
   tack.name = 'SaddleAndJockey';
   tack.add(saddlecloth(spec));
+  if (articulated) fitGirth(shape);
   shape.joint([0,1.617,-0.075], [0.24,0.079,0.32], leather);
   shape.joint([0,1.66,-0.26], [0.23,0.075,0.134], '#51372a');
 
@@ -174,10 +200,13 @@ export function makeRacingTack(spec, articulated = false) {
     ], 'leg', '#f6f2e8');
     legs.limb([side*0.302,1.369,0.17], ankle, 0.070, 0.039, '#221d1a');
     legs.limb([side*0.302,1.369,0.17], [side*0.305,1.335,0.135], 0.078, 0.074, '#764733');
-    legs.joint([side*0.314,1.098,0.005], [0.059,0.042,0.116], '#302824');
-    shape.limb([side*0.265,1.527,0.067], [side*0.336,1.085,-0.012], 0.009,0.008,leather);
-    shape.limb([side*0.367,1.067,-0.014], [side*0.367,1.113,0.013], 0.009,0.009,gold);
-    shape.limb([side*0.367,1.067,-0.014], [side*0.279,1.067,-0.014], 0.009,0.009,gold);
+    if (articulated) fitIrons(shape,legs,side);
+    else {
+      legs.joint([side*0.314,1.098,0.005], [0.059,0.042,0.116], '#302824');
+      shape.limb([side*0.265,1.527,0.067], [side*0.336,1.085,-0.012], 0.009,0.008,leather);
+      shape.limb([side*0.367,1.067,-0.014], [side*0.367,1.113,0.013], 0.009,0.009,gold);
+      shape.limb([side*0.367,1.067,-0.014], [side*0.279,1.067,-0.014], 0.009,0.009,gold);
+    }
     const shoulder = [side*0.15,2.049,0.203];
     const elbow = [side*0.216,1.898,0.301];
     const hand = [side*0.139,1.876,0.536];
@@ -218,7 +247,9 @@ export function makeRacingTack(spec, articulated = false) {
   breeches.geometry.morphTargetsRelative = true;
   breeches.geometry.morphAttributes.position = [new THREE.BufferAttribute(delta,3)];
   breeches.updateMorphTargets();
-  tack.add(shape.finish(), breeches, waist);
+  const fittings = shape.finish();
+  fittings.name = "SaddleFittings";
+  tack.add(fittings, breeches, waist);
   return { tack, waist, upperBody, breeches, rider };
 }
 
