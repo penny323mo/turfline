@@ -1,4 +1,4 @@
-import { cameras, horses, riderCamera } from "./data.js";
+import { cameras, horses, laneX, riderCamera } from "./data.js";
 import { distance, leaderTimeAt, LENGTH, RUN_OUT_SECONDS, snapshotAt } from "./race.js";
 import { courseOval, coursePoint, raceOval, RAIL_OFFSET } from "./course.js";
 import { linePose } from "./racing-line.js";
@@ -51,6 +51,52 @@ export function trackingLens(d, start, oval) {
   const radius = 6.2 + pursuit * 0.7 - drive * 0.48;
   return { width: radius * Math.cos(angle), forward: radius * Math.sin(angle),
     height: 1.58 + pursuit * 0.52 - drive * 0.32 };
+}
+
+// Establish both rails before tracking the selected horse. Bisect the angles
+// to the two ends, not their world positions: the near end fills more pixels.
+// On a narrow portrait screen keep the six numbered bays legible instead.
+export function gateLens(aspect, overview = false) {
+  const wide = overview ? 1 : Math.min(1, Math.max(0, (aspect - 0.78) / 0.55));
+  const inside = laneX(0) - 1.45, outside = laneX(horses.length - 1) + 1.45;
+  const left = inside + wide * (-RAIL_OFFSET - inside);
+  const right = outside + wide * (RAIL_OFFSET - outside);
+  const eyeZ = Math.max(16, (right-left) / (0.76 * aspect));
+  const eyeX = -Math.min(8.2, (0.23+0.19*wide)*eyeZ);
+  const near = Math.atan2(left-eyeX, eyeZ-0.45);
+  const far = Math.atan2(right-eyeX, eyeZ-0.45);
+  const aim = eyeX + Math.tan((near+far)/2) * (eyeZ+0.6);
+  const fov = Math.max(19, 360/Math.PI * Math.atan(Math.tan((far-near)/2) / (0.935 * aspect)));
+  return { eye: [eyeX, 1.42 + eyeZ*0.16, eyeZ], target: [aim, 1.44, -0.6], fov };
+}
+
+// Resolve the requested camera in the starting chute before it can look
+// through a partition or an adjacent horse. All coordinates are in metres
+// in the moving course frame. The selected mode and runners never change.
+export function startingLens(shot, aspect, focus, rival) {
+  if (shot === "track") return gateLens(aspect);
+  if (shot === "rider") {
+    const distance = Math.max(3.5, 1.76/aspect);
+    return { eye:[focus-.18,2.16,distance], target:[focus,1.78,-.75], fov:29 };
+  }
+  if (shot === "tele") {
+    const distance = Math.max(19, 14/aspect);
+    return { eye:[focus-.65,2.58,distance], target:[focus,1.44,-.55], fov:13.5 };
+  }
+  if (shot === "duel") {
+    const span = Math.abs(focus-rival) + 2.3, centre = (focus+rival)/2;
+    const distance = Math.max(12.5, 2.8*span/aspect);
+    return { eye:[centre-.4,1.6+distance*.085,distance], target:[centre,1.48,-.75], fov:22 };
+  }
+  const centre = (laneX(0)+laneX(horses.length-1))/2;
+  if (shot === "aerial") {
+    const up = Math.max(12.6, 18/aspect);
+    return { eye:[centre,up,-1.1-up*.16], target:[centre,1,-1.1], fov:46 };
+  }
+  if (shot === "pack") {
+    const radius = Math.max(21, 18/aspect, Math.min(48, 41/aspect));
+    return { eye:[-2.6,radius*.65,-radius*.78], target:[aspect < 1 ? centre : 0,1.25,-.9], fov:38 };
+  }
 }
 
 // In the course's tangent frame, the sightline to the nearest hoof must pass

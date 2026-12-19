@@ -1109,30 +1109,17 @@
 .podium span {
   font-weight: 680;
 }
-.countdown {
-  position: absolute;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 2;
+.race-bug #countdown {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 2px 9px;
-  border-radius: 4px;
-  pointer-events: none;
-  background: #172319ed;
-  color: var(--green);
-  font: italic 700 clamp(23px, 3vw, 36px)/1.1 var(--display);
+  gap: 6px;
+  padding: 2px 7px;
+  font-size: 19px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
 }
-.countdown::before {
-  content: '開閘倒數';
-  font: 600 11px/1.2 sans-serif;
-  color: #eef2e8;
-}
-@media (max-width: 1030px) {
-  .stage:not(:fullscreen,.expanded) .countdown { top: 52px; right: 12px; left: auto; transform: none; }
-}
+#countdown::before { content: '開閘倒數'; font: 750 11px/1.2 system-ui, sans-serif; }
+#countdown:not([hidden]) + #bug-distance { display: none; }
 .fs-tools {
   display: none;
 }
@@ -1923,10 +1910,6 @@
 .stage:is(:fullscreen, .expanded) .order-strip {
   position: absolute; z-index: 2; top: 14px; left: 50%; transform: translateX(-50%);
   width: min(43%, 550px); background: #0b181ee8; border: 1px solid #ffffff35; border-radius: 5px;
-}
-.stage:is(:fullscreen, .expanded) .countdown { top: 62px; }
-@media (orientation: portrait) and (max-width: 720px) {
-  .stage:is(:fullscreen, .expanded) .countdown { top: 116px; right: 12px; left: auto; transform: none; }
 }
 .stage[data-shot="pack"] canvas, #race-map { cursor: crosshair; }
 .stage canvas[hidden], .stage[data-shot="radar"] #tracking-mark,

@@ -9,7 +9,7 @@ import { strideCount, strideLength } from "../src/stride.js";
 import { prepareHorseDetail } from "../src/horse-detail.js";
 import { hoofContacts } from "../src/race-audio.js";
 import { newGame, start, distance, RUN_OUT_SECONDS, stopDistance } from "../src/race.js";
-import { bendEntry, bendExit, bendLean, coursePoint, laneTravel, bayOval, raceOval } from "../src/course.js";
+import { bendEntry, bendExit, bendLean, coursePoint, RAIL_OFFSET, laneTravel, bayOval, raceOval } from "../src/course.js";
 import { linePose, racingDistance } from "../src/racing-line.js";
 import { attachRunningRails, attachStartingStalls } from "../src/landscape.js";
 import { ayanViewBox, mountedViewBounds, placeRunnerFrame } from "../src/stage.js";
@@ -305,10 +305,26 @@ test("six physical starting stalls close on their lane centres and clear the hor
   const course = new Group();
   course.scale.x = -1;
   const gate = attachStartingStalls(course, gltf.scene);
+  // Selecting another focus during a paused countdown refreshes only those
+  // two number plates. Neither the doors nor the untouched signs advance.
+  const plates = () => horses.map((_, i) => course.getObjectByName("stall-number-" + (i+1)).material.map.version);
+  const before = plates();
+  gate(-1, 3);
+  gate(-1, 3);
+  gate(-1, 5);
+  assert.deepEqual(plates().map((v,i) => v-before[i]), [0,0,0,2,0,1]);
   for (const t of [-3, 0, 0.14, 0.28, 72, -1]) {
     gate(t);
     course.updateMatrixWorld(true);
     for (let i = 0; i < horses.length; i++) {
+      if (t === 0) {
+        const down = new Vector3(0,-1,0);
+        for (const z of [-2.55,-1.3,-0.55]) {
+          const ray = new Raycaster(new Vector3(laneX(i),4,z),down);
+          const hit = ray.intersectObject(course,true)[0];
+          assert.ok(hit && hit.point.y < .05,"the official overhead shot must see into each live stall");
+        }
+      }
       const bounds = (side) => new Box3().setFromObject(course.getObjectByName(`gate-${i + 1}-${side}`), true);
       const a = bounds("left"), b = bounds("right");
       const gap = Math.max(a.min.x, b.min.x) - Math.min(a.max.x, b.max.x);
@@ -318,6 +334,51 @@ test("six physical starting stalls close on their lane centres and clear the hor
         assert.ok(Math.abs(gap) < 0.001);
         assert.ok(a.min.z > 0.15 && a.max.z < 0.30);
       } else assert.ok(gap >= (t < 0.28 ? 1.20 : 1.58));
+    }
+  }
+});
+
+test("the complete starting unit reaches both physical rails on every trip without moving the active doors", async () => {
+  async function scenery(name) {
+    const bytes = await asset("scenery-" + name + ".glb");
+    return (await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "")).scene;
+  }
+  const [gates, rails] = await Promise.all([scenery("starting-stalls"), scenery("rail")]);
+  for (const oval of [raceOval, bayOval]) {
+    const land = new Group(), frame = new Group();
+    land.scale.x = -1;
+    land.add(frame);
+    attachRunningRails(land, rails, oval);
+    const open = attachStartingStalls(frame, gates);
+    const railMeshes = land.children.filter(mesh => mesh.name === "running-rail");
+    for (const trip of [1000, 1200, 1400]) {
+      const mark = 1200 - trip, start = coursePoint(mark, 0, oval);
+      frame.position.set(-start.x, 0, start.z);
+      frame.rotation.y = -start.heading;
+      for (const t of [-1, 0.2, 0.28, 8, 0]) {
+        open(t);
+        land.updateMatrixWorld(true);
+        const body = new Box3().setFromObject(frame, true);
+        for (const side of [-1, 1]) {
+          const rail = coursePoint(mark, side * RAIL_OFFSET, oval);
+          const edge = side < 0 ? body.max.x : body.min.x;
+          const gap = (edge - rail.x) * side;
+          assert.ok(gap >= 0.10 && gap <= 0.22, oval.id + " " + trip + " " + side + " gap " + gap);
+          if (t !== -1) continue;
+          // Sample the actual running-rail mesh alongside the front and rear of the unit.
+          for (const z of [0.25, -1.45, -3.25]) {
+            const ray = new Raycaster(new Vector3(start.x, 1.045, start.z - z), new Vector3(-side, 0, 0));
+            const hit = ray.intersectObjects(railMeshes, false)[0];
+            assert.ok(hit && hit.distance > Math.abs(edge - start.x), "rail clears end support");
+          }
+        }
+        for (const i of horses.keys()) {
+          const a = frame.getObjectByName("gate-" + (i+1) + "-left");
+          const b = frame.getObjectByName("gate-" + (i+1) + "-right");
+          const bay = new Box3().setFromObject(a, true).expandByObject(b, true);
+          assert.ok(Math.abs((bay.min.x + bay.max.x) / 2 - coursePoint(mark,laneX(i),oval).x) < 0.012);
+        }
+      }
     }
   }
 });

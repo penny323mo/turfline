@@ -61,6 +61,7 @@ import { availableMeets, meetNumber, meetRound, meetStandings, playerCard, point
 import { mountMeetCard } from "./meet-card.js";
 import { analystBoard, mountAnalyst } from "./analyst-ui.js";
 import { mountBroadcast } from "./on-air-ui.js";
+import { raceTurningPoint } from "./wire-recap.js";
 import { racePace } from "./race-pace.js";
 import { distanceLabel, suitedRunners } from "./race-distance.js";
 import { createLatePick, describeLatePick } from "./late-pick-ui.js";
@@ -197,8 +198,13 @@ lightPicker.addEventListener("change", () => {
   showLight();
   stage?.cut();
 });
+function reviewWinningMove() {
+  if (replay || game.race.phase !== "settled") return;
+  const move = raceTurningPoint(game.race)?.move;
+  if (move) beginReplay("battle",0,move);
+}
 const liveTV = mountBroadcast({
-  time: finishTime,
+  time: finishTime, predictionUnit, reviewMove:reviewWinningMove,
   cut: () => stage?.cut(),
   switchFront() {
     if (game.race.phase !== "running" || replay) return;
@@ -305,7 +311,10 @@ const showLiveCommentary = createLiveCommentary((runner, pair) => {
     updateCamera(runner, "duel", null, { rival, cam: cameraState.cam, race: game.race.number });
   }
   tick();
-}, (event, left) => audio.announce(event, cameraState.speed, left));
+}, (event, left) => {
+  if (event.pass && left <= 200) liveTV.overtake(event.pass);
+  audio.announce(event, cameraState.speed, left);
+});
 const { audio, unlock } = soundControls(syncSound, status);
 const showLatePick = createLatePick(async (runner, reward, bend) => {
   if (!ready || busy) return "";
@@ -976,7 +985,11 @@ function display() {
       finishTime(r.plan[s.order[0]].finish) +
       (challenge ? "　·　挑戰得分 " + format(r.latePick?.paid ?? 0) + " 分"
         : "　·　本場淨額 " + (net >= 0 ? "+" : "") + format(net) + " 枚") + "</p>";
+    const move = !replay && raceTurningPoint(r)?.move;
     $("result-context").innerHTML =
+      (move ? '<button id="winning-move" class="meet-result" type="button">' + icon("play") +
+        '<strong>重溫反超</strong><span>' + (move.left < .5 ? "壓線前" : "餘 " + Math.round(move.left) + " 米") +
+        " · " + pad(horses[move.runner].number) + " 超越 " + pad(horses[move.rival].number) + "</span></button>" : "") +
       (today?.pick ? '<button class="meet-result" id="day-points" aria-haspopup="dialog">' +
         horses[today.pick.runner].name + " · 主力第 " + today.rounds[round-1].rank + " 名" +
         (today.rounds[round-1].double ? " · 雙倍" : "") + " +" + today.rounds[round-1].points +
@@ -989,6 +1002,7 @@ function display() {
       '<strong>' + horses[leader.runner].name + ' · ' + leader.points + ' 分</strong>' +
       icon("arrow") + '</button>');
     $("result-context").hidden = !$("result-context").childElementCount;
+    if (move) $("winning-move").onclick = reviewWinningMove;
     if ($("day-points")) $("day-points").onclick = seasonUI.open;
     if (showMeetTools) $("result-meet").onclick = showMeet;
     ticketWatch.result();
@@ -1411,10 +1425,10 @@ function setupTimeline() {
   $("replay-scrub").max = replay.to;
   battleReview.prepare(replay.battle);
 }
-function playScope(scope, first = false, momentIndex = 0) {
+function playScope(scope, first = false, momentIndex = 0, broadcastPair) {
   const gait = scope === "stride", t = replay?.position() ?? 0;
   const rate = gait ? 0.25 : replay?.rate ?? 0.5;
-  replay = finishReplay(game.race, undefined, scope, momentIndex, scope === "battle" ? battleReview.current : undefined);
+  replay = finishReplay(game.race, undefined, scope, momentIndex, scope === "battle" ? broadcastPair ?? battleReview.current : undefined);
   scope = replay.scope;
   replay.setRate(rate);
   $("moment-picker").hidden = scope !== "moment";
@@ -1461,7 +1475,7 @@ function playScope(scope, first = false, momentIndex = 0) {
   stage?.cut();
   display();
 }
-function beginReplay(scope = "finish", momentIndex = 0) {
+function beginReplay(scope = "finish", momentIndex = 0, broadcastPair) {
   if (replay || game.race.phase !== "settled") return;
   if (straightLock?.front) returnFromFront();
   unlock();
@@ -1469,7 +1483,7 @@ function beginReplay(scope = "finish", momentIndex = 0) {
   picker.replaceChildren(...game.race.settlement.order.map((i,rank) =>
     new Option("第 " + (rank+1) + " 名壓線 · " + pad(horses[i].number) + " " + horses[i].name,String(i))));
   previousView = { horse: cameraState.selected, cam: cameraState.cam, ticket: cameraState.ticketId, budgetAttempt: game.budgetAttempt };
-  playScope(scope, true, momentIndex);
+  playScope(scope, true, momentIndex, broadcastPair);
   $("replay-play").focus({ preventScroll: true });
 }
 $("replay-scope").onchange = e => playScope(e.target.value);

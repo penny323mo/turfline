@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createLandscape } from "./landscape.js";
 import { loadAyanHorse, makeAyanHorse } from "./horse-ayan.js";
 import { horses, duration, laneX } from "./data.js";
-import { raceShot, chaseRival, fieldCamera, duelCamera, tracksideSide, trackingLens, railCameraHeight } from "./broadcast.js";
+import { raceShot, chaseRival, fieldCamera, duelCamera, tracksideSide, trackingLens, gateLens, startingLens, railCameraHeight } from "./broadcast.js";
 import { predictionView } from "./prediction-view.js";
 import { bendLean, coursePoint, LENGTH, raceOval, RAIL_OFFSET } from "./course.js";
 import { linePose, racingDistance } from "./racing-line.js";
@@ -18,7 +18,7 @@ import { makeParadeRing } from "./parade-ring.js";
 
 const venueShots = {
   overview: { eye: [-355, 760, 600], target: [-60, 0, 600], fov: 55 },
-  gate: { eye: [-13, 5.0, 13], target: [-1, 1.45, -1.4], fov: 39 },
+  gate: true,
   stand: { eye: [1, 8.4, 35], target: [29, 3.0, 10], fov: 39 },
   finish: { eye: [-17, 4.1, 1217], target: [5, 1.7, 1200], fov: 37 },
 };
@@ -116,7 +116,6 @@ export async function startStage(canvas, state, refresh) {
       texture.mapping = THREE.EquirectangularReflectionMapping;
       scene.background = texture;
       if (!software) scene.environment = texture;
-      scene.backgroundRotation.y = 1.2;
       scene.environmentRotation.y = 1.2;
     });
   let [scenery] = await Promise.all([initialLandscape, sky, loadAyanHorse()]);
@@ -225,7 +224,7 @@ export async function startStage(canvas, state, refresh) {
     });
   }
   let lastTrackSide, lastParade, lastRival, wasFreeze;
-  function placeMarker(marker, runner, other) {
+  function placeMarker(marker, runner, other, launch) {
     if (lastShot === "duel" && !state.photoPair) {
       // In a side-on sprint, a tag over the near helmet can cover the far
       // rider's face. Anchor that tag over the back of the saddle instead.
@@ -241,6 +240,14 @@ export async function startStage(canvas, state, refresh) {
     } else {
       markerPoint.copy(runnerPositions[runner]);
       markerPoint.y = 2.8;
+    }
+    if (launch) {
+      if (lastShot === "aerial") {
+        // Move the pointer ahead of the rider instead of covering the cap.
+        const heading = field[runner].angle;
+        markerPoint.x += 1.28 * Math.sin(heading) * launch;
+        markerPoint.z += 1.28 * Math.cos(heading) * launch;
+      } else markerPoint.y = THREE.MathUtils.lerp(markerPoint.y,3.23,launch);
     }
     markerPoint.project(camera);
     let x = (markerPoint.x + 1) * viewWidth / 2;
@@ -344,13 +351,14 @@ export async function startStage(canvas, state, refresh) {
     camera.aspect = unobstructed
       ? (unobstructed.clearWidth ?? unobstructed.width) / (unobstructed.bottom - unobstructed.top)
       : fullAspect;
-    const venue = venueShots[shot];
+    const venue = shot === "gate" ? gateLens(camera.aspect, true) : venueShots[shot];
     const screenWidthBias = Math.max(1, 1.35 / camera.aspect);
     let shift = 0, fov = 32, fogDensity = shot === "overview" ? 0.00045 : 0.0085;
     if (venue) {
       eye.fromArray(venue.eye);
       look.fromArray(venue.target);
       fov = venue.fov;
+      if (shot === "gate") fogDensity = Math.min(fogDensity, 0.16/eye.z);
       if (state.cam === "overview" && camera.aspect < 1.9)
         eye
           .sub(look)
@@ -439,12 +447,6 @@ export async function startStage(canvas, state, refresh) {
           ),
         );
       look.copy(focus).add(new THREE.Vector3(-side * 0.1, 1.14, lens ? 0.43 : 0.27));
-      if (race && z - start < 18) {
-        const gateView = 1 - THREE.MathUtils.smoothstep(z - start, 2, 18);
-        eye.lerp(new THREE.Vector3(-10 * screenWidthBias, 3.7, 13), gateView);
-        look.lerp(new THREE.Vector3(focus.x * 0.68, 1.5, -0.7), gateView);
-        fov += 8 * gateView;
-      }
     } else if (shot === "rider") {
       const side = race && z - start > 18 ? tracksideSide(race.plan,state.selected,race.t,screenWidthBias) : -1;
       if (side !== lastTrackSide) cut = true;
@@ -469,6 +471,23 @@ export async function startStage(canvas, state, refresh) {
       look.copy(focus).add(new THREE.Vector3(0.35, 1.12, -0.25));
       fov = 11.8;
     }
+    if (race && !judging && !venue && z - start < 18) {
+      const gate = startingLens(shot, camera.aspect, focus.x, framed[rival]?.x);
+      if (gate) {
+        const hold = shot === "track" ? .8 : 3.2;
+        const gateView = 1 - THREE.MathUtils.smoothstep(z-start, hold, 18);
+        const origin = new THREE.Vector3(...gate.eye), centre = new THREE.Vector3(...gate.target);
+        const reach = THREE.MathUtils.lerp(eye.distanceTo(look), origin.distanceTo(centre), gateView);
+        eye.lerp(origin, gateView);
+        look.lerp(centre, gateView);
+        // An orbit must not take a shortcut through the runners.
+        if (groupShot) eye.sub(look).setLength(reach).add(look);
+        fov = THREE.MathUtils.lerp(fov, gate.fov, gateView);
+        // Preserve contrast when a narrow lens moves back to fit the field.
+        const radius = Math.hypot(gate.eye[1],gate.eye[2]);
+        fogDensity = THREE.MathUtils.lerp(fogDensity, Math.min(fogDensity, .16/radius), gateView);
+      }
+    }
     const wet = !!state.wet, light = state.light ?? "day";
     for (const actor of actors) actor.setWet?.(wet);
     const sunOffset = lighting(light, wet, oval);
@@ -477,7 +496,8 @@ export async function startStage(canvas, state, refresh) {
     scenery.land.setConditions(wet, light);
     scenery.land.cheer?.(race);
     scenery.land.update(parade ? ringCentre.z : venue ? venue.target[2] : z,
-      race?.t ?? 0, !groupShot, parade ? ringCentre : null, start);
+      race?.t ?? 0, !groupShot, parade ? ringCentre : null, start,
+      race && !clean && !judging && z-start < 18 ? state.selected : undefined);
     const a = cut ? 1 : 1 - Math.exp(-15 * Math.max(dt, 1 / 60));
     cameraEye.lerp(eye, a);
     cameraAim.lerp(look, a);
@@ -609,12 +629,13 @@ export async function startStage(canvas, state, refresh) {
       shot === "line" || parade ? 0 : race?.speeds[state.selected] ?? 0);
     sun.position.copy(aim).add(sunOffset);
     sun.target.position.copy(aim);
+    const launch = race && !judging ? 1 - THREE.MathUtils.smoothstep(z-start, 1.4, 5.4) : 0;
     let focusTag;
     if (trackingMark) {
       trackingMark.hidden = !photoPair && (Boolean(venue) || !!crossing || shot === "track" || shot === "rider");
       if (!trackingMark.hidden) {
         if (photoPair) trackingMark.textContent = String(horses[state.selected].number).padStart(2, "0");
-        focusTag = placeMarker(trackingMark, state.selected, rival);
+        focusTag = placeMarker(trackingMark, state.selected, rival, launch);
       }
     }
     if (rivalMark) {
@@ -623,7 +644,7 @@ export async function startStage(canvas, state, refresh) {
       if (!rivalMark.hidden) {
         const bib = String(horses[marked].number).padStart(2, "0");
         if (rivalMark.textContent !== bib) rivalMark.textContent = bib;
-        const tag = placeMarker(rivalMark, marked, state.selected);
+        const tag = placeMarker(rivalMark, marked, state.selected, launch);
         if (focusTag && Math.abs(tag.x - focusTag.x) < 28 && Math.abs(tag.y - focusTag.y) < 23) {
           if (tag.y >= 45) trackingMark.style.top = (tag.y - 23) + "px";
           else rivalMark.style.top = (focusTag.y + 23) + "px";

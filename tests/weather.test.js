@@ -28,17 +28,23 @@ test("switching venue or relighting a replay restores the sky, shadows and fog",
     reflection: scene.environmentIntensity,
   });
   const day = frame("day", false);
-  assert.equal(scene.background, sky);
+  const skyPass = scene.children[0].material.uniforms;
+  assert.equal(skyPass.sky.value, sky);
+  assert.equal(skyPass.day.value, true);
+  assert.equal(skyPass.horizon.value.getHex(), day.fog);
   assert.notEqual(frame("day", false, bayOval).fog, day.fog);
   const dusk = frame("dusk", false);
   assert.ok(dusk.direction[1] < day.direction[1]);
+  assert.equal(skyPass.day.value, false);
   const night = frame("night", true);
   assert.equal(scene.background, null);
   assert.ok(night.reflection < day.reflection);
   assert.notDeepEqual(frame("night", false), night);
   assert.deepEqual(frame("day", false), day);
-  assert.equal(scene.background, sky);
-  assert.equal(scene.children[0].visible, false);
+  assert.equal(skyPass.sky.value, sky);
+  assert.equal(skyPass.day.value, true);
+  assert.equal(skyPass.horizon.value.getHex(), day.fog);
+  assert.equal(scene.children[0].visible, true);
   assert.deepEqual(frame("night", true), night);
   assert.equal(scene.children.length, 1);
 });

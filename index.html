@@ -116,6 +116,7 @@
               ><span class="feed-id" id="cam-label">CAM 01　/　TRACKSIDE</span>
             </div>
             <div class="race-bug" id="race-bug" hidden>
+              <strong id="countdown" role="timer" aria-label="開閘倒數" hidden></strong>
               <strong id="bug-distance"></strong><span id="bug-rank"></span>
             </div>
             <button type="button" id="race-call" aria-pressed="false" aria-label="睇領先兩駒" hidden>
@@ -129,7 +130,9 @@
             <div id="wire-story" role="status" aria-atomic="true" hidden>
               <div class="wire-rank"><small id="wire-kind"></small><strong id="wire-time"></strong></div>
               <b id="wire-silk"></b>
-              <div class="wire-decision"><strong id="wire-name"></strong><small id="wire-margin"></small></div>
+              <button class="wire-decision" id="wire-turn" type="button" disabled>
+                <strong id="wire-name"></strong><small id="wire-margin"></small>
+              </button>
               <button type="button" id="wire-review"><i data-icon="play"></i>睇壓線</button>
             </div>
             <button id="sound-master" type="button" aria-label="開啟遊戲聲音" aria-pressed="false">
@@ -143,7 +146,6 @@
             <button class="fullscreen" id="full" aria-label="全螢幕">
               <i data-icon="expand"></i>
             </button>
-            <div id="countdown" class="countdown" role="timer" aria-label="開閘倒數" hidden></div>
             <div class="lower-third">
               <div class="runner-graphic">
                 <span class="hero-bib" id="hero-bib">01</span>
@@ -261,7 +263,7 @@
                 <button type="button" id="ticket-more" aria-label="下一張注單結果" hidden></button>
               </section>
               <section id="analyst-result" aria-label="賽日對決賽果" hidden></section>
-              <section id="result-context" aria-label="賽日積分" hidden></section>
+              <section id="result-context" aria-label="賽事重溫及賽日積分" hidden></section>
               <div id="closed" class="closed" hidden></div>
               <div class="line-up">
                 <section id="analyst-open" aria-label="免費賽日對決" hidden>

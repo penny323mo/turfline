@@ -154,3 +154,46 @@
   #stage:is(:fullscreen,.expanded) #sprint-name { display:none; }
   #stage:is(:fullscreen,.expanded) #wire-story { bottom:66px; }
 }
+
+/* Keep the clock, runner and review action in their own columns. Only
+   offer the move as a second action after the adjudication is readable. */
+#wire-turn {
+  background:none; border:0; border-radius:0; margin:0; text-align:left;
+  color:inherit; opacity:1; cursor:default; line-height:inherit; font-family:inherit;
+}
+#wire-turn:enabled { cursor:pointer; pointer-events:auto; background:#152e31; }
+#wire-turn:enabled #wire-margin { color:var(--green); }
+#wire-turn:focus-visible { outline-offset:-3px; }
+#wire-story[data-recap] .wire-rank { background:#cde6e4; color:#0c2623; min-width:0; }
+#wire-story[data-recap][data-tone="gain"] .wire-rank { background:var(--green); }
+#wire-story[data-recap][data-tone="loss"] .wire-rank { background:#f2d5b4; }
+#wire-story[data-recap] .wire-rank strong {
+  font-size:21px; line-height:1.15; white-space:normal; overflow-wrap:anywhere;
+}
+#wire-story[data-recap] :is(#wire-review,#wire-turn,#wire-silk) { flex-shrink:0; }
+#wire-story[data-recap] .wire-rank small { letter-spacing:.035em; }
+#winning-move { background:#102d30; border-color:#38645f; }
+#winning-move span { color:#cdf0e5; }
+#race-call[data-pass] strong, #race-call[data-pass] #sprint-rail { background:#ffdc76; }
+#order-runners.leader-change button:first-child {
+  position:relative; box-shadow:inset 0 -3px #ffdc76; background:#563e1b;
+}
+#order-runners.leader-change button:first-child::before {
+  content:""; position:absolute; left:2px; top:50%; transform:translateY(-50%);
+  width:6px; height:11px; background:#ffe49d;
+  clip-path:polygon(0 40%,50% 0,100% 40%,70% 40%,70% 100%,30% 100%,30% 40%);
+}
+@container telecast (width < 440px) {
+  #wire-story[data-recap] .wire-rank strong { font-size:17px; }
+  #wire-story[data-recap] .wire-rank { padding-inline:7px 10px; }
+  #wire-story[data-recap] .wire-rank small { font-size:11px; }
+  #wire-story[data-recap] .wire-decision { padding-inline:6px; }
+  #wire-story[data-recap] #wire-margin { font-size:11px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not([data-motion="off"]) #wire-story[data-recap] .wire-rank > *,
+  body:not([data-motion="off"]) #order-runners.leader-change button:first-child b {
+    animation:call-rise .22s ease-out;
+  }
+}
+@keyframes call-rise { from { transform:translateY(4px); opacity:.55; } }

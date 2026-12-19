@@ -412,6 +412,64 @@ function clipGateFace(points, centre, side, target, tone) {
   for (let i = 1; i < polygon.length - 1; i++) target.tri(polygon[0], polygon[i], polygon[i + 1], tone);
 }
 
+// The imported unit has six live, two-metre stalls. Fit the unused, locked
+// sections and the wheeled ends in metres in the gate frame, before mirroring.
+// Never stretch a moving door or move a runner to fill the width of the turf.
+function startingFrame(count) {
+  const frame = batch(), tyre = new THREE.CylinderGeometry(1, 1, 1, 16);
+  const steel = '#879991', deep = '#314c46', paint = '#24604f', pad = '#184536';
+  const ivory = '#e0debc', gold = '#d8a338', rubber = '#252f2c';
+  const edge = RAIL_OFFSET - 0.14, pitch = laneX(1) - laneX(0);
+  const beam = (x, y, z, w, h, d, tone, angle = 0) => frame.box(x, y, z, w, h, d, tone, 0, 0, angle);
+  // The front gantry ties the numbered unit and both wings together.
+  for (const y of [2.51, 2.96]) beam(0, y, 0.12, edge*2, 0.10, 0.15, deep);
+  beam(0, 3.02, 0.12, edge*2, 0.035, 0.17, steel);
+  beam(0, 2.45, -3.04, edge*2, 0.13, 0.13, steel);
+  for (let i = 0; i < count; i++) {
+    const x = -laneX(i);
+    for (const side of [-1, 1])
+      beam(x+side*0.76, 2.74, 0.12, 0.6, 0.065, 0.08, steel, side*0.76);
+    beam(x, 2.74, 0.2, 1.24, 0.62, 0.09, deep);
+    beam(x, 2.46, 0.26, 1.2, 0.036, 0.05, gold);
+  }
+  for (const side of [-1, 1]) {
+    const inner = -laneX(side === -1 ? count-1 : 0) + side*pitch/2;
+    const span = edge - Math.abs(inner), bays = Math.round(span/pitch), width = span/bays;
+    const mid = inner + side*span/2;
+    for (const z of [0.08, -3.25]) {
+      beam(mid, 0.17, z, span, 0.18, 0.2, deep);
+      beam(mid, 2.43, z, span, 0.13, 0.13, steel);
+    }
+    for (let i = 0; i < bays; i++) {
+      const x = inner + side*(i+0.5)*width, post = inner + side*((i+1)*width-0.09);
+      for (const z of [0.09, -3.24]) beam(post, 1.34, z, 0.18, 2.44, 0.18, steel);
+      for (const y of [0.28, 1.71, 2.44]) beam(post, y, -1.57, 0.17, 0.11, 3.38, steel);
+      beam(post, 1.0, -1.56, 0.125, 1.4, 3.27, paint);
+      beam(x, 0.97, 0.11, width-0.13, 1.46, 0.11, pad);
+      beam(x, 1.00, 0.18, width-0.23, 1.20, 0.05, paint);
+      beam(x, 1.69, 0.20, width-0.08, 0.10, 0.1, steel);
+      beam(x, 1.5, 0.21, width-0.23, 0.06, 0.024, ivory);
+      for (let j = -2; j <= 2; j++) beam(x+j*0.29, 2.07, 0.1, 0.045, 0.69, 0.06, steel);
+      for (const sign of [-1,1])
+        beam(x+sign*width/4, 2.74, 0.12, width*0.54, 0.065, 0.08, steel, -sign*0.40);
+    }
+    // Axles, tyres and visible transport locks stay inside the rail clearance.
+    const end = side*(edge-0.28);
+    for (const z of [-0.39, -2.76]) {
+      beam(end, 0.67, z, 0.49, 0.18, 0.87, deep);
+      for (const [radius, length, tone] of [[0.34,0.4,rubber], [0.19,0.42,steel], [0.09,0.46,deep]])
+        frame.shape(tyre, end, 0.34, z, radius, length, radius, tone, 0, 0, Math.PI/2);
+    }
+    beam(end, 1.07, 0.21, 0.54, 1.86, 0.23, deep);
+    for (const h of [0.47, 0.80, 1.13, 1.46]) beam(end, h, 0.34, 0.46, 0.105, 0.038, gold, side*0.45);
+  }
+  tyre.dispose();
+  const mesh = frame.mesh();
+  mesh.name = 'starting-stall-frame';
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
 export function attachStartingStalls(group, scene) {
   const fixed = batch(), stalls = new THREE.Group();
   const width = 0.92, hingeZ = 1.44;
@@ -420,18 +478,34 @@ export function attachStartingStalls(group, scene) {
   }));
   venueTriangles(scene, (name, a, b, c, tone) => {
     const match = /^stall-(\d)/.exec(name);
-    if (!match) return fixed.tri(a, b, c, tone);
+    if (!match) {
+      // Remove the six opaque covers and their yellow roof plates. Keep the
+      // uprights and longitudinal rails intact, even from the drone camera.
+      if (Math.min(a[1],b[1],c[1]) > 2.42 &&
+          Math.max(Math.abs(a[2]),Math.abs(b[2]),Math.abs(c[2])) < 1.351) return;
+      return fixed.tri(a, b, c, tone);
+    }
     const bay = bays[Number(match[1]) - 1];
     clipGateFace([a, b, c], bay.x, -1, bay.halves[0], tone);
     clipGateFace([a, b, c], bay.x, 1, bay.halves[1], tone);
   });
   stalls.name = 'starting-stalls';
-  stalls.add(fixed.mesh());
-  const hinges = [];
+  const unit = fixed.mesh();
+  unit.castShadow = unit.receiveShadow = true;
+  stalls.add(unit);
+  const hinges = [], signs = [];
   bays.forEach((bay, index) => {
     for (const [half, data] of bay.halves.entries()) {
       const side = half === 0 ? -1 : 1, x = bay.x + side * 0.40;
+      // Keep the yellow safety edge, with two distinct cushioned pads and
+      // a centre seam on the closed doors. Stay inside the steel hinge depth.
+      const padX = bay.x + side * 0.194;
+      data.box(padX, 1.03, 1.473, 0.344, 0.89, 0.002, '#28624f');
+      data.box(padX, 1.52, 1.473, 0.344, 0.09, 0.002, '#f2efd6');
+      data.box(padX, 1.61, 1.473, 0.344, 0.09, 0.002, '#28624f');
+      data.box(bay.x + side*0.011, 1.12, 1.473, 0.021, 1.2, 0.002, '#253c37');
       const leaf = data.mesh();
+      leaf.receiveShadow = true;
       leaf.name = 'gate-' + (6 - index) + (half === 0 ? '-left' : '-right');
       leaf.geometry.translate(-x, 0, -hingeZ);
       leaf.position.set(x, 0, hingeZ);
@@ -441,14 +515,20 @@ export function attachStartingStalls(group, scene) {
     const face = document.createElement('canvas');
     face.width = 128; face.height = 96;
     const ctx = face.getContext('2d');
-    ctx.fillStyle = '#1b493a'; ctx.fillRect(0, 0, 128, 96);
-    ctx.fillStyle = '#fff3cf'; ctx.font = 'bold 80px sans-serif';
-    ctx.textAlign = 'center'; ctx.fillText(String(6 - index), 64, 78);
     const map = new THREE.CanvasTexture(face);
     map.colorSpace = THREE.SRGBColorSpace;
-    const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.42),
+    const runner = bays.length - 1 - index;
+    signs[runner] = active => {
+      ctx.fillStyle = active ? '#d4fa67' : '#103b30'; ctx.fillRect(0, 0, 128, 96);
+      ctx.fillStyle = active ? '#102825' : '#fff3cf'; ctx.font = 'bold 80px sans-serif';
+      ctx.textAlign = 'center'; ctx.fillText(String(runner+1), 64, 78);
+      map.needsUpdate = true;
+    };
+    signs[runner](false);
+    const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.46),
       new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }));
-    badge.position.set(bay.x, 2.65, hingeZ);
+    badge.name = 'stall-number-' + (runner+1);
+    badge.position.set(bay.x, 2.71, hingeZ + 0.025);
     badge.scale.x = -1;
     stalls.add(badge);
   });
@@ -456,9 +536,14 @@ export function attachStartingStalls(group, scene) {
   stalls.scale.set(2 / width, 1.12, 1.16);
   stalls.position.set(-laneX(bays.length - 1) - bays[0].x * stalls.scale.x,
     -0.26 * stalls.scale.y, 0.24 - hingeZ * stalls.scale.z);
-  group.add(stalls);
-  let last = -1;
-  return (raceSeconds) => {
+  group.add(stalls, startingFrame(bays.length));
+  let last = -1, highlighted;
+  return (raceSeconds, focus) => {
+    if (highlighted !== focus) {
+      signs[highlighted]?.(false);
+      signs[focus]?.(true);
+      highlighted = focus;
+    }
     const progress = THREE.MathUtils.clamp(raceSeconds / 0.28, 0, 1);
     if (progress === last) return;
     last = progress;
@@ -652,12 +737,12 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   group.add(floor, mountains, grass, secondGrass, gateFrame, track, ...chunks.map(chunk => chunk.group));
   if (oval === bayOval) group.add(bayWaterfront());
   let setGates, lastStart = 0;
-  function update(playerZ = 0, raceSeconds = 0, showBackdrop = true, backdropCentre = null, start = 0) {
+  function update(playerZ = 0, raceSeconds = 0, showBackdrop = true, backdropCentre = null, start = 0, gateFocus) {
     if (start !== lastStart) {
       align(gateFrame, start);
       lastStart = start;
     }
-    setGates?.(raceSeconds);
+    setGates?.(raceSeconds, gateFocus);
     mountains.visible = showBackdrop && !onRaceCourse;
     if (backdropCentre) mountains.position.set(-backdropCentre.x,0,backdropCentre.z);
     else align(mountains, playerZ);

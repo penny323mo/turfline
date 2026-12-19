@@ -30,7 +30,7 @@ export function finishCard(race) {
 export function finishDirector() {
   let previous, card;
   function cancel() { previous = card = undefined; }
-  function update(race, t, { display, motion, canDirect, selected, replay }) {
+  function update(race, t, { display, motion, canDirect, selected, replay, now = t }) {
     if (!display || replay || !race.plan || !Number.isFinite(t)) { cancel(); return null; }
     if (race.phase === "running") {
       previous = { number:race.number, t, canDirect, selected };
@@ -45,17 +45,20 @@ export function finishDirector() {
         const result = finishCard(race);
         if (result) {
           const pair = selected === result.winner || selected === result.second;
-          card = { ...result, number:race.number, start:t,
+          card = { ...result, number:race.number, start:t, shown:now,
             photo: result.close && pair && motion && canDirect && previous.canDirect && previous.selected === selected };
         }
       }
       previous = undefined;
     }
-    if (!card || card.number !== race.number || t < card.start || t - card.start >= 5.2) {
+    // Give 2x spectators the same time to read. Race time is capped once
+    // the horses have pulled up, so it cannot expire a real-time overlay.
+    if (!card || card.number !== race.number || t < card.start || now < card.shown || now - card.shown >= 5.75) {
       card = undefined;
       return null;
     }
-    if (!canDirect || !motion || t - card.start >= 3.45) card.photo = false;
+    if (!canDirect || !motion || now - card.shown >= 3.45) card.photo = false;
+    card.recap = !card.photo && now - card.shown >= 2.8;
     return card;
   }
   return { update, cancel };

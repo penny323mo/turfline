@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PerspectiveCamera, Vector3 } from "three";
-import { battleTrace, cameraShot, chaseRival, duelCamera, fieldCamera, raceShot, straightBattle, tracksideSide, trackingLens, railCameraHeight } from "../src/broadcast.js";
+import { battleTrace, cameraShot, chaseRival, duelCamera, fieldCamera, raceShot, straightBattle, tracksideSide, trackingLens, gateLens, startingLens, railCameraHeight } from "../src/broadcast.js";
 import { linePose } from "../src/racing-line.js";
 import { newGame, start, snapshotAt, leaderTimeAt } from "../src/race.js";
 import { coursePoint, raceOval, bayOval, RAIL_OFFSET } from "../src/course.js";
@@ -18,6 +18,51 @@ test("follow focus covers the entire pair and never softens a judgement or field
     assert.equal(focalRange(shot, 6, 11, true), null);
   for (const shot of ["line", "pack", "aerial", "overview", "duel"])
     assert.equal(focalRange(shot, 6), null);
+});
+
+test("the break shows both rail ends in landscape and all six live stalls on a narrow screen", () => {
+  for (const aspect of [.36,.46,.66,.77,1.0,1.33,594/368,952/586,844/390,2.8,3.5,5]) {
+    for (const overview of [false, true]) {
+      const lens = gateLens(aspect, overview);
+      const camera = new PerspectiveCamera(lens.fov, aspect, .08, 2300);
+      camera.position.set(...lens.eye);
+      camera.lookAt(...lens.target);
+      camera.updateMatrixWorld();
+      const full = overview || aspect >= 1.33;
+      const bounds = full ? [-RAIL_OFFSET, RAIL_OFFSET] : [-7.31, 5.22];
+      const corners = bounds.flatMap(x => [0,3.06].flatMap(y => [-3.4,.43].map(z =>
+        new Vector3(x, y, z).project(camera))));
+      for (const p of corners) {
+        assert.ok(Math.abs(p.x) < .96 && Math.abs(p.y) < .88, [aspect,overview,...p.toArray()].join(" "));
+        assert.ok(p.z > 0 && p.z < 1);
+      }
+      // Portrait crops just the spare sections, rather than shrinking the horses.
+      if (!overview && aspect < .78)
+        assert.ok(Math.max(...corners.map(p => p.x)) - Math.min(...corners.map(p => p.x)) > 1.74);
+    }
+  }
+});
+
+test("the starting lenses keep the chosen runners in their own stalls before the cut", () => {
+  const lanes = [-6,-4,-2,0,2,4];
+  for (const aspect of [.38,.46,.66,.8,1.3,1.6,2.2,3]) {
+    for (const shot of ["pack","aerial","tele","duel","rider"]) {
+      for (const focus of lanes) for (const other of lanes) {
+        if (focus === other) continue;
+        const lens = startingLens(shot,aspect,focus,other);
+        const camera = new PerspectiveCamera(lens.fov,aspect,.08,2300);
+        camera.position.set(...lens.eye);
+        camera.lookAt(...lens.target);
+        camera.updateMatrixWorld();
+        const shown = shot === "duel" ? [focus,other] : ["aerial","pack"].includes(shot) ? lanes : [focus];
+        for (const x of shown) for (const y of [1.46,2.28]) {
+          const p = new Vector3(x,y,-1.25).project(camera);
+          assert.ok(Math.abs(p.x) < .94 && Math.abs(p.y) < .65 && p.z < 1,
+            [aspect,shot,focus,other,x,y,...p.toArray()].join(" "));
+        }
+      }
+    }
+  }
 });
 
 test("the sprint push-in keeps both noses, jockeys and ground contacts inside the clear strip", () => {

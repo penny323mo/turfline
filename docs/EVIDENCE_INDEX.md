@@ -91,3 +91,7 @@
 - 聲音及介面　`round8/booth/{selected.wav,feed-red.log}`、`round8/checks/booth{,-wk}.json`、`round8/original/fullscreen`、`round8/broadcast-{0,1}/fullscreen`。0 代表 Chrome，1 代表 WebKit。原本未加總音量、四位數錯位、改後同畫幅分別見 original、bars-0、broadcast-0 裡面嘅 cover-auto-initial 或 cover-auto-duel。
 
 - R8a 覆核修正　`round8/fix/speech-red.log`、`round8/fix/{chrome,webkit}/narration.json` 同層 retry / restored 截圖。真實遊戲以受控粵語接口記錄最後 50 米兩個位置，另攔截首次 MP3 請求做失敗重試，第二次由實際 build 播放。
+
+- R8b　`round8b/{before,after}/air.mp4` 同 `air.json`，同場 920 米起 22.49 秒連續聲畫。`round8b/{after,after-wk}/recap.json` 及同層 `compact-142-1-full-auto-player-now-{pass,judgement,recap,replay,freeze,exit}.jpg`，分別為 Chrome 同 WebKit。
+- R9　`round9/{before,final}/gates/compact-valley-1200-4-auto-200.jpg`、`gate.mp4`。同一途程、同一檔位、同一時刻，倒數至開閘後 4.5 秒。另有 `round9/{final,final-wk}/{gates.json,choice.json,choice/}` 及 `manual0/gates`。按鍵切換 01、06、04，逐次記錄選馬、視角同倒數位置。
+- R9 幾何及天空　`round9/final/gate-fit.json`、`round9/{gate-red,gate-aerial-red,manual-framing-red,gate-final-accept,gate-fit-final,gate-choice,r9-integrated}.log`、`round9/horizon.json`、`round9/{horizon0,horizon1}/{bright,silver,wet,dusk,night}/gates`。亮度比較係處理天空嗰次嘅中間版本，唔代表閘門面層嘅最終樣貌。

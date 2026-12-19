@@ -3,11 +3,11 @@ import { bayOval } from "./course.js";
 
 // Colour the existing sky photograph in linear space, keeping the clouds and
 // changing the horizon separately from the light reflected by the horses.
-function eveningSky(texture) {
+function raceSky(texture) {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     uniforms: {
-      sky: { value: texture }, night: { value: false }, wet: { value: false },
+      sky: { value: texture }, night: { value: false }, wet: { value: false }, day: { value: true },
       horizon: { value: new THREE.Color() },
     },
     vertexShader: `
@@ -20,7 +20,7 @@ function eveningSky(texture) {
       #include <common>
       uniform sampler2D sky;
       uniform vec3 horizon;
-      uniform bool night, wet;
+      uniform bool night, wet, day;
       varying vec3 direction;
       void main() {
         vec3 ray = normalize(direction);
@@ -28,14 +28,29 @@ function eveningSky(texture) {
         vec2 coord = equirectUv(ray);
         coord.x = fract(coord.x + 0.191);
         vec3 cloud = texture2D(sky, coord).rgb;
-        float textureLight = dot(cloud, vec3(.32, .51, .17));
-        float angle = max(0., dot(ray, normalize(vec3(-20., 5., 29.))));
-        vec3 zenith = night ? vec3(.004, .012, .043) : vec3(.065, .135, .29);
-        vec3 tint = mix(horizon, zenith, smoothstep(0., night ? .45 : .68, y));
-        float detail = smoothstep(.01, .15, y);
-        tint *= mix(1., .40 + 1.6 * textureLight, detail);
-        if (!night && !wet) {
-          tint += vec3(1., .36, .08) * (pow(angle, 19.) * .9 + pow(angle, 310.) * 1.7);
+        vec3 tint;
+        // The photo has a dark strip of ground just below the horizon.
+        // Blend its sky into the track haze before it reaches the distant turf.
+        if (day) {
+          tint = mix(horizon, cloud * .92, smoothstep(.008, .17, y));
+          if (y < .15) {
+            float a = coord.x * PI2;
+            float spine = .076 + .022 * sin(a * 7.) + .011 * sin(a * 13. + .8) + .006 * cos(a * 34.);
+            float foot = .046 + .017 * cos(a * 9.) + .009 * cos(a * 15.) + .003 * sin(a * 48.);
+            float mist = smoothstep(.001,.042,y);
+            tint = mix(tint, horizon * vec3(.70,.82,.92), mist * (1. - smoothstep(spine-.004,spine+.004,y)));
+            tint = mix(tint, horizon * vec3(.49,.68,.74), mist * (1. - smoothstep(foot-.003,foot+.003,y)));
+          }
+        } else {
+          float textureLight = dot(cloud, vec3(.32, .51, .17));
+          vec3 zenith = night ? vec3(.004, .012, .043) : vec3(.065, .135, .29);
+          tint = mix(horizon, zenith, smoothstep(0., night ? .45 : .68, y));
+          float detail = smoothstep(.01, .15, y);
+          tint *= mix(1., .40 + 1.6 * textureLight, detail);
+          if (!night && !wet) {
+            float angle = max(0., dot(ray, normalize(vec3(-20., 5., 29.))));
+            tint += vec3(1., .36, .08) * (pow(angle, 19.) * .9 + pow(angle, 310.) * 1.7);
+          }
         }
         gl_FragColor = vec4(tint, 1.);
         #include <tonemapping_fragment>
@@ -44,12 +59,13 @@ function eveningSky(texture) {
   });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), material);
   dome.frustumCulled = false;
-  dome.renderOrder = -100;
+  dome.renderOrder = 100; // Depth-test after the opaque track, before the rain.
   return dome;
 }
 
 export function raceLighting(scene, hemi, sun, bounce) {
-  const sky = scene.background, dome = eveningSky(sky);
+  const dome = raceSky(scene.background);
+  scene.background = null;
   scene.add(dome);
   let lastLight, lastWet, lastOval;
   const offset = new THREE.Vector3();
@@ -59,9 +75,8 @@ export function raceLighting(scene, hemi, sun, bounce) {
     lastWet = wet;
     lastOval = oval;
     const night = light === "night", dusk = light === "dusk";
-    dome.visible = night || dusk || wet;
-    scene.background = dome.visible ? null : sky;
     const uniforms = dome.material.uniforms;
+    uniforms.day.value = !night && !dusk && !wet;
     uniforms.night.value = night;
     uniforms.wet.value = wet;
     scene.fog.color.setHex(night ? (wet ? 0x223955 : 0x162840)
@@ -69,7 +84,6 @@ export function raceLighting(scene, hemi, sun, bounce) {
       : wet ? 0x91a8bb : oval === bayOval ? 0xa0bbc5 : 0xd0c5b3);
     uniforms.horizon.value.copy(scene.fog.color);
     scene.environmentIntensity = night ? 0.095 : dusk ? 0.19 : wet ? 0.26 : 0.31;
-    scene.backgroundIntensity = 0.92;
     hemi.color.setHex(night ? 0x7899e2 : dusk ? 0xc3ceff : 0xd6e5ff);
     hemi.groundColor.setHex(night ? 0x58647a : dusk ? 0xbb8462 : wet ? 0x758882 : 0x9c9370);
     hemi.intensity = night ? 1.03 : wet ? 1.2 : 1.05;
