@@ -1,5 +1,6 @@
 @import "./analyst.css";
 @import "./on-air.css";
+@import "./track-controls.css";
 
 /* Each screen owns the viewport. Only the active control panel can scroll. */
 html, body.arcade { height:100%; overflow:hidden; overscroll-behavior:none; }

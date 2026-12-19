@@ -39,7 +39,10 @@ export function createLatePick(onPick, unit = "枚", allowBend = true) {
       '</span><small class="pick-gap"></small><strong></strong><small class="pick-trend"></small>';
     button.onclick = async () => {
       const message = await onPick(i, Number(button.dataset.reward), button.dataset.kind === "bend");
-      if (message && !options.hidden) status.textContent = message;
+      if (message && !options.hidden) {
+        status.textContent = message;
+        status.dataset.error = "true";
+      }
     };
     options.append(button);
     return button;
@@ -90,6 +93,7 @@ export function createLatePick(onPick, unit = "枚", allowBend = true) {
         : frame.remaining > straight ? "入直路開放 · 免費揀頭馬" : "預測已截止";
     }
     if (message !== lastStatus) {
+      delete status.dataset.error;
       status.textContent = message;
       lastStatus = message;
     }
@@ -106,6 +110,8 @@ export function createLatePick(onPick, unit = "枚", allowBend = true) {
       button.dataset.reward = String(reward);
       button.dataset.kind = bend ? "bend" : "straight";
       button.children[1].textContent = gap;
+      button.children[1].dataset.short = gap.replace(" 米","m");
+      button.children[1].dataset.trend = trend;
       button.children[2].textContent = reward ? "+" + reward + " " + unit : "暫列前二";
       button.lastElementChild.textContent = label;
       button.lastElementChild.dataset.trend = trend;

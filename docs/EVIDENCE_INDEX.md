@@ -40,3 +40,9 @@
 - `round4/after/soundcheck*.json`、`round4/r4*.log` 及 `round4/audio/` 分別為排程／缺檔回退、整合驗證、音源同剪輯紀錄。公開授權見 [實錄來源](../public/licenses/track-audio.txt)。
 
 - `round4/review-red.log` → `review-green.log`、`r4-review.log` 和 `review/soundcheck{,-wk}.json` 對應獨立覆核指出嘅漏聲及聲像問題。覆核前 `after` 缺檔樣本無歡呼，覆核後 JSON `reserve` 為合成歡呼次數。
+
+### Round 5
+
+- `round5/{before,after}/slips/` 同名 56 對實拍及 `index.json`。例如 `cover-bend.jpg`、`compact-straight.jpg`、`thin-duel.jpg`、`cover-repeat.jpg`、`phone-result.jpg`。重買對話框開啟後只驗證框內選項。
+- `round5/{all,large-fixed}/taps/index.json` 為實際點按座標、馬號、尺寸、命中、回到注單證據。2× 及大按鈕失敗畫面見 `taps-pilot/taps/compact-straight-2.jpg`、`large/taps/thin-duel-1.jpg`。
+- `round5/review-{chrome,web}/` 同注、過期、撤回、雙駒、交鋒、賽果。可重跑 `npm run smoke:tickets` 同 `TURFLINE_ENGINE=webkit npm run smoke:tickets`。首次檢查喺鏡頭更新前讀取對手，圖上已畫出 06，改等畫面標記對應同一幀再驗。另見 `green.log`、`r5-final.log` 及 `r5first.log`。

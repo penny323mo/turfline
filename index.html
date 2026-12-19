@@ -250,7 +250,13 @@
                 hidden
                 aria-label="賽果與派彩"
               ></section>
+              <section id="ticket-audit" aria-label="注單賽果" hidden>
+                <div><strong id="ticket-grade"></strong><small id="ticket-net"></small></div>
+                <button type="button" id="ticket-decision"></button>
+                <button type="button" id="ticket-more" aria-label="下一張注單結果" hidden></button>
+              </section>
               <section id="analyst-result" aria-label="賽日對決賽果" hidden></section>
+              <section id="result-context" aria-label="賽日積分" hidden></section>
               <div id="closed" class="closed" hidden></div>
               <div class="line-up">
                 <section id="analyst-open" aria-label="免費賽日對決" hidden>
@@ -551,10 +557,18 @@
               <small id="distance-label">起步至終點　1,200 米</small>
             </div>
             <div class="race-progress"><span id="progress"></span></div>
+            <div id="ticket-pulse" hidden>
+              <button type="button" id="ticket-follow">
+                <i data-icon="focus"></i>
+                <span><strong id="ticket-numbers"></strong><small id="ticket-target"></small></span>
+                <b>跟拍</b>
+              </button>
+              <button type="button" id="ticket-cycle" aria-label="下一張注單" hidden></button>
+            </div>
             <output id="bet-choice" aria-label="已選投注組合"></output>
             <div class="race-actions">
               <button type="submit" class="primary" form="bet-form" id="confirm" disabled>
-                確認投注 <span id="bet-summary"></span>
+                <span id="confirm-label">確認投注</span><span id="bet-summary"></span>
               </button>
               <button type="button" class="start-btn" id="ticket-start" hidden></button>
               <button type="button" class="start-btn" id="open-slip" aria-controls="bet-form">揀馬投注</button>

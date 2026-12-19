@@ -1,0 +1,171 @@
+/* Keep the actions for a posted ticket distinct from the draft. */
+#race-app .race-actions #confirm[data-repeat="true"] {
+  background:#182e31; color:#c6d4d4; border:1px solid #435e62; font-size:13px;
+}
+#race-app .race-actions:has([data-repeat="true"]) #ticket-start {
+  color:var(--ink); background:var(--green); font-weight:750; border-color:var(--green);
+}
+#race-app #bet-choice:has(+ .race-actions #confirm[data-repeat="true"]) { color:var(--green); }
+#repeat-slip { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+#repeat-slip :is(b,p) { grid-column:1/-1; line-height:1.65; }
+#repeat-slip button, #ticket-audit button, #ticket-pulse button {
+  border:1px solid #476464; border-radius:7px; background:#172d31; color:#e9f2ec;
+  min-height:var(--touch); font-weight:650; font-size:13px; padding:4px 9px;
+}
+#repeat-slip #repeat-back { background:var(--green); color:var(--ink); }
+#repeat-slip #repeat-accept { color:#ffdca3; border-color:#8f7550; }
+
+/* One dock slot follows a local ticket, even after changing camera or focus. */
+#race-app .broadcast-strip:has(#ticket-pulse:not([hidden])) > :is(:first-child,.race-progress) { display:none; }
+#ticket-pulse, #ticket-audit { display:flex; gap:5px; align-items:center; min-width:0; flex:1; }
+#ticket-pulse #ticket-follow { flex:1; min-width:0; border-color:#436062; }
+#ticket-follow > b { font-size:11px; margin-left:auto; color:#d7e9cd; white-space:nowrap; }
+.broadcast-strip { container: ticket-dock / inline-size; }
+@container ticket-dock (max-width:360px) {
+  #ticket-pulse #ticket-follow { padding-inline:5px; gap:5px; }
+  #ticket-pulse:has(#ticket-cycle:not([hidden])) #ticket-follow b { display:none; }
+}
+@container ticket-dock (max-width:295px) {
+  #ticket-pulse #ticket-follow :is(b,svg) { display:none; }
+  #ticket-pulse #ticket-follow :is(strong,small) { font-size:11px; }
+}
+#ticket-pulse #ticket-follow, #ticket-audit #ticket-decision {
+  display:flex; align-items:center; gap:8px; text-align:left; line-height:1.2;
+}
+#ticket-pulse svg, #ticket-audit svg { flex:none; width:19px; height:19px; }
+#ticket-follow span, #ticket-audit > div { display:grid; gap:2px; text-align:left; min-width:0; }
+#ticket-follow strong, #ticket-audit strong {
+  font:700 13px/1.3 system-ui,sans-serif; font-variant-numeric:tabular-nums; color:#f2f6f0;
+}
+#ticket-audit #ticket-net, #ticket-follow #ticket-target {
+  color:#ffdc9e; font:600 12px/1.25 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+}
+#ticket-follow[data-hit="yes"] #ticket-target, #ticket-audit[data-hit="yes"] #ticket-net { color:var(--green); }
+#ticket-pulse #ticket-cycle, #ticket-audit #ticket-more { min-width:var(--touch); flex:none; padding-inline:6px; }
+#race-app #pane-track #ticket-audit {
+  background:#12282b; border:1px solid #375452; border-radius:8px; padding:9px; gap:7px; flex-wrap:wrap;
+}
+body[data-phase="replay"] #race-app #pane-track #ticket-audit { display:none; }
+#ticket-audit > div { flex:1 0 175px; }
+#ticket-audit #ticket-decision { white-space:nowrap; padding:4px 8px; gap:5px; color:var(--green); }
+#race-app #pane-track .result-panel .podium {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px;
+}
+#race-app #pane-track .result-panel .podium span {
+  display:grid; grid-template-columns:auto 1fr; justify-content:start; gap:4px; font-size:13px;
+}
+#race-app #pane-track .podium em { grid-column:1/-1; font-style:normal; font-size:11px; color:#adbfbc; }
+#race-app #pane-track .podium strong {
+  font:800 14px/22px system-ui,sans-serif; border-radius:3px; padding:0 4px;
+  color:#0a191a; background:var(--silk);
+}
+@container race-panel (max-width:380px) {
+  #race-app #pane-track #ticket-audit > div { flex-basis:100%; }
+  #race-app #pane-track #ticket-audit button:first-of-type { flex:1; justify-content:center; }
+  #race-app #pane-track .result-panel .podium span { font-size:12px; }
+}
+@container race-panel (max-width:300px) {
+  #race-app #pane-track .result-panel .podium span { display:flex; flex-direction:column; gap:2px; }
+}
+@container race-panel (max-height:300px) {
+  #race-app #pane-track #result { padding:5px 7px; gap:4px; margin-bottom:4px; }
+  #race-app #pane-track #result .eyebrow { display:none; }
+  #race-app #pane-track #ticket-audit { padding:4px 6px; gap:3px; margin-bottom:4px; }
+  #race-app #pane-track .result-summary { margin:0; font-size:12px; }
+  #race-app #pane-track #ticket-audit > div { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+  #ticket-audit #ticket-net, #ticket-audit #ticket-grade { font-size:11px; }
+}
+
+/* Fixed bib order keeps moving odds from moving the touch targets. */
+#race-app #pane-track #track-features #late-options {
+  grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px;
+}
+#race-app #pane-track #late-options button {
+  padding:7px; gap:4px; line-height:1.22; border-color:#385556; background:#172c30;
+}
+#race-app #pane-track #late-options button:enabled:is(:active,:focus-visible) { border-color:var(--green); }
+#race-app #pane-track #late-options .pick-horse {
+  font-size:12px; font-weight:650; white-space:nowrap;
+}
+#race-app #pane-track #late-options .pick-horse b {
+  display:inline-grid; place-items:center; min-width:20px; height:20px; border-radius:3px;
+}
+#race-app #pane-track #late-options strong { font-size:13px; }
+#race-app #pane-track #late-options small { font-size:11px; }
+@container race-panel (min-width:585px) {
+  #race-app #pane-track #track-features #late-options { grid-template-columns:repeat(6,minmax(0,1fr)); }
+}
+@container race-panel (max-width:321px) {
+  #race-app #pane-track #late-options button { padding:4px; }
+  #race-app #pane-track #late-options .pick-horse { font-size:11px; }
+  #race-app #pane-track #late-options .pick-horse b { min-width:17px; }
+}
+@container race-panel (max-height:315px) {
+  #race-app #pane-track #track-features #order-strip { padding:1px; margin-bottom:3px; }
+  #race-app #pane-track #order-strip #order-runners button { min-height:36px; }
+  #race-app #pane-track #late-pick { padding:3px 5px 4px; }
+  #race-app #pane-track #late-pick :is(.late-heading,.duel-heading) {
+    align-items:center; gap:4px 7px; line-height:1.18; min-height:32px;
+  }
+  #race-app #pane-track #late-pick :is(#straight-assist,#late-collapse,#duel-fold) {
+    min-height:32px; font-size:11px; padding:2px 6px;
+  }
+  #race-app #pane-track #track-features #late-options { gap:3px; margin-top:3px; }
+  #race-app #pane-track #late-options button {
+    grid-template-columns:minmax(0,1fr) auto; align-items:center; padding:2px 4px;
+    min-height:45px; gap:2px; font-variant-numeric:tabular-nums;
+  }
+  #race-app #pane-track #late-options .pick-horse { grid-column:1/-1; font-size:12px; }
+  #race-app #pane-track #late-options :is(.pick-gap,.pick-trend) { grid-column:1; grid-row:2; font-size:10px; white-space:nowrap; }
+  #race-app #pane-track #late-options .pick-trend { display:none; }
+  #race-app #pane-track #late-options .pick-gap { font-size:0; }
+  #race-app #pane-track #late-options .pick-gap::before { content:attr(data-short); font-size:10px; }
+  #race-app #pane-track #late-options .pick-gap[data-trend="gain"] { color:#b9e9c5; }
+  #race-app #pane-track #late-options .pick-gap[data-trend="loss"] { color:#e5b699; }
+  #race-app #pane-track #late-options strong { grid-column:2; grid-row:2; justify-self:end; font-size:11px; }
+  #race-app #pane-track #late-options button:disabled .pick-gap { visibility:hidden; }
+  #race-app #pane-track #late-options button:disabled strong { grid-column:1/-1; justify-self:start; }
+  #race-app #pane-track #late-pick:has(#late-options:not([hidden])) #late-status:not([data-error]) {
+    position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap;
+  }
+  #race-app #pane-track #late-pick:has(#late-options:not([hidden])) #late-pick-title::after {
+    content:"揀頭馬"; color:#dfe9e7; font-size:12px; font-weight:500; margin-left:5px;
+  }
+  #race-app #pane-track #late-pick:has(#late-options:not([hidden]) [data-kind="bend"]) #late-pick-title::after { content:"追前二"; }
+  #race-app #pane-track #late-pick:has(#late-options:not([hidden])) #duel-soon { display:none; }
+  #race-app #pane-track #duel-prompt { margin:2px 0 4px; }
+  #race-app #pane-track #duel-options button { gap:1px; padding:3px; font-size:12px; }
+  #race-app #pane-track .duel-timer { margin-top:4px; }
+}
+@container race-panel (max-width:310px) and (max-height:315px) {
+  #race-app #pane-track #late-pick :is(.late-heading,.duel-heading) { column-gap:4px; }
+  #race-app #pane-track #late-pick #late-pick-title { font-size:12px; }
+  #race-app #pane-track #late-pick:has(#late-options:not([hidden])):has(#straight-assist:not([hidden])) #late-pick-title { font-size:0; }
+  #race-app #pane-track #late-pick:has(#straight-assist:not([hidden])) #late-pick-title::after { margin:0; color:var(--green); font-weight:700; }
+  #race-app #pane-track #late-options button { padding-inline:2px; }
+  #race-app #pane-track #late-options strong { font-size:10px; }
+  #race-app #pane-track #late-options .pick-gap { letter-spacing:-.3px; }
+}
+
+/* Reserve two real 53px rows for large touch targets. With unusually short
+   viewports keep the timed choice first and the running order just below it. */
+@media (orientation:portrait) and (max-height:670px) {
+  body[data-touch="large"][data-phase="running"][data-pane="track"] #race-app .race-floor {
+    grid-template-rows:clamp(164px,calc(100% - 341px - var(--bottom)),40%) minmax(0,1fr);
+  }
+}
+@media (orientation:landscape) and (max-height:410px) {
+  body[data-touch="large"][data-phase="running"] #race-app #pane-track { padding-block:4px; }
+  body[data-touch="large"][data-phase="running"] #race-app .broadcast-strip { padding-block:3px; }
+}
+body[data-touch="large"] #race-app #pane-track #late-options button { min-height:var(--touch); }
+@container race-panel (max-height:190px) {
+  body[data-touch="large"] #race-app #pane-track #track-features #late-pick:has(#late-options:not([hidden]),#duel-live:not([hidden])) {
+    order:-3; margin-bottom:3px;
+  }
+}
+@container race-panel (max-height:170px) {
+  #race-app #pane-track #track-features #late-pick:has(#late-options:not([hidden]),#duel-live:not([hidden])) {
+    order:-3; margin-bottom:3px;
+  }
+}

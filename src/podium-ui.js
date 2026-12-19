@@ -79,14 +79,18 @@ export function podiumVerdict(score, official) {
 }
 
 // Pin picks in ticket order even when the running order changes underneath them.
-export function mountPodiumWatch(follow) {
+export function mountPodiumWatch(follow,onTicket) {
   const panel = byId("podium-watch");
   const next = byId("podium-next");
   const labels = { running: "直播", replay: "重播走位", gates: "檔位", settled: "賽果" };
   let tickets = [], index = 0, field, lastFrame;
-  const runners = buttons("podium-runners", 3, i => follow(tickets[index].picks[i]));
+  const runners = buttons("podium-runners", 3, i => {
+    onTicket?.(tickets[index]);
+    follow(tickets[index].picks[i]);
+  });
   next.onclick = () => {
     index = (index + 1) % tickets.length;
+    onTicket?.(tickets[index]);
     render(...lastFrame);
   };
   function setRace(race) {
@@ -125,6 +129,12 @@ export function mountPodiumWatch(follow) {
   }
   return {
     setRace,
+    select(id) {
+      const nextIndex = tickets.findIndex(t => t.id === id);
+      if (nextIndex < 0 || index === nextIndex) return;
+      index = nextIndex;
+      if (lastFrame) render(...lastFrame);
+    },
     update(order, phase, focus) {
       if (!tickets.length) return;
       if (lastFrame && phase === lastFrame[1] && focus === lastFrame[2] &&

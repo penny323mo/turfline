@@ -4,6 +4,8 @@ import { fieldOf, runnerId, startsFor } from "./roster.js";
 import { dayScore, seasonComplete } from "./season.js";
 import { mountSeason } from "./season-ui.js";
 import { mountPodiumSlip, mountPodiumWatch, podiumVerdict, replaceRunner } from "./podium-ui.js";
+import { mountTicketWatch } from "./ticket-watch-ui.js";
+import { duplicateIds, postReviewed } from "./ticket-watch.js";
 import { lightForRace, lightNames } from "./race-light.js";
 import { version } from "../package.json";
 import { courseLength, courseOval, courseStart } from "./course.js";
@@ -27,7 +29,6 @@ import {
   styles,
   odds,
   returns,
-  wager,
   cancel,
   start,
   changeSpeed,
@@ -297,6 +298,7 @@ const showLatePick = createLatePick(async (runner, reward, bend) => {
   if (!ready || busy) return "";
   const lock = bend ? lockBendPick : lockLatePick;
   if (await act(g => lock(g, runner, reward))) {
+    audio.cue();
     updateCamera(runner, challenge && cameraState.cam === "pack" ? "duel" : cameraState.cam, null);
     $("stage").focus({ preventScroll: true });
     return "";
@@ -306,6 +308,7 @@ const showLatePick = createLatePick(async (runner, reward, bend) => {
 const showDuel = showMeetTools && !budget ? mountFinishDuel(async runner => {
   if (!ready || busy || replay) return "";
   if (!await act(g => lockDuel(g, runner))) return $("message").textContent;
+  audio.cue();
   updateCamera(runner, "duel", null);
   $("stage").focus({ preventScroll: true });
   return "";
@@ -390,7 +393,18 @@ function setPodiumPicks(picks) {
 }
 const showPodiumSlip = mountPodiumSlip(setPodiumPicks);
 const podiumWatch = mountPodiumWatch(runner =>
-  updateCamera(runner, cameraState.cam === "pack" ? "track" : cameraState.cam, null));
+  updateCamera(runner, cameraState.cam === "pack" ? "track" : cameraState.cam, null),
+  ticket => ticketWatch.select(ticket));
+const ticketWatch = mountTicketWatch({
+  selectPodium: id => podiumWatch.select(id),
+  follow(ticket, runner) {
+    if (twoRunnerMarket(ticket.market)) followPair(ticket);
+    else updateCamera(runner, cameraState.cam === "pack" ? "track" : cameraState.cam, null);
+    shell.pane("track");
+    tick();
+  },
+  review: reviewPair,
+});
 const pairPrices = horses.map(horse => {
   const button = document.createElement("button");
   button.type = "button";
@@ -590,7 +604,10 @@ function quote() {
       stake % 10 === 0 &&
       stake <= game.balance;
   $("bet-summary").textContent = valid ? format(stake) + " 枚" : "";
-  $("bet-choice").textContent = markets[market] + "　" +
+  const repeated = duplicateIds(game.race,{market,picks,stake}).length > 0;
+  $("confirm").dataset.repeat = String(repeated);
+  $("confirm-label").textContent = repeated ? "再買同注" : "確認投注";
+  $("bet-choice").textContent = (repeated ? "已落注 · " : "") + markets[market] + "　" +
     picks.map(i => pad(horses[i].number)).join(market === "exacta" || market === "trifecta" ? " → " : " ＋ ") + "　·　" + price.toFixed(1) + "×";
   $("price").textContent = price.toFixed(1) + "×";
   $("potential").textContent = valid ? format(returns(stake, price)) : "—";
@@ -726,7 +743,9 @@ function ticketPanel() {
             : "<small>已封盤</small>") +
         (r.phase !== "open" && twoRunnerMarket(t.market) ? '<button type="button" data-watch-pair="' + i +
           '" aria-label="' + (r.settlement ? "回看 " : "跟拍 ") + picksText(t) + '">' +
-          (r.settlement ? "雙駒回看" : "跟拍兩駒") + "</button>" : "") +
+          (r.settlement ? "雙駒回看" : "跟拍兩駒") + "</button>"
+          : r.phase === "running" ? '<button type="button" data-watch-ticket="' + i +
+            '" aria-label="跟拍 ' + picksText(t) + '">跟拍</button>' : "") +
         "</div></div>",
     )
     .join("");
@@ -760,6 +779,7 @@ function display() {
   if (straightLock && (!r.plan || done || r.number !== straightLock.race || replay))
     updateCamera(cameraState.selected, straightLock.cam, null);
   podiumWatch.setRace(r);
+  ticketWatch.setRace(r);
   const oval = courseOval(r);
   if (stage && stageOval !== oval) prepareStageVenue(oval);
   if (forceMap) $("stage").dataset.venue = oval.id;
@@ -897,6 +917,8 @@ function display() {
     showHorseGuide(runner, runner === winner ? second : winner);
   };
   $("result").hidden = !done;
+  $("result-context").hidden = !done;
+  $("ticket-audit").hidden = true;
   const score = $("challenge-score");
   score.hidden = !challenge || !done;
   if (challenge && done) {
@@ -917,9 +939,8 @@ function display() {
         .slice(0, 3)
         .map(
           (i, j) =>
-            "<span><strong>" +
-            pad(j + 1) +
-            "</strong>" +
+            '<span><em>第 ' + (j + 1) + ' 名</em><strong style="--silk:' +
+            horses[i].color + '">' + pad(horses[i].number) + "</strong>" +
             horses[i].name +
             "</span>",
         )
@@ -927,7 +948,8 @@ function display() {
       '</div><p class="result-summary">頭馬時間 ' +
       finishTime(r.plan[s.order[0]].finish) +
       (challenge ? "　·　挑戰得分 " + format(r.latePick?.paid ?? 0) + " 分"
-        : "　·　本場淨額 " + (net >= 0 ? "+" : "") + format(net) + " 枚") + "</p>" +
+        : "　·　本場淨額 " + (net >= 0 ? "+" : "") + format(net) + " 枚") + "</p>";
+    $("result-context").innerHTML =
       (today?.pick ? '<button class="meet-result" id="day-points" aria-haspopup="dialog">' +
         horses[today.pick.runner].name + " · 主力第 " + today.rounds[round-1].rank + " 名" +
         (today.rounds[round-1].double ? " · 雙倍" : "") + " +" + today.rounds[round-1].points +
@@ -939,8 +961,10 @@ function display() {
       '<span>' + (standing.champion ? "賽日總冠軍" : "賽日積分領先") + '</span>' +
       '<strong>' + horses[leader.runner].name + ' · ' + leader.points + ' 分</strong>' +
       icon("arrow") + '</button>');
+    $("result-context").hidden = !$("result-context").childElementCount;
     if ($("day-points")) $("day-points").onclick = seasonUI.open;
     if (showMeetTools) $("result-meet").onclick = showMeet;
+    ticketWatch.result();
   }
   field();
   ticketPanel();
@@ -1020,6 +1044,7 @@ function tick() {
     showOrder(order, stripKind);
     const podiumPhase = count > 0 ? "gates" : replay ? "replay" : r.phase;
     podiumWatch.update(order, podiumPhase, cameraState.selected);
+    ticketWatch.update(order, podiumPhase);
     $("countdown").hidden = (!live && !replay) || count <= 0;
     if (count > 0) $("countdown").textContent = count;
     $("distance-label").textContent =
@@ -1142,7 +1167,7 @@ $("closed").addEventListener("click", (e) => {
 });
 $("bet-form").onsubmit = async (e) => {
   e.preventDefault();
-  if (challenge) return;
+  if (challenge || busy || !ready || $("confirm").disabled || $("dialog").open) return;
   unlock();
   const ticket = {
     market,
@@ -1150,22 +1175,38 @@ $("bet-form").onsubmit = async (e) => {
     stake: Number($("stake").value),
     id: crypto.randomUUID(),
   };
-  const accepted = await act(
-    (g) => wager(g, ticket),
-    "已落注　" +
-      markets[market] +
-      " · " +
-      picksText(ticket) +
-      " · " +
-      ticket.stake +
-      " 枚",
-  );
-  if (accepted) audio.cue();
+  const reviewed = duplicateIds(game.race,ticket);
+  const number = game.race.number, balance = game.balance;
+  async function post() {
+    const accepted = await act(g => {
+      if (reviewed.length && g.balance !== balance) throw Error("餘額有變，請再核對注單。");
+      postReviewed(g,ticket,reviewed);
+    },"",number);
+    if (accepted) audio.cue();
+  }
+  if (!reviewed.length) return post();
+  dialog("再買相同注單？",
+    '<div id="repeat-slip"><b>' + markets[ticket.market] + " · " + picksText(ticket) +
+    "</b><p>已有 " + reviewed.length + " 張同注。再買一張會多扣 " + format(ticket.stake) +
+    " 枚，餘額由 " + format(balance) + " 變成 " + format(balance-ticket.stake) + " 枚。</p>" +
+    '<button type="button" id="repeat-back">保留原注</button>' +
+    '<button type="button" id="repeat-accept">再買 ' + format(ticket.stake) + " 枚</button></div>");
+  $("repeat-back").onclick = () => $("dialog").close();
+  $("repeat-accept").onclick = () => { $("dialog").close(); post(); };
+  $("repeat-back").focus({preventScroll:true});
 };
 $("ticket-list").onclick = (e) => {
+  const single = e.target.closest("[data-watch-ticket]");
+  if (single) {
+    ticketWatch.select(game.race.tickets[Number(single.dataset.watchTicket)]);
+    tick();
+    ticketWatch.followNow();
+    return;
+  }
   const watch = e.target.closest("[data-watch-pair]");
   if (watch) {
     const ticket = game.race.tickets[Number(watch.dataset.watchPair)];
+    ticketWatch.select(ticket);
     if (game.race.settlement && !replay) beginReplay();
     if (replay?.battle) playScope("finish");
     followPair(ticket);
@@ -1193,7 +1234,7 @@ async function startWatching(ticket) {
     if (challenge) startChallenge(g, challenge);
     else if (match) startMatch(g);
     else start(g);
-  }, challenge ? "" : "本場已封盤。");
+  });
   if (!started) return;
   if (twoRunnerMarket(ticket?.market)) followPair(ticket);
   else if (ticket) updateCamera(ticket.picks[0], cameraState.cam === "pack" ? "track" : cameraState.cam);
@@ -1630,7 +1671,8 @@ $("dialog").onclick = (e) => {
 $("rules-button").onclick = () =>
   dialog(
     "遊戲玩法 · v" + version,
-    "<ul><li><b>賽前落注</b><span>起始有 1,000 枚虛擬代幣。可以先睇本場步速，再選馬同注碼。每注由 10 枚起，以 10 枚為單位。同場可落多張注單，開跑前可取消。</span></li>" +
+    "<ul><li><b>賽前落注</b><span>起始有 1,000 枚虛擬代幣。可以先睇本場步速，再選馬同注碼。每注由 10 枚起，以 10 枚為單位。同場可落多張注單，相同組合及注碼要再確認，開跑前可取消。</span></li>" +
+    "<li><b>追返張注</b><span>直播下方顯示注單同當刻要追嘅馬。撳注單就跟拍，撳旁邊張數切換注單。「暫中」只按現時馬位計，過線後以正式賽果為準。完場撳「重溫」可以睇關鍵兩駒。</span></li>" +
     "<li><b>直播聲音</b><span>撳畫面右上角「開聲」、點亮相馬、確認投注或開跑就有聲。撳「有聲」可全部靜音。鏡頭列可分開開關音樂同音效，開關選擇會保留。報馬要裝置有廣東話聲線，另行開啟。</span></li>" +
     "<li><b>三段接力</b><span>正賽同賽季撳「免費組隊」，三棒用三匹唔同嘅馬。開跑後可改下一棒，領放馬過分段線即鎖定。按每駒跑該段嘅用時排名，由快至慢得 10、6、4、3、2、1 分。每場 12 分銅牌、18 分銀牌、24 分金牌。只計接力分，唔影響代幣。</span></li>" +
     "<li><b>賽季生涯</b><span>每季 12 個賽日，24 匹馬輪流出賽。撳賽季橫額揀主力馬，同日由下一場開跑計分，選定一場攞雙倍積分。主力得分獨立於投注同六場心水卡，唔落注都可以升級。</span></li>" +
