@@ -82,3 +82,7 @@
 ### Round 7c
 
 - `round7/{terrace,fitted}/saddle.mp4` 同一個 04 號近鏡，餘 255 米至結算後 6.5 秒，1× 有聲。精準位置用 `before/views/` 與 `fitted/views/` 嘅同名 02／04（bay、saddle），涵蓋日場、黃昏、濕地及夜場。另有 01、03、05、06、雙駒及長焦。`fitted/girth.json` 係馬腹、兩側、靴底共 97 個姿勢嘅採樣，`gearfit.log` 最頭兩行係範圍。測試見 `gear-red.log`、`fitted/gearpass.log`，騎師鏡頭同影片見 `fitted/gearfilm.log`。
+
+- R7 整合畫幅　`round7/{before,after}/views/index.json` 及兩邊各 83 張實機瀏覽器截圖。046370e 後嘅 R6 對 47b7ee1，83 組 cards 完全一致（檔名、畫幅、鏡頭、賽時、馬位、次序及畫面狀態），兩邊 errors 都係空。
+
+- R7 整合重測　`round7/run/{compare.md,compare.json,after-line.md,after-line.json,series.log}`。同層 original 及 candidate 各 3 份 run-N.json 同 run-N.metrics.json。原版 046370e、新版 47b7ee1。主體計算由開跑至結算。賽後六秒原始回調、提交間隔同有意停畫所佔區間分列。
