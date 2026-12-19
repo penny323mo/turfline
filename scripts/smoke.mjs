@@ -704,6 +704,8 @@ try {
   await panel(page, "more");
   await page.locator('[data-action="rules-button"]').click();
   assert(await page.locator("#dialog").isVisible());
+  const soundHelp = await page.locator("#dialog-body li").filter({ hasText: "直播聲音" }).innerText();
+  assert(soundHelp.includes("粵語現場短評") && soundHelp.includes("裝置朗讀字幕"));
   assert(await page.locator('#dialog a[href="https://freesound.org/people/Canukfa/sounds/143306/"]').isVisible());
   await page.locator("#close").click();
   await panel(page, "track");

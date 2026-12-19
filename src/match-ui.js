@@ -24,15 +24,14 @@ export function mountFriendMatch(code, opponent, invalidResult) {
     const number = i + 1;
     return courseOval({ venue: venueForRace(number) }).name + " " + distanceLabel(metresForRace(number));
   }).join(" ／ ");
-  if (invalidResult) {
-    message.textContent = "未能按注單核對，請對手重新分享。";
-    status.after(message);
-  }
-  function share(result) {
+  panel.querySelector("#match-invalid").hidden = !invalidResult;
+  async function share(result) {
     const address = new URL(location.href);
     address.search = new URLSearchParams({ match: code, ...(result && { result }) }).toString();
     address.hash = "";
-    return copyGameLink(address.href, input, message, result ? "已複製賽果連結。" : "已複製對戰連結。");
+    await copyGameLink(address.href, input, message, result ? "已複製賽果連結。" : "已複製對戰連結。");
+    // With large controls the manual link can sit behind the replay bar.
+    message.scrollIntoView({ block:"nearest", behavior:"instant" });
   }
   copyInvite.onclick = () => share();
   return game => {

@@ -106,3 +106,7 @@
 
 - R11　`round11/first-screen-red.json`、`round10/access/{final,final-wk}/` 同 `round11/{final,final-wk}/modes.json`，每邊 16 組，其中 14 組有票。詳情再對照 `round11/stories/lose-detail.jpg`、`round11/detail/stories/invalid-detail.jpg`、`round11/outcomes/{stories,stories-wk}/stories.json` 同 `round11/{outcomes,outcomes-wk}/modes.json`。最後兩組專驗好友對戰詳情。捲動回歸及修正見 `round11/scroll-red.log`、`scroll-smoke-red.log`、`r11-last.log` 同 `r11-outcomes.log`。
 - A7.1　`final/gpu.json`、`final/gpu.md` 同 `final/{diag60,diagnative}/{original,candidate}/run-1.json`，列表保留全場回調、組別、GPU 抽樣、動態機位、遺漏與原始影格時間戳。
+
+- R10 公開版　`release/r10/{receipt,bytes}.json`、`live/gates.json`、`dock/dock.json`、`dock-wk/dock.json` 保留實際應用程式同媒體比對、10 個起步畫面、三款賽果畫面同各自重播後狀態。
+- R11　`round11/scene-pairs.json` 同 `round11/scenes/index.json` 係 R11 主程式 99 組配對。A7.1 `round11/{streams,gpu}.{json,md}` 記錄同一畫布同時量兩條串流，原始序列喺 `round11/{shared,reversed}/{original,candidate}/`。
+- R11a　`round11/feedback/{before,before-wk,final,final-wk}/stories.json`、`round11/guide/{before,final}/help-{chrome,webkit}.json` 分別核對無效連結、模擬複製同聲音指引。新舊出閘影片 `preview/{before,after}/parade-and-gallop.mp4`，新片來源時間 `preview/after/paddock.json`，影片大小、指紋同音量 `preview/media.json`，本機播放、Range 同跳轉 `round11/on-demand/media-{chrome,webkit}.json`。
