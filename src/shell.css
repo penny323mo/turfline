@@ -39,6 +39,9 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 }
 .glass svg, .app-control svg { width:22px; height:22px; }
 .glass:hover,.app-control:hover { color:var(--green); background:var(--ink); }
+:is(#home-sound,#sound-master)[aria-busy="true"] {
+  color:#fff; background:#254941; box-shadow:inset 0 0 0 2px var(--green);
+}
 .edition { bottom:calc(var(--bottom) + 3vh); letter-spacing:.12em; color:#fff9; font:600 14px var(--display); }
 .edition i { width:19px; height:10px; background:repeating-linear-gradient(110deg,var(--green) 0 3px,transparent 3px 6px); }
 .game-logo { margin:0 0 clamp(26px,7.2vh,82px); width:fit-content; color:#fff; filter:drop-shadow(0 3px 10px #00121144); }

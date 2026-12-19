@@ -21,16 +21,18 @@ export function soundControls(sync, status) {
   const prefs = preferences();
   const audio = raceAudio(render);
   const speaking = () => commentary.getAttribute("aria-pressed") === "true";
-  let started = false, request = 0;
+  let started = false, opening = false, request = 0;
 
   function render() {
     const on = audio.active || speaking();
+    const pending = opening && !on;
+    master.setAttribute("aria-busy", String(pending));
     master.setAttribute("aria-pressed", String(on));
-    master.setAttribute("aria-label", on ? "全部靜音" : "開啟遊戲聲音");
-    master.querySelector("span").textContent = on ? "有聲" : "開聲";
+    master.setAttribute("aria-label", pending ? "正在接通，撳一下取消" : on ? "全部靜音" : "開啟遊戲聲音");
+    master.querySelector("span").textContent = pending ? "接通" : on ? "有聲" : "開聲";
     for (const [button, name, label] of channels) {
       const active = audio.active && prefs[name];
-      button.textContent = label + (active ? " 開" : " 關");
+      button.textContent = label + (active ? " 開" : pending && prefs[name] ? " …" : " 關");
       button.setAttribute("aria-label", (active ? "關閉" : "開啟") + label);
       button.setAttribute("aria-pressed", String(active));
     }
@@ -39,6 +41,8 @@ export function soundControls(sync, status) {
   async function apply(sample = false) {
     const id = ++request;
     const play = started && !prefs.muted && !document.hidden;
+    opening = play && !audio.active;
+    render();
     try {
       await audio.setChannels(play && prefs.music, play && prefs.effects);
       if (id !== request) return;
@@ -49,7 +53,10 @@ export function soundControls(sync, status) {
     } catch {
       if (id === request && play) status("暫時未能播放，請再撳「開聲」。");
     }
-    if (id === request) render();
+    if (id === request) {
+      opening = false;
+      render();
+    }
   }
 
   function choose(sample) {
@@ -58,7 +65,7 @@ export function soundControls(sync, status) {
     apply(sample);
   }
   master.onclick = () => {
-    prefs.muted = audio.active || speaking();
+    prefs.muted = opening || audio.active || speaking();
     if (speaking()) commentary.click();
     choose(!prefs.music);
   };
@@ -66,22 +73,23 @@ export function soundControls(sync, status) {
   for (const [button, name] of channels) {
     button.onclick = () => {
       const other = name === "music" ? "effects" : "music";
-      const enable = !audio.active || !prefs[name];
+      const enable = !(audio.active || opening) || !prefs[name];
       // The last channel doubles as mute. Remember its mix for the next unmute.
       prefs.muted = !enable && !prefs[other];
-      if (!audio.active) prefs[other] = false;
+      if (!audio.active && !opening) prefs[other] = false;
       if (!prefs.muted) prefs[name] = enable;
       choose(enable && name === "effects");
     };
   }
 
   function unlock() {
-    if (prefs.muted || audio.active || document.hidden) return;
+    if (prefs.muted || opening || audio.active || document.hidden) return;
     started = true;
     apply();
   }
   function hide() {
     ++request;
+    opening = false;
     audio.setChannels(false, false).catch(() => {});
     render();
   }

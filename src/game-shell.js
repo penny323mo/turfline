@@ -99,11 +99,12 @@ export function mountShell({ version, special, challenge, onCamera, onReturn }) 
   function soundIcon() {
     const active = master.getAttribute("aria-pressed");
     const button = $("home-sound");
+    button.setAttribute("aria-busy", master.getAttribute("aria-busy") || "false");
     button.setAttribute("aria-pressed", active);
     button.setAttribute("aria-label", master.getAttribute("aria-label"));
     button.innerHTML = icon(active === "true" ? "speaker" : "muted");
   }
-  new MutationObserver(soundIcon).observe(master, { attributes: true, attributeFilter: ["aria-pressed"] });
+  new MutationObserver(soundIcon).observe(master, { attributes: true, attributeFilter: ["aria-pressed","aria-busy"] });
   soundIcon();
   const slipTab = select('#race-tabs [data-pane="slip"]');
   slipTab.hidden = !!challenge;

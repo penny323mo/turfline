@@ -75,8 +75,39 @@ function turfImpact(ctx, hoof, variant) {
   return sample;
 }
 
+// Opening a device in the constructor can block the first tap. Where supported,
+// resume in the gesture, then connect to the system default asynchronously.
+// Only hand the context to the mixer once it has an audible output.
+async function openOutput() {
+  if (typeof AudioContext.prototype.setSinkId === "function") {
+    let output;
+    try {
+      output = new AudioContext({ sinkId:{ type:"none" } });
+      if (output.sinkId?.type === "none") {
+        await Promise.all([output.resume(), (async () => output.setSinkId(""))()]);
+        // The switch can resolve between the device's suspend and resume events.
+        // Wait for that resume so a pending mute cannot be undone by it.
+        if (output.state === "suspended") await output.resume();
+      } else await output.resume();
+      return output;
+    } catch {
+      // Some engines expose setSinkId but disallow routing in this document.
+      output?.close().catch(() => {});
+    }
+  }
+  const output = new AudioContext();
+  try {
+    await output.resume();
+    return output;
+  } catch (error) {
+    output.close().catch(() => {});
+    throw error;
+  }
+}
+
 export function raceAudio(onState) {
   let ctx, buffers, crowd, rain, score, music = false, effects = false, schedule = null;
+  let opening, revision = 0;
   let recordings, air, gate, lastFrame, cheer, reserve, preparedRace;
   const reserveSound = () => reserve ??= standReserve(ctx);
   function prepareStand() {
@@ -188,19 +219,23 @@ export function raceAudio(onState) {
   return {
     get active() { return (music || effects) && ctx?.state === "running" && !document.hidden; },
     async setChannels(playMusic, playEffects) {
+      const request = ++revision;
       if (!playEffects) resetEffects();
       if (!playMusic) score?.stop();
       if (!playMusic && !playEffects) {
         music = effects = false;
-        if (ctx) await ctx.suspend();
+        if (opening) await opening;
+        if (ctx && request === revision) await ctx.suspend();
         return;
       }
       if (!ctx) {
-        ctx = new AudioContext();
-        ctx.onstatechange = onState;
-      }
-      // Request playback within the click itself, before any async save or fetch.
-      const started = ctx.resume();
+        opening ??= openOutput().then(output => {
+          ctx = output;
+          ctx.onstatechange = onState;
+        }).finally(() => { opening = undefined; });
+        await opening;
+      } else await ctx.resume();
+      if (request !== revision) return;
       if (playMusic) score ??= raceMusic(ctx);
       if (playEffects) {
         buffers ??= stanceStarts.map((_, hoof) => [0, 1, 2].map(variant => turfImpact(ctx, hoof, variant)));
@@ -213,7 +248,6 @@ export function raceAudio(onState) {
       }
       music = playMusic;
       effects = playEffects;
-      await started;
     },
     step(race, runner, t, rate, until, replay, frame, duck = 1, stride = false, shot, screenSeparation) {
       if (!this.active) return;

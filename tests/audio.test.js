@@ -86,6 +86,47 @@ function audioHarness(t) {
   return { hits, buses, clock: () => ctx };
 }
 
+test("muting while the default output opens wins without starting a second context", async t => {
+  const { clock, hits } = audioHarness(t);
+  let release, count = 0;
+  globalThis.AudioContext = class extends AudioContext {
+    constructor(options) { super(); count++; this.sinkId = options?.sinkId; }
+    setSinkId(id) {
+      assert.equal(id, "");
+      return new Promise(resolve => { release = resolve; });
+    }
+  };
+  const audio = raceAudio();
+  const music = audio.setChannels(true,false);
+  const both = audio.setChannels(true,true);
+  assert.equal(audio.active,false);
+  const mute = audio.setChannels(false,false);
+  assert.equal(typeof release,"function");
+  release();
+  await Promise.all([music,both,mute]);
+  assert.equal(count,1);
+  assert.equal(audio.active,false);
+  assert.equal(clock().state,"suspended");
+  assert.equal(hits.length,0);
+  await audio.setChannels(true,false);
+  assert.equal(audio.active,true);
+  assert.equal(count,1);
+});
+
+test("an unavailable output switch releases the silent context and retries normal playback", async t => {
+  audioHarness(t);
+  const attempts = [];
+  globalThis.AudioContext = class extends AudioContext {
+    constructor(options) { super(); this.sinkId = options?.sinkId; attempts.push(this); }
+    async setSinkId() { throw Error("output switching unavailable"); }
+    async close() { this.state = "closed"; }
+  };
+  const audio = raceAudio();
+  await audio.setChannels(true,false);
+  assert.deepEqual(attempts.map(o=>o.state),["closed","running"]);
+  assert.ok(audio.active);
+});
+
 test("a long device output queue keeps four distinct hits and cancels pending hits on a paused replay", async t => {
   const { hits, clock } = audioHarness(t);
   const game = newGame(() => 0.42);

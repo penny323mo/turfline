@@ -678,6 +678,21 @@ export async function startStage(canvas, state, refresh) {
   }
   place(0);
   draw();
+  let cancelWarmup;
+  if (postLens && state.parade) {
+    const focused = !!focusRange;
+    const prepare = () => {
+      cancelWarmup = undefined;
+      if (state.parade && !document.hidden) postLens.prepareCut(scene, focused);
+    };
+    if (window.requestIdleCallback) {
+      const id = window.requestIdleCallback(prepare, { timeout:900 });
+      cancelWarmup = () => window.cancelIdleCallback(id);
+    } else {
+      const id = setTimeout(prepare, 150);
+      cancelWarmup = () => clearTimeout(id);
+    }
+  }
   renderer.setAnimationLoop(render);
   return {
     screenSeparation(runner, foil) {
@@ -700,6 +715,7 @@ export async function startStage(canvas, state, refresh) {
       cut = true;
     },
     stop() {
+      cancelWarmup?.();
       renderer.setAnimationLoop(null);
       postLens?.dispose();
     },

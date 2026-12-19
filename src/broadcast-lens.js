@@ -81,6 +81,19 @@ export function broadcastLens(renderer, camera) {
   const quad = new FullScreenQuad(material);
   let supported = true;
   return {
+    // A wide shot writes tone-mapped colours to the screen. A close shot
+    // writes linear colour to the lens target. Link the other set of shaders
+    // before the first cut, without drawing a second frame or reading it back.
+    prepareCut(scene, focused) {
+      if (!supported || gl.isContextLost()) return;
+      const previous = renderer.getRenderTarget();
+      try {
+        renderer.setRenderTarget(focused ? null : target);
+        renderer.compile(scene, camera);
+      } finally {
+        renderer.setRenderTarget(previous);
+      }
+    },
     draw(scene, focus, pan) {
       if (!supported || !focus) return renderer.render(scene, camera);
       const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;

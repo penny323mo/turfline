@@ -57,3 +57,10 @@
 - `round5d/{before,after,webkit}/handback/` 有指定 05 號長焦、手動走位圖及強制無 WebGL，分別喺 110 米及第一匹已到而最後一匹未到嘅畫面。first-over → return 係實際點按。強制造成嘅 WebGL context 錯誤已記入 deliberateContextFailures。
 - `round5d/r5d-info.log` 第一幀曾經 x = −18，`round5d/final/tickets-{c,wk}/` 同 `r5d-fixed.log` 為固定熱區後重跑結果，對應 `scripts/tickets.mjs`。
 - `round5d/{check,webcheck}/fullscreen/index.json` 同名截圖。分別係 Chrome、WebKit，另有 `r5d-webkit-hud.log`。
+
+### Round 6
+
+- `round6/{before,after,before-wide,after-wide}/programs.json`。同一個實際入場流程，觀察目標 WebGL 程式編譯，首切附近 ±350 ms。after 診斷檔只錄首次切鏡，無列入整場數據。`before/current.metrics.json`、`after/warm.metrics.json` 單獨比對著色準備前後嘅 72 秒實跑。
+- `round6/{before,probe,probe2,connect}/init-time.json`。連續新開瀏覽器，開聲、取樣率同輸出接通試驗。採用瀏覽器原取樣率，只有喺支援嘅介面才非同步連接預設輸出，唔查詢其他聆聽裝置。行為參考 [Chrome Web Audio 文件](https://developer.chrome.com/blog/audiocontext-setsinkid/)。
+- `round6/cancel-red/activation.json` 原生輸出仍然 running 嘅失敗例。修正後 `round6/settle-output/activation.json` 交替取消／喚醒，`round6/ready/activation{,-wk}.json` 正常、切換、拒絕及無支援等情況。WebKit 無提供同種裝置切換 API 嘅測試，只按可用正常途徑測兩項。另見 `round6/connect/soundcheck{,-wk}.json` 雙引擎賽事實測。
+- `round6/run/{original,candidate}/run-{1,2,3}.json` 同名 `.metrics.json` 為完整賽事。各次相同輸出尺寸、種子、抽籤、賠率、履歷隔離。順序舊新、新舊、舊新。程式比較在 `run/compare.json`，計算及界線見技術規格。
