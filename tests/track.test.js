@@ -90,6 +90,63 @@ test("both hocks keep their silhouette through flexion without inverting the upp
   }
 });
 
+test("front knees keep both sides of the folded joint in the correct order", async () => {
+  const bytes = await asset("horse-ayan.glb");
+  await loadAyanHorse("data:model/gltf-binary;base64," + bytes.toString("base64"));
+  const horse = makeAyanHorse(horses[0]), body = horse.group.getObjectByName("Object_11");
+  const point = i => body.getVertexPosition(i,new Vector3()).applyMatrix4(body.matrixWorld);
+  const joint = name => horse.group.getObjectByName(name).getWorldPosition(new Vector3());
+  function widths() {
+    horse.group.updateMatrixWorld(true);
+    // Measure across the bend, even when neither limb is vertical.
+    const normal = (arm,knee,hand) => {
+      const pivot = joint(knee);
+      const v = joint(arm).sub(pivot).normalize().add(pivot.sub(joint(hand)).normalize());
+      return new Vector3(0,v.z,-v.y).normalize();
+    };
+    const right = normal("upper_armR_44","forearmR_43","handR_42");
+    const left = normal("upper_armL_38","forearmL_37","handL_36");
+    return [
+      point(13951).sub(point(8553)).dot(right), point(9181).sub(point(2833)).dot(right),
+      point(12224).sub(point(4712)).dot(left), point(5354).sub(point(674)).dot(left),
+    ];
+  }
+  horse.waitAt(-.85);
+  const rest = widths();
+  assert.ok(rest.every(w => w > .13 && w < .14));
+  for (let i=0; i<144; i++) {
+    horse.seekDistance(780 + strideLength(1)*i/144,true,1200);
+    widths().forEach((w,j) => {
+      assert.ok(w > rest[j]*.7 && w < rest[j]*1.15,"knee section " + j + " at phase " + i + " width " + w);
+    });
+  }
+});
+
+test("the knees have continuous skin weights and closely spaced rings over the outside bend", async () => {
+  const bytes = await asset("horse-ayan.glb");
+  await loadAyanHorse("data:model/gltf-binary;base64," + bytes.toString("base64"));
+  const horse = makeAyanHorse(horses[0]), body = horse.group.getObjectByName("Object_11");
+  horse.waitAt(-.85);
+  horse.group.updateMatrixWorld(true);
+  const {position,skinIndex,skinWeight} = body.geometry.attributes, seams = new Map();
+  const knees = [new Set(),new Set()];
+  for (let i=0; i<position.count; i++) {
+    const p = body.getVertexPosition(i,new Vector3()).applyMatrix4(body.matrixWorld);
+    if (p.z < 0 || p.y < .55 || p.y > .65) continue;
+    knees[Number(p.x>0)].add(p.y);
+    const key = new Vector3().fromBufferAttribute(position,i).toArray().join();
+    const weights = [0,1,2,3].map(k=>[skinIndex.getComponent(i,k),skinWeight.getComponent(i,k)]);
+    assert.ok(Math.abs(weights.reduce((n,pair)=>n+pair[1],0)-1)<1e-6);
+    if (seams.has(key)) assert.deepEqual(weights,seams.get(key));
+    else seams.set(key,weights);
+  }
+  for (const knee of knees) {
+    const heights = [...knee].sort((a,b)=>a-b);
+    assert.ok(heights.at(-1)-heights[0] > .075);
+    for (let i=1; i<heights.length; i++) assert.ok(heights[i]-heights[i-1] < .021);
+  }
+});
+
 test("both forelegs blend into the chest without overstretching the skin through a running stride", async () => {
   const bytes = await asset("horse-ayan.glb");
   await loadAyanHorse("data:model/gltf-binary;base64," + bytes.toString("base64"));

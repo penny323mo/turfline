@@ -69,3 +69,7 @@
 
 - `round7/before/views/index.json` 同名實拍 83 張，`pilot/views/` 日、夜、濕地 18 張。前後 `{before,pilot}/stride/01.jpg` 至 `20.jpg` 原始全屏，同時間同資料，09 為 948.010 米。每邊 `hock.jpg` 只係原幀局部排列。
 - `round7/{before,pilot}/trackside.mp4` 及 `trackside-settled.json`，真速度同局兩條影片，逐幀時間有少量錄影偏差。精準比較用上述定時畫面。幾何投影以 `hocks.json` 嘅 widths 欄位同 `measure.json` 按脛骨方向量度，唔採用跨多段重疊幾何嘅 slices。另見 `hock-red.log`、`hock-green.log`、`r7a-tests.log` 同 `stride-pilot.log`。
+
+### Round 7a2
+
+- 前膝比較 `round7/{pilot,legs}/stride/05.jpg` 同 01–20 定時畫面，分別對應後腳修訂版同四肢修訂版。較早試驗 `knee/` 解決收窄，但外輪廓仍有尖角。正式版 `legs/` 有 `fore.json`、`measure.json`、`stride-check.log`、`tests.log` 同 `trackside.mp4`。舊版失敗項見 `round7/red-knee.txt`。

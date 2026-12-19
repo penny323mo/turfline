@@ -9,7 +9,8 @@ import { walkStride } from './parade.js';
 import { lateralBalance, sampleLead } from './gallop-lead.js';
 import { hoofPlant } from './hoof-plant.js';
 import { bindShoulderSkin } from './shoulder-skin.js';
-import { fitHocks } from './hock-skin.js';
+import { fitLegJoints } from './leg-skin.js';
+import { refineKnees } from './refine-knees.js';
 import { shapeForelegs } from './foreleg-shape.js';
 import { flexMuscles, muscleShapes } from './stride-muscles.js';
 import { windSilks } from './silks.js';
@@ -46,6 +47,7 @@ export async function loadAyanHorse(url = new URL('models/horse-ayan.glb', docum
       rest.setTime(0);
       gltf.scene.updateMatrixWorld(true);
       const body = gltf.scene.getObjectByName('Object_11');
+      refineKnees(body.geometry, SCALE, REST_GROUND);
       bindShoulderSkin(body, SCALE, REST_GROUND);
       shapeForelegs(body.geometry, SCALE, REST_GROUND);
       const muscles = muscleShapes(body.geometry, SCALE, REST_GROUND);
@@ -135,7 +137,7 @@ export function makeAyanHorse(spec, { software = false } = {}) {
   const body = horse.getObjectByName('Object_11');
   const breath = { value: 0 };
   const setCoat = finishCoat(body, spec.coat, spec.number, breath);
-  const bendHocks = fitHocks(body,SCALE);
+  const bendLegs = fitLegJoints(body,SCALE);
   fitEyes(horse.getObjectByName('Object_19'));
   horse.traverse(object => {
     if (!object.isMesh) return;
@@ -229,7 +231,7 @@ export function makeAyanHorse(spec, { software = false } = {}) {
     if (walking) walkAction.play();
     walkAction.enabled = walking;
     mixer.setTime(lead?.time ?? phase);
-    bendHocks();
+    bendLegs();
     flexMuscles(body.morphTargetInfluences, phase, weight, short, walking, lead);
     windSilks(rider.mesh, phase, walking ? 0.1 : weight * (1-0.7*short));
     placeRider(phase, weight, short, walking);
