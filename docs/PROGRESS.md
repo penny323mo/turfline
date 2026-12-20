@@ -230,3 +230,13 @@ A7 同 `046370e` 交替各跑三場，952 × 586 測試視窗回調中位 FPS 59
 - TEST RESULTS　獨立 Sol 對 1cd5063..cbc1343 嘅只讀覆核為 Approved with minor notes。覆核者重跑 23 項通過，指出手動終點機位撳 Home 只證明時間同控制列。構圖判定另用同場閘前截圖。實體手機及 VoiceOver 仍未驗。
 - PERFORMANCE COMPARISON　M6 Chrome，原版 046370e 對 cbc1343，952 × 586 同一場 1× 帶聲自動導播，各三次。擷取回調中位 FPS 59.77 → 59.50，1% low 43.10 → 32.60，P95／P99 16.8／16.8 → 16.8／16.8 ms。三場回調過 100 ms 共 2 → 0。390 × 844 各一場 59.78 → 59.75，1% low 43.78 → 42.39。主機負載有變，初版第 2 場 46.42 同改版第 2 場 1% low 27.15 都保留。無擷取另計一場 DrawFrame 59.84 → 59.95，1% low 41.39 → 45.48，交換完成最大仍有 101.59 ms。強制 2D 由 1.53.3 到 1.53.4 都約 10 次更新／秒。
 - QUALITY SCORE CHANGES　沿用 R13b 視覺自評。REGRESSIONS / REMAINING ISSUES　擷取 1% low 未達 A7，下限變差，無聲稱效能提升。NEXT PRIORITY　公開版核對及跨場玩法。VERDICT　PARTIAL PASS。
+
+## R14　九格爭霸及八線圖鑑 · v1.54.0
+
+- ROUND / CURRENT PHASE / CURRENT COMMIT　R14a，VERIFY，以公開發佈提交 a3f5b82 為基準。OBJECTIVE　令自由觀賽玩家有跨場攻守目標。
+- ACTUAL IMPROVEMENTS　主選單、亮相圈、賽後都可以出戰，唔需要先下注。開場揀對決馬匹同棋格、頭 200 米搶格、餘 600 米揀防守馬，餘 300 米鎖定，護盾一局一次。兩場快攻、八條線收集同戰報引導續局。休戰同重播保留進度。
+- BEFORE / AFTER EVIDENCE　round13b/scenes 原有同場畫面，round14/book 實際操作。Chrome 390 × 844 兩場連 1、5、9，新線 1/8。WebKit 594 × 368 第三場對手連 3、6、9。改前競猜下排受遮，改後四個視窗控制中心可點。加大按鈕 568 × 320 戰報再移去頂欄。
+- TEST RESULTS　兩個引擎都試過 11 版存檔升級、兩個分頁同時操作、2×、同局接力、護盾、注單及休戰。相同牌面同亂數比較有冇玩九格，賽跑計劃同派彩相同。
+- PERFORMANCE COMPARISON　呢批用時鐘控制，唔作效能判斷。QUALITY SCORE CHANGES　SELF-REVIEW，跨場目標可見度 44 → 76，依據係主選單、續局、追線同戰報都有直接入口。留存及真人樂趣未驗。
+- REGRESSIONS / REMAINING ISSUES　1,200 組離線試算，隨機落子揀馬勝 574，按走勢、棋盤同留盾策略勝 1,039。控制揀馬不變，指定線完成數隨機落子 121，追線提示 176。細號馬仍受原有出閘能力優勢影響，固定細號加自動防守勝 855。全部係規則測試，唔當玩家表現。
+- NEXT PRIORITY　獨立覆核、實時試玩、整場量度、公開驗收。VERDICT　PARTIAL PASS。

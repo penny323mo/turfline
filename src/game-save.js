@@ -6,8 +6,8 @@ export async function openGameSave(key = "player", initial = newGame, report = (
   let db;
   try {
     db = await new Promise((resolve, reject) => {
-      // Close older tabs before they can settle a race without its relay splits.
-      const request = indexedDB.open("turfline-arcade", 11);
+      // Older tabs must stop writing before they can settle without the grid result.
+      const request = indexedDB.open("turfline-arcade", 12);
       request.onblocked = () => report("blocked");
       request.onupgradeneeded = event => {
         if (event.oldVersion === 0) request.result.createObjectStore("save");

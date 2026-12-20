@@ -34,6 +34,10 @@
           <button class="menu-row primary" id="enter-race" data-route="race">
             <i data-icon="play"></i><span><strong id="entry-title">進入馬場</strong><small id="entry-info">自由賽事</small></span><i data-icon="next"></i>
           </button>
+          <button class="menu-row" id="cup-entry" hidden>
+            <span class="cup-badge" aria-hidden="true"></span>
+            <span><strong>九格爭霸</strong><small id="cup-entry-info">揀馬搶格 · 連成一線</small></span><i data-icon="next"></i>
+          </button>
           <a class="menu-row" id="season-link" href="?mode=season"><i data-icon="trophy"></i><span>賽季生涯</span><i data-icon="next"></i></a>
           <button class="menu-row" data-route="challenges"><i data-icon="flag"></i><span>挑戰模式</span><i data-icon="next"></i></button>
         </div>
@@ -266,10 +270,12 @@
                 <input type="url" id="challenge-url" aria-label="挑戰連結" readonly hidden />
                 <p id="challenge-status" role="status"></p>
               </section>
+              <section id="cup-finish" aria-label="九格爭霸賽果" hidden></section>
               <section id="analyst-result" aria-label="賽日對決賽果" hidden></section>
               <section id="result-context" aria-label="賽日積分及排名" hidden></section>
               <div id="closed" class="closed" hidden></div>
               <div class="line-up">
+                <button id="cup-open" type="button" aria-haspopup="dialog" hidden></button>
                 <section id="analyst-open" aria-label="免費賽日對決" hidden>
                   <button type="button" id="analyst-board" aria-haspopup="dialog"></button>
                   <div class="analyst-pair"><div id="analyst-preview"></div><i>VS</i><div id="analyst-rival"></div></div>
@@ -321,6 +327,20 @@
                   <div id="podium-runners" role="group" aria-label="點選注單馬匹跟拍"></div>
                 </section>
                 <section class="late-pick" id="late-pick" aria-labelledby="late-pick-title" hidden>
+                  <section id="cup-live" aria-labelledby="cup-live-title" hidden>
+                    <div class="cup-strip">
+                      <span class="cup-badge" aria-hidden="true"></span>
+                      <div><strong id="cup-live-title" role="status"></strong><small id="cup-detail"></small></div>
+                      <button type="button" id="cup-other" aria-expanded="true"></button>
+                    </div>
+                    <div id="cup-match" hidden>
+                      <div id="cup-picks" role="group" aria-label="揀邊匹先過終點"></div>
+                      <button id="cup-shield" type="button"></button>
+                    </div>
+                    <div id="cup-meter" aria-hidden="true" hidden><i></i></div>
+                    <div class="cup-info"><button type="button" id="cup-follow">雙駒跟拍</button><span id="cup-clock"></span></div>
+                    <span id="cup-error" role="alert"></span>
+                  </section>
                   <div class="late-heading">
                     <h3 id="late-pick-title">尾段預測</h3>
                     <span id="late-clock" hidden></span>

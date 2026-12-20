@@ -3,6 +3,7 @@ export function predictionView(stage) {
   if (stage.classList.contains("cinema")) return null;
   const panel = stage.querySelector("#late-pick");
   if (!panel || panel.hidden || (panel.querySelector("#late-options").hidden && !panel.classList.contains("relay-playing") &&
+      !panel.classList.contains("cup-playing") &&
       !panel.querySelector("#duel-live:not([hidden]) #duel-contest:not([hidden])"))) return null;
   const { top: origin, left, width, height } = stage.getBoundingClientRect();
   const bounds = panel.getBoundingClientRect();

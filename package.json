@@ -1,6 +1,6 @@
 {
   "name": "turfline-arcade",
-  "version": "1.53.4",
+  "version": "1.54.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,7 @@
     "smoke": "node scripts/smoke.mjs",
     "smoke:meeting": "node scripts/meeting.mjs",
     "smoke:tickets": "node scripts/tickets.mjs",
+    "smoke:grid": "node scripts/grid.mjs",
     "smoke:duo": "node scripts/duo.mjs",
     "measure:playback": "node scripts/measure-playback.mjs"
   },

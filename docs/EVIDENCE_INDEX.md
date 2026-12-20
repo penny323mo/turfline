@@ -139,3 +139,6 @@
 
 - R13c　開閘播放及轉向見 `round13b/film-check.json`、`round13b/rotation/resize-{chrome,webkit}.json` 同旁邊逐次畫幅實圖。
 - R13c　實時整場指標見 `round13/{run,phone,radar-run}/compare.md`、`round13/compositor/trace.md`、`round13/conditions.jsonl`。3D 擷取、合成、強制 2D 分開保留。
+
+- R14a　`round14/{grid-red,grid-green,route-red,route-green}.log`、`round14/{strategy-pilot,strategy,collection}/results.json`，規則同固定賽程策略試算。每組用同一批最多五場嘅計劃，所有揀馬判準只讀當刻及以前嘅資料。
+- R14a　`round14/{pilot,compact,compact2,large,book,book-fit}/` 包括實圖、按鈕中心命中紀錄及原有失敗樣本。`round14/tabs-pilot/grid-{chrome,webkit}/grid.json` 記錄兩頁交易。正式測試新增 `scripts/grid.mjs`。

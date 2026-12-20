@@ -2,7 +2,7 @@
    portrait broadcast clear for the runner even while predictions are open. */
 #stage:is(:fullscreen,.expanded) #race-call .call-live::before { display:none; }
 #stage:is(:fullscreen,.expanded)[data-phase="running"]:has(#race-call:not([hidden]))
-    #late-pick[data-pick="waiting"]:has(#duel-live[hidden]):not(.relay-playing) { display:none; }
+    #late-pick[data-pick="waiting"]:has(#duel-live[hidden]):not(.relay-playing):not(.cup-available) { display:none; }
 @media (orientation:portrait) {
   #stage:is(:fullscreen,.expanded)[data-phase="running"] .feed-meta { display:none; }
   #stage:is(:fullscreen,.expanded)[data-phase="running"] #race-bug {

@@ -1,4 +1,6 @@
 import { mountShell, preferredView } from "./game-shell.js";
+import { mountGrid } from "./grid-ui.js";
+import { boardResult } from "./grid-cup.js";
 import { horses as classicHorses, cameras } from "./data.js";
 import { fieldOf, runnerId, startsFor } from "./roster.js";
 import { dayScore, seasonComplete } from "./season.js";
@@ -395,6 +397,18 @@ const analyst = showMeetTools && !budget && !season ? mountAnalyst({
   },
   review: reviewPair,
 }) : null;
+const gridCup = analyst && mountGrid({
+  act, dialog, unlock, audio, start: startWatching, refresh: tick,
+  advance: () => act(next, "新一場已開放投注。"),
+  follow: (player, rival) => {
+    if (!game.race.grid || replay || game.race.phase !== "running") return;
+    if (straightLock?.grid && straightLock.rival === rival) updateCamera(player, straightLock.cam, null);
+    else updateCamera(player, "duel", null, {
+      rival, cam: straightLock?.cam ?? cameraState.cam, race: game.race.number, grid: true,
+    });
+    tick();
+  },
+});
 new ResizeObserver(() => drawRadar()).observe(mapCanvas);
 new ResizeObserver(() => {
   const deck = $("replay-deck");
@@ -966,6 +980,7 @@ function display() {
     : replay ? "重播排名" : done
       ? "正式賽果"
       : "場上排名";
+  const inCup = done && gridCup && r.grid?.result;
   $("next")?.remove();
   $("closed").innerHTML = done
     ? '<div class="eyebrow small">OFFICIAL RESULT</div><h3>' +
@@ -981,14 +996,15 @@ function display() {
       (matchEnd ? '<p><a href="#match-panel">比較同分享對戰賽果</a></p>' : "") +
       (!challenge ? '<button type="button" id="compare-result" aria-haspopup="dialog">賽後拆局 · 兩駒走位圖　↗</button>' : "") +
       '<button class="next-race" id="next">' +
-      (seasonEnd ? "查看賽季總結" : matchEnd ? "開新對戰" : budgetEnd ? "再挑戰一次" : round === racesPerMeet ? "下一個賽日" : "下一場賽事") + '<span aria-hidden="true">　→</span></button>'
+      (inCup ? boardResult(game.gridCup.cells) ? "新一局" : "下場佈陣" :
+        seasonEnd ? "查看賽季總結" : matchEnd ? "開新對戰" : budgetEnd ? "再挑戰一次" : round === racesPerMeet ? "下一個賽日" : "下一場賽事") + '<span aria-hidden="true">　→</span></button>'
     : '<div class="eyebrow small">BETTING CLOSED</div><h3>投注已封盤</h3><p>本場已確認 ' +
       (r.tickets.length + (currentCarry(game) ? 1 : 0)) +
       ' 張注單。點選下列馬匹可即時跟拍。</p><div id="running-ladder"></div>';
   if (done)
     for (const slot of $("closed").querySelectorAll("[data-gap]"))
       slot.textContent = finishTime(r.plan[Number(slot.dataset.gap)].finish);
-  if (done) $("next").onclick = seasonEnd ? seasonUI.open : matchEnd ? () => location.assign("?match=new") : budgetEnd
+  if (done) $("next").onclick = inCup ? gridCup.continueCup : seasonEnd ? seasonUI.open : matchEnd ? () => location.assign("?match=new") : budgetEnd
     ? () => act(g => restartBudget(g), "新一局限額挑戰開始。")
     : () => act(match ? nextMatch : next, "新一場已開放投注。");
   if ($("compare-result")) $("compare-result").onclick = () => {
@@ -1058,6 +1074,7 @@ function display() {
   showWinningMove(done && !replay && ready && raceTurningPoint(r)?.move);
   showModeResult(done && !replay && ready && modeLabel);
   analyst?.show(game, cameraState.selected, ready && !busy, replay);
+  gridCup?.show(game,ready && !busy,replay);
   if ($("dialog").open && $("meet-select")) renderMeet();
   if ($("dialog").open && $("form-comparison")) renderForm?.();
   tick();
@@ -1247,6 +1264,7 @@ function tick() {
   if (!showDuel?.(game, snap, !!replay, ready && !busy))
     showLatePick(r, snap, !!replay, ready && !busy);
   showRelay?.(game, snap, replay, ready && !busy, cameraState.selected);
+  gridCup?.live(game,snap,!!replay,ready && !busy,straightLock);
   analyst?.progress(r, snap, !!straightLock?.analyst);
   syncSound(snap);
   paintInset(r, live || replay ? snap : null, cameraState.selected);
@@ -1317,19 +1335,22 @@ function followPair(ticket) {
   tick();
 }
 $("refill").onclick = () => { if (!challenge && !fixedWallet(game)) act(refill, "已領取 1,000 枚遊戲代幣。"); };
-async function startWatching(ticket) {
+async function startWatching(ticket, prepare, number = game.race.number) {
   unlock();
   const started = await act(g => {
+    prepare?.(g);
     if (ticket && !g.race.tickets.some(t => t.id === ticket.id))
       throw Error("呢張注單已取消，請重新揀馬。");
     if (challenge) startChallenge(g, challenge);
     else if (match) startMatch(g);
     else start(g);
-  });
-  if (!started) return;
+  }, "", number);
+  if (!started) return false;
   if (twoRunnerMarket(ticket?.market)) followPair(ticket);
   else if (ticket) updateCamera(ticket.picks[0], cameraState.cam === "pack" ? "track" : cameraState.cam);
   else if (carryLeg(game)) updateCamera(carryLeg(game).runner);
+  else if (!game.race.tickets.length && game.race.grid)
+    updateCamera(game.race.grid.runner, cameraState.cam, null);
   else if (!game.race.tickets.length && game.meetPicks?.[game.race.number] != null)
     updateCamera(game.meetPicks[game.race.number], cameraState.cam, null);
   else if (!game.race.tickets.length && season && dayScore(game).pick)
@@ -1338,6 +1359,7 @@ async function startWatching(ticket) {
     updateCamera(game.race.relay.runners[0], cameraState.cam, null);
   $("stage").focus({ preventScroll: true });
   if (!$("stage").contains($("speed"))) $("stage").scrollIntoView({ block: "nearest" });
+  return true;
 }
 $("start").onclick = () => startWatching();
 $("challenge-share").onclick = () => {
@@ -1799,6 +1821,7 @@ $("rules-button").onclick = () =>
     "<ul><li><b>賽前落注</b><span>起始有 1,000 枚虛擬代幣。可以先睇本場步速，再選馬同注碼。每注由 10 枚起，以 10 枚為單位。同場可落多張注單，相同組合及注碼要再確認，開跑前可取消。</span></li>" +
     "<li><b>追返張注</b><span>直播下方顯示注單同當刻要追嘅馬。撳注單就跟拍，撳旁邊張數切換注單。「暫中」只按現時馬位計，過線後以正式賽果為準。完場撳「重溫」可以睇關鍵兩駒。</span></li>" +
     "<li><b>直播聲音</b><span>撳「開聲」聽現場聲，撳「有聲」就全部靜音。音樂、音效同「報馬」可以分開開關，遊戲會記住你嘅選擇。「粵語現場短評」係內置錄音。裝置有粵語聲線，仲可以喺設定揀「裝置朗讀字幕」。</span></li>" +
+    "<li><b>九格爭霸</b><span>自由場免費玩。每行對決馬匹唔同，開八線圖鑑可以標記路線。揀格、揀馬，頭馬跑滿 200 米時兩駒之中較前一方得格。對手再揀空格，餘 600 米揀當時最接近嘅兩駒邊匹先過線，餘 300 米截止。冇揀就用開窗時較前一匹。每局一次護盾，使用後估錯留空，估中得格。先橫、直或斜連三格就贏，滿盤無連線就多格勝。勝出收集實際連成嘅線，兩場連線另記快攻。可以休戰，唔影響投注同代幣。</span></li>" +
     "<li><b>三段接力</b><span>正賽同賽季撳「免費組隊」，三棒用三匹唔同嘅馬。開跑後可改下一棒，領放馬過分段線即鎖定。按每駒跑該段嘅用時排名，由快至慢得 10、6、4、3、2、1 分。每場 12 分銅牌、18 分銀牌、24 分金牌。只計接力分，唔影響代幣。</span></li>" +
     "<li><b>賽季生涯</b><span>每季 12 個賽日，24 匹馬輪流出賽。撳賽季橫額揀主力馬，同日由下一場開跑計分，選定一場攞雙倍積分。主力得分獨立於投注同六場心水卡，唔落注都可以升級。</span></li>" +
     "<li><b>馬房情報</b><span>比較兩匹馬嘅出閘、爆發、耐力同末段。適性按途程同步速計算，最近五場名次亦會影響新賽事嘅開盤權重。撳星號可設定正賽下一場預設跟拍馬，投注選擇維持不變。</span></li>" +

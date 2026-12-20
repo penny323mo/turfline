@@ -1,5 +1,6 @@
 import { courseLength, courseOval, courseStart, LENGTH, venueForRace } from "./course.js";
 import { lockAnalyst } from "./analyst.js";
+import { closestPair, cupPosition, gridAttack, settleGrid } from "./grid-cup.js";
 import { planLeadChanges } from "./gallop-lead.js";
 import { planRacingLines } from "./traffic.js";
 import { duelCard, meetNumber, meetRound, pointsByRank, racesPerMeet } from "./meet.js";
@@ -409,6 +410,42 @@ export function snapshotAt(race, t) {
     remaining: Math.max(0, Math.ceil(LENGTH - Math.max(...ds))),
   };
 }
+// Each mark is timed from the leader's actual crossing. Do not pick the
+// defence matchup until 600 m, or award either square outside settlement.
+const gridClocks = new WeakMap();
+export function gridTurn(game, time) {
+  const { race } = game, { grid, plan } = race;
+  if (!grid || race.phase !== "running") return null;
+  let clock = gridClocks.get(plan);
+  if (!clock) {
+    clock = { first: leaderTimeAt(plan, courseStart(race) + 200),
+      open: leaderTimeAt(plan, LENGTH - 600), close: leaderTimeAt(plan, LENGTH - 300) };
+    gridClocks.set(plan, clock);
+  }
+  const { first, open, close } = clock;
+  if (time < first) return { phase: "attack" };
+  // Only cache plan-derived positions. Board state may change between tabs.
+  clock.order ??= snapshotAt(race, first).order;
+  const claim = gridAttack(game, clock.order);
+  if (claim.result) return { phase: "complete", ...claim };
+  if (time < open) return { phase: "claimed", ...claim };
+  const pair = clock.pair ??= closestPair(snapshotAt(race, open));
+  return { phase: time < close ? "defend" : "locked", ...claim, open, close, pair, guard: grid.guard ?? pair[0] };
+}
+
+export function defendGrid(game, action, now = Date.now()) {
+  const race = game.race;
+  const turn = gridTurn(game, elapsed(race, now));
+  if (turn?.phase !== "defend") throw Error("餘 600 至 300 米先可以防守。");
+  if (action === "shield") {
+    if (race.grid.shield || cupPosition(game).shieldUsed) throw Error("今局已經用咗護盾。");
+    race.grid.shield = true;
+  } else {
+    if (!turn.pair.includes(action)) throw Error("請揀防守對決嘅馬匹。");
+    race.grid.guard = action;
+  }
+}
+
 export function lockLatePick(game, runner, quotedReward, now = Date.now()) {
   lockPrediction(game, runner, quotedReward, now, false);
 }
@@ -492,6 +529,7 @@ export function settle(game, now = Date.now()) {
   }
   const carry = settleCarry(game, order, totals);
   r.settlement = { order, ...totals };
+  if (r.grid) settleGrid(game, gridTurn(game, Infinity), order);
   r.phase = "settled";
   const pick = r.latePick;
   if (pick) {

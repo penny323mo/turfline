@@ -340,6 +340,16 @@ export function raceAudio(onState) {
       play(source,gain,ctx.currentTime);
       if (!replayRate) chime([[0,720],[.08,1076]],.064,.36);
     },
+    grid(event) {
+      const notes = {
+        claim: [[0,660],[.08,990]],
+        loss: [[0,494],[.09,370]],
+        defend: [[0,587],[.09,587],[.19,880]],
+        shield: [[0,494],[.05,740],[.11,988]],
+        victory: [[0,523],[.10,659],[.20,784],[.32,1046]],
+      };
+      chime(notes[event], .049, event === "victory" ? .37 : .19);
+    },
     cue() {
       chime([[0, 587], [0.075, 880]], 0.065, 0.15);
     },
