@@ -1,7 +1,7 @@
-import { courseOval, courseStart, LENGTH } from "./course.js";
+import { courseOval, LENGTH } from "./course.js";
 import { horses } from "./data.js";
-import { PHOTO_FPS, photoFinish } from "./photo-finish.js";
-import { distance, snapshotAt, stopDistance } from "./race.js";
+import { PHOTO_FPS, photoFinish, photoFrame } from "./photo-finish.js";
+import { distance } from "./race.js";
 import { lightForRace } from "./race-light.js";
 import { surfaceOf } from "./turf-surface.js";
 
@@ -20,13 +20,7 @@ const state = {
   get light() { return lightForRace(clip.race.number); },
   get wet() { return surfaceOf(clip.race).id === "wet"; },
   courseFrame() {
-    const { race } = clip, frame = snapshotAt(race, cursor);
-    frame.plan = race.plan;
-    frame.start = courseStart(race);
-    frame.oval = this.oval;
-    frame.speeds = race.plan.map((runner, i) => (frame.ds[i] - distance(runner, cursor - 0.05)) / 0.05);
-    frame.stops = race.plan.map(stopDistance);
-    return frame;
+    return photoFrame(clip.race,cursor);
   },
 };
 
@@ -141,10 +135,18 @@ async function present(seed) {
   render();
 }
 
-$("photo-back").onclick = () => seek(frameNumber - 1);
-$("photo-forward").onclick = () => seek(frameNumber + 1);
-slider.oninput = () => seek(clip.firstFrame + Number(slider.value));
-$("photo-next").onclick = () => present(randomCase());
-scene.addEventListener("webglcontextlost", () => { useMap(); render(); });
-const code = new URLSearchParams(location.search).get("case");
-present(/^\d{1,10}$/.test(code ?? "") && Number(code) <= 0xffffffff ? Number(code) : randomCase());
+const query = new URLSearchParams(location.search);
+const code = query.get("case");
+const fixed = /^\d{1,10}$/.test(code ?? "") && Number(code) <= 0xffffffff ? Number(code) : null;
+if (query.get("mode") === "shutter") {
+  document.body.classList.add("shutter-game");
+  const { mountShutter } = await import("./shutter-ui.js");
+  mountShutter(fixed);
+} else {
+  $("photo-back").onclick = () => seek(frameNumber - 1);
+  $("photo-forward").onclick = () => seek(frameNumber + 1);
+  slider.oninput = () => seek(clip.firstFrame + Number(slider.value));
+  $("photo-next").onclick = () => present(randomCase());
+  scene.addEventListener("webglcontextlost", () => { useMap(); render(); });
+  present(fixed ?? randomCase());
+}

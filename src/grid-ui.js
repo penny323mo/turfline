@@ -1,6 +1,7 @@
 import { boardResult, cupPosition, gridGoal, gridLines, gridPair, gridRoutes, planGrid } from "./grid-cup.js";
 import { profileFor } from "./runner-profile.js";
 import { fieldOf } from "./roster.js";
+import { shutterLink } from "./shutter.js";
 import { mountGridLive } from "./grid-live.js";
 
 const $ = id => document.getElementById(id);
@@ -164,7 +165,7 @@ function moves(r) {
   return [first,second];
 }
 
-export function mountGrid({ act, start, advance, dialog, refresh, follow, audio, unlock, review, preview }) {
+export function mountGrid({ act, start, advance, dialog, refresh, follow, audio, unlock, review, preview, savedGame }) {
   const entry = $("cup-entry"), invite = $("cup-open"), finish = $("cup-finish");
   const live = mountGridLive({ act, refresh, follow, audio, board, preview });
   // Move the one recap button on very short screens, keeping the podium and
@@ -215,12 +216,16 @@ export function mountGrid({ act, start, advance, dialog, refresh, follow, audio,
     }
     const resource = race.grid.call ? "用盾改攻第 " + (move.target+1) + " 格 · 原第 " + (move.from+1) + " 格留空" :
       race.grid.counter ? "已押盾反攻 · 今局無盾" : cup.shieldUsed ? "護盾已用" : "護盾尚餘一次";
+    const target = opponent == null ? race.grid.runner : move.guard;
+    const link = savedGame() && shutterLink(race,target,opponent ?? rival);
     dialog("九格戰報",'<div id="cup-summary"><div class="cup-meta">' + scoreLine(cup) + '</div>' +
       '<div class="cup-layout"><div class="cup-map"><div class="cup-key"><b>○ 你</b><b>× 對手</b></div>' +
       board(cup.cells) + '<p class="cup-reward">' + reward.join(" · ") + '</p></div><div class="cup-play"><strong>' + headline(cup) + '</strong><p>' + line +
       '</p><div class="cup-leg"><small>頭 200 米 · 對手 ' + tag(rival) + ' 號</small><b>' + first + '</b></div>' +
       contest + '<p>' + resource + '</p>' +
-      '<button id="cup-continue">' + (result ? "新一局" : "下一場佈陣") + '　→</button></div></div></div>');
+      '<div class="cup-end">' + (link ? '<a id="cup-shutter">影 ' + tag(target) + ' 號壓線</a>' : '') +
+      '<button id="cup-continue">' + (result ? "新一局" : "下一場佈陣") + '　→</button></div></div></div></div>');
+    if (link) $("cup-shutter").href = link;
     $("cup-summary").dataset.race = race.number;
     if (opponent != null) $("cup-review").onclick = () => {
       if (game.race.number !== race.number || game.race.phase !== "settled") return;

@@ -1,6 +1,28 @@
 import { newGame } from "./race.js";
 import { syncCarryHistory } from "./carry-ticket.js";
 
+// Post-race photography never creates a save, upgrades the database or
+// performs the normal carry-ticket synchronisation.
+export function readPhotoRace() {
+  return new Promise((resolve,reject) => {
+    const request = indexedDB.open("turfline-arcade");
+    request.onupgradeneeded = () => request.transaction.abort();
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      try {
+        const get = db.transaction("save","readonly").objectStore("save").get("player");
+        get.onerror = () => reject(get.error);
+        get.onsuccess = () => resolve(get.result?.race);
+      } catch (error) {
+        reject(error);
+      } finally {
+        db.close();
+      }
+    };
+  });
+}
+
 // Updating the wallet and its race in one read/write transaction serializes tabs and settlement.
 export async function openGameSave(key = "player", initial = newGame, report = () => {}) {
   let db;

@@ -54,6 +54,7 @@
         <button class="back" data-back><i data-icon="back"></i>主選單</button>
         <h2>挑戰模式</h2>
         <div class="play-list">
+          <a class="menu-row" id="shutter-link" href="./photo.html?mode=shutter"><i data-icon="camera"></i><span><strong>壓線快門</strong><small>三鏡逐步加速，睇準馬鼻影相攞分</small></span><i data-icon="next"></i></a>
           <a class="menu-row" id="challenge-link" href="?challenge=daily"><i data-icon="calendar"></i><span><strong>每日直路挑戰</strong><small>入直路後揀頭馬，最後 200 米截止</small></span><i data-icon="next"></i></a>
           <a class="menu-row" id="budget-link" href="?mode=budget"><i data-icon="ticket"></i><span><strong>六場限額挑戰</strong><small>300 枚代幣起步，目標 360 枚</small></span><i data-icon="next"></i></a>
           <a class="menu-row" id="match-link" href="?match=new"><i data-icon="friends"></i><span><strong>三場好友對戰</strong><small>分享賽程，同朋友鬥代幣餘額</small></span><i data-icon="next"></i></a>
@@ -315,6 +316,7 @@
                       <select id="battle-b" aria-label="重溫對手"></select>
                     </div>
                     <p id="battle-summary"></p>
+                    <a id="battle-shutter" hidden>影壓線</a>
                     <button id="review-battle" type="button"><span aria-hidden="true">▶</span> 交鋒重溫</button>
                   </section>
                 </div>

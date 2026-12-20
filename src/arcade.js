@@ -323,10 +323,11 @@ const cameraState = {
 const mapCanvas = $("race-map");
 const paintMap = createRadar(mapCanvas, runner => updateCamera(runner));
 const paintInset = createCourseInset($("course-inset"));
+const savedGame = () => !!save && !save.temporary && !saveOutdated;
 const battleReview = mountBattleReview(season ? "season" : budget ? "budget" : challenge ? "challenge" : match ? "match" : "player", () => {
   beginReplay("battle");
   if (!$("stage").contains($("replay-deck"))) $("stage").scrollIntoView({ block: "start" });
-});
+}, savedGame);
 const showLiveCommentary = createLiveCommentary((runner, pair) => {
   if (pair) followPair(pair);
   else updateCamera(runner, cameraState.cam === "pack" ? "duel" : cameraState.cam, null);
@@ -424,7 +425,7 @@ function previewGridPair(pair, opening = false) {
   updateCamera(runner,"auto",null,{ preview, rival, cam:"auto", race:game.race.number },false);
 }
 const gridCup = analyst && mountGrid({
-  act, dialog, unlock, audio, start: startWatching, refresh: tick, review: reviewPair, preview:previewGridPair,
+  act, dialog, unlock, audio, start: startWatching, refresh: tick, review: reviewPair, preview:previewGridPair, savedGame,
   advance: number => act(next, "新一場已開放投注。", number),
   follow: (player, rival, retarget = false) => {
     if (!game.race.grid || replay || game.race.phase !== "running") return;
@@ -1033,6 +1034,12 @@ function display() {
   if (done)
     for (const slot of $("closed").querySelectorAll("[data-gap]"))
       slot.textContent = finishTime(r.plan[Number(slot.dataset.gap)].finish);
+  if (done && !ready) {
+    // A return from photo practice can restore the result before its stage.
+    // act() cannot advance the race until the stage is ready.
+    $("next").disabled = true;
+    $("next").textContent = "載入中…";
+  }
   if (done) $("next").onclick = inCup ? gridCup.continueCup : seasonEnd ? seasonUI.open : matchEnd ? () => location.assign("?match=new") : budgetEnd
     ? () => act(g => restartBudget(g), "新一局限額挑戰開始。")
     : () => act(match ? nextMatch : next, "新一場已開放投注。");

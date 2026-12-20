@@ -271,7 +271,7 @@ export async function startStage(canvas, state, refresh) {
     const t = state.time;
     const crossing = state.finishReview;
     const photoPair = state.photoPair;
-    const race = state.courseFrame?.();
+    const race = state.courseFrame?.(dt);
     const start = race?.start ?? 0;
     const parade = !!state.parade;
     const paradeTime = parade ? state.paradeTime : 0;
@@ -421,6 +421,16 @@ export async function startStage(canvas, state, refresh) {
         look.set(centre,0.85,1200);
         eye.set(centre-back,0.85+back*0.55,1200);
         fov = photoPair ? 41 : 38;
+        if (state.shutter) {
+          // Keep a telephoto view perpendicular to the line. Centre the
+          // marked horse and leave more room on the approach side.
+          const tilt = .46, reach = 19;
+          look.set(a,1.12,LENGTH);
+          eye.set(a-reach,1.12+reach*tilt,LENGTH);
+          const height = Math.max(4.5,8.3/camera.aspect);
+          fov = THREE.MathUtils.radToDeg(2*Math.atan(height/(2*reach*Math.hypot(1,tilt))));
+          shift = -.30*Math.tan(THREE.MathUtils.degToRad(fov/2))*camera.aspect;
+        }
       } else {
         eye.set(-17 * screenWidthBias, 8.2 * screenWidthBias, 1200);
         look.set(0, 1.2, 1200);
@@ -674,6 +684,7 @@ export async function startStage(canvas, state, refresh) {
   function draw() {
     if (postLens) postLens.draw(scene, focusRange, pan);
     else renderer.render(scene, camera);
+    state.onShutterFrame?.(canvas);
     if (software) {
       const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       if (fence) pendingFrames.push(fence);

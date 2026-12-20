@@ -1,3 +1,5 @@
+@import "./shutter.css";
+
 /* Same back affordance and safe-area boundaries for the two standalone tools. */
 body:is(.collection,.photo-game) {
   --green:#d7ff56; --line:#2a3a3d; --panel:#132326; --surface:#132326; --dim:#abc0c1;

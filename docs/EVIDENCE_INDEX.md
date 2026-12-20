@@ -161,3 +161,12 @@
 - A25.4　`verified/film/play.mp4` 係固定賽程、實速操作、原聲。首場 1×，之後兩場手動撳 2×。`verified/modes/` 另有刻意佈置嘅即勝、即敗、無盾及無需再守嘅賽局。測試賬戶只存虛擬代幣。`verified/all-regress.log` 包含雙 3D 及刻意停用其中一邊 WebGL 嘅後備流程。
 - A7　`perf/run/compare.md` 固定反攻三對同場實速，每場各有原始 JSON 及 metrics。賽後六秒見 `perf/run/after-line.md`。另有 `perf/call/` 同 `perf/discovery/trace.md`，包括無串流及同時擷取與合成追蹤，原始 trace 位於 `perf/discovery/raw/`。用 `tools/qa-reproduce-156.zsh` 嘅 --restore、--play、--pace 選項，從封存重建之後分開做回歸同計時。
 - `perf/call/hitches.json` 保留三次叫陣同兩次追蹤嘅點擊、WebGL、rAF、擷取同合成。原始超標保留喺 `perf/validation.json` 同 `perf/last-check.log`。發佈資料用 `release/receipt.json`、`release/bytes.json`、`release/checked.json` 同 `FINAL_REPORT.md` 核實。
+
+## R17　壓線快門
+
+獨立驗收包 `shutter-20261220-a09f88c`。原版封存 `baseline/source-a09f88c.tar.gz`，實玩 `baseline/play.json` 同 `baseline/judgement.mp4`。四組同場舊畫面見 `baseline/chrome-390`、`chrome-320`、`webkit-568`、`webkit-952`。A26 逐項附實測紀錄。
+
+- A26.1、A26.3　`baseline/red.log`、`red/link.log`、`verified/verifiedregress.log`、`verified/shutter-chrome/shutter.json` 同 WebKit 對照。固定試拍、三鏡紀錄及戰報練習分開。禁止讀取、拒絕寫入同音訊裝置不可用實玩見 `verified/private/check.json`。
+- A26.2、A26.5　`verified/captures/chrome-390/05-ideal.jpg` 同 `baseline/chrome-390/04-judged.jpg` 同案例 12345，目標 05 過線，舊版逐格、新版取正確壓線。另有 `verified/judgement/` 複驗舊模式。圖輯、影片同原聲見 `index.html`、`verified/film/play.mp4`。14 組尺寸及狀態、42 次馬鼻準線位置、按區九點、縮放、靜音、刻意無 WebGL、實際 context loss 回退見 `verified/edges/`。九格戰報見 `verified/checks.json`。
+- A26.6、A26.7　同一 3D 三鏡時序喺 `first/pace/` 同 `verified/pace/`。啟動診斷見 `diagnose/before/` 同 `diagnose/after/`。初次漏按及修正後模型延時見 `red/loading/` 跟 `verified/loading/`。鍵盤反例見 `red/keyboard.log`。
+- A26.4　獨立審核見 `review/sol-*.md`。發佈後用 `release/receipt.json` 核實對應提交，`release/bytes.json` 同 `release/checked.json` 驗證實際公開資產、遊戲錄影與原聲。還原步驟見 `REPRODUCE.md`。

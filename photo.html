@@ -43,6 +43,31 @@
         </div>
       </section>
     </main>
+    <template id="shutter-ui">
+      <div class="shot-overlay" aria-hidden="true">
+        <div class="shot-bib"><b id="shot-bib"></b><span id="shot-name"></span></div>
+        <span class="shot-rate" id="shot-rate"></span>
+        <span id="shot-stamp"></span>
+        <div class="shot-scale"></div>
+        <span id="finish-nose" hidden></span>
+      </div>
+      <section class="shot-pad" aria-label="壓線快門">
+        <div class="shot-total"><span id="shot-count"></span><span id="shot-best"></span></div>
+        <ol id="shot-roll" aria-label="分鏡成績"></ol>
+        <div class="shot-info" role="status" aria-atomic="true">
+          <h2 id="shot-title"></h2>
+          <p id="shot-tip"></p>
+        </div>
+        <div class="shot-actions">
+          <button id="shot-compare" type="button" hidden aria-pressed="false">正確壓線</button>
+          <button id="shot-action" type="button" disabled>
+            <svg viewBox="0 0 32 32" width="27" height="27" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+              <circle cx="16" cy="16" r="13"/><path d="m16 10 5.2 3v6L16 22l-5.2-3v-6zM16 10h11M21.2 13l5.5 9.5M21.2 19l-5.5 9.5M16 22H5M10.8 19 5.3 9.5M10.8 13l5.5-9.5"/>
+            </svg><span id="shot-action-label">準備鏡頭</span>
+          </button>
+        </div>
+      </section>
+    </template>
     <script type="module" src="./src/photo-ui.js"></script>
   </body>
 </html>

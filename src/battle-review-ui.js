@@ -1,4 +1,5 @@
 import { reviewBattle } from "./battle-review.js";
+import { shutterLink } from "./shutter.js";
 import { fieldOf } from "./roster.js";
 
 const $ = id => document.getElementById(id);
@@ -7,7 +8,7 @@ const raceKey = race => [race.number, ...race.plan.map(h => h.finish)].join("/")
 const metres = gap => gap < 0.05 ? "不足 0.1 米" : gap.toFixed(1) + " 米";
 
 // A viewing preference belongs to this tab only. No writes to the race or wallet.
-export function mountBattleReview(mode, watch) {
+export function mountBattleReview(mode, watch, savedGame) {
   const key = "turfline.battle." + mode;
   const selectors = [$("battle-a"), $("battle-b")];
   let saved, race, review;
@@ -22,6 +23,13 @@ export function mountBattleReview(mode, watch) {
     if (!review) return;
     selectors[0].value = String(runner);
     selectors[1].value = String(rival);
+    const shutter = $("battle-shutter");
+    const link = mode === "player" && savedGame() && shutterLink(race,runner,rival);
+    shutter.hidden = !link;
+    if (link) {
+      shutter.href = link;
+      shutter.textContent = "影 " + bib(fieldOf(race)[runner]) + " 號壓線";
+    }
     const { first, seconds, pass, left, gapAt, event } = review;
     const win = fieldOf(race)[first].name;
     const margin = seconds < 0.001 ? "不足 0.001 秒" : seconds.toFixed(3) + " 秒";

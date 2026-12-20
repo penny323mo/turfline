@@ -1,4 +1,15 @@
-import { newGame, start } from "./race.js";
+import { newGame, start, distance, snapshotAt, stopDistance } from "./race.js";
+import { courseOval, courseStart } from "./course.js";
+
+export function photoFrame(race, cursor) {
+  const frame = snapshotAt(race, cursor);
+  frame.plan = race.plan;
+  frame.start = courseStart(race);
+  frame.oval = courseOval(race);
+  frame.speeds = race.plan.map((runner, i) => (frame.ds[i] - distance(runner, cursor - 0.05)) / 0.05);
+  frame.stops = race.plan.map(stopDistance);
+  return frame;
+}
 
 export const PHOTO_FPS = 60;
 export const PHOTO_CLOSE = 0.1;

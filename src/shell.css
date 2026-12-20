@@ -555,3 +555,16 @@ body[data-pane="slip"][data-phase="open"] #bet-choice {
   #race-app .race-header { padding-block:calc(var(--top) + 6px) 6px; }
   #race-app .race-actions button { font-size:14px; }
 }
+
+#shutter-link { border-color:#c6e76570; background:linear-gradient(110deg,#213b30f5,#122625ed); }
+#battle-shutter,#cup-shutter {
+  display:flex; align-items:center; justify-content:center; gap:5px;
+  min-height:var(--touch); border:1px solid #b5d6d15c; border-radius:6px;
+  color:#dff9f0; background:#213739; font-weight:750; font-size:13px; text-align:center;
+}
+#track-features #battle-review:has(#battle-shutter:not([hidden])) { grid-template-columns:1fr 1fr; }
+#battle-review:has(#battle-shutter:not([hidden])) :is(.battle-pair,#battle-summary) { grid-column:1/-1; }
+#battle-review:has(#battle-shutter:not([hidden])) #review-battle { grid-area:auto; min-height:var(--touch); }
+.cup-end { display:flex; gap:6px; }
+.cup-end :is(#cup-continue,#cup-shutter) { flex:1; min-width:0; padding:4px 2px; }
+.cup-end #cup-continue { margin:0; }

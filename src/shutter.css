@@ -1,0 +1,155 @@
+/* The camera stays still during a round. Keep the optical centre clear of controls. */
+.shutter-game { --shutter-touch:46px; --brass:#ffda93; }
+.shutter-game[data-touch="large"] { --shutter-touch:53px; }
+.shutter-game .sub-header { gap:10px; }
+.shutter-game .sub-header p { font-variant-numeric:tabular-nums; }
+.shutter-game :is(.back-link,.home-mark) { width:var(--shutter-touch); height:var(--shutter-touch); }
+.shutter-game .photo-board {
+  background:#0b1b1e; grid-template-columns:minmax(0,1fr) clamp(284px,33vw,428px);
+}
+.shutter-game #photo-stage {
+  background:#0b1b1e; overflow:hidden; min-width:0; touch-action:manipulation;
+  cursor:crosshair; -webkit-user-select:none; user-select:none;
+}
+.shutter-game .photo-pad,.shutter-game #rival-mark,.shutter-game #tracking-mark { display:none; }
+.shot-overlay {
+  position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(#08191f82,transparent 23%,transparent 77%,#08191f9e);
+  color:white; font-size:14px; font-weight:700;
+}
+.shot-bib,.shot-rate,#shot-stamp {
+  position:absolute; display:flex; align-items:center; border-radius:4px;
+  background:#081619e6; font-variant-numeric:tabular-nums;
+}
+.shot-bib {
+  top:14px; left:max(14px,env(safe-area-inset-left)); gap:8px; padding-right:11px; overflow:hidden;
+}
+.shot-bib b {
+  display:grid; place-items:center; min-width:36px; height:36px;
+  font:italic 700 23px BarlowCondensed,system-ui; color:#071719;
+}
+.shot-rate { top:14px; right:max(14px,env(safe-area-inset-right)); padding:6px 10px; }
+#shot-stamp {
+  left:max(14px,env(safe-area-inset-left)); bottom:21px; padding:4px 10px;
+  gap:7px; font-size:13px; letter-spacing:.04em;
+}
+#shot-stamp::before { content:""; display:block; border-radius:50%; width:7px; height:7px; background:var(--brass); }
+[data-render="2d"] #shot-stamp::after { content:"· 走位圖"; color:#dce6eb; }
+[data-shutter="running"] #shot-stamp::before { background:#f0584d; }
+[data-shutter="result"] #shot-stamp::before { background:var(--green); }
+.shutter-game #finish-guide {
+  position:absolute; top:0; bottom:0; width:2px; border:none; transform:translateX(-50%);
+  background:repeating-linear-gradient(#fff7e3d9 0 6px,#10272661 6px 10px);
+}
+.shutter-game #finish-guide::before,.shutter-game #finish-guide::after {
+  position:absolute; left:50%; transform:translateX(-50%); color:#172021;
+  background:var(--brass); width:42px; text-align:center;
+}
+.shutter-game #finish-guide::before {
+  top:0; content:"終點"; font-size:12px; font-weight:800; line-height:26px; padding-bottom:6px;
+  clip-path:polygon(0 0,100% 0,100% 78%,63% 78%,50% 100%,37% 78%,0 78%);
+}
+.shutter-game #finish-guide::after {
+  bottom:0; content:""; width:16px; height:16px; clip-path:polygon(50% 0,100% 100%,0 100%);
+}
+.shot-scale {
+  position:absolute; bottom:0; inset-inline:0; height:10px;
+  background:repeating-linear-gradient(90deg,#ffffffb8 0 1px,transparent 1px 12px);
+  mask-image:linear-gradient(90deg,transparent,#000 45%,#000 85%,transparent);
+}
+.shutter-game #finish-nose {
+  width:26px; height:26px; border:2px solid var(--green);
+  box-shadow:0 0 0 1.5px #10221ccc,0 0 0 1px #081c1acc inset;
+}
+.shutter-game #finish-nose::after {
+  content:""; width:4px; height:4px; position:absolute; top:50%; left:50%;
+  transform:translate(-50%,-50%); border-radius:50%; background:var(--green); box-shadow:0 0 0 1px #122518;
+}
+.shot-pad {
+  position:relative; min-width:0; padding:clamp(12px,3vh,28px) max(16px,env(safe-area-inset-right))
+    max(16px,env(safe-area-inset-bottom)) 16px; background:linear-gradient(152deg,#162c2d,#0a1a1e 68%);
+  display:flex; flex-direction:column; justify-content:center; gap:clamp(10px,2.2vh,22px);
+  font-variant-numeric:tabular-nums; box-shadow:0 0 0 1px #8ed2c335;
+  overflow:auto; overscroll-behavior:contain;
+}
+.shot-total { display:flex; align-items:center; justify-content:space-between; font-weight:750; font-size:15px; }
+#shot-best { color:var(--brass); font-size:13px; }
+#shot-roll { display:flex; gap:6px; padding:0; margin:0; list-style:none; }
+#shot-roll li {
+  flex:1; display:grid; min-width:0; background:#08181d7d;
+  border:1px solid #365053; border-radius:6px; text-align:center; font-size:13px; color:#b3c5c6;
+}
+#shot-roll li > :is(div,button) {
+  position:relative; display:grid; place-content:center; gap:2px; min-height:58px; padding:3px 1px;
+  isolation:isolate; overflow:hidden; background:none; color:inherit; border:none; font:inherit;
+}
+#shot-roll li > button:focus-visible { outline:2px solid var(--brass); outline-offset:-3px; }
+#shot-roll canvas {
+  position:absolute; width:100%; height:100%; object-fit:cover; top:0; left:0; z-index:-1; opacity:.71;
+}
+#shot-roll li:has(canvas) :is(strong,span) {
+  color:white; text-shadow:0 1px 2px #041314,0 0 4px #041314; font-weight:800;
+}
+#shot-roll li:has(canvas) button { cursor:pointer; }
+#shot-roll li[aria-current] { border-color:#dcfa72b3; background:#d7ff5610; color:#f6f9e5; }
+#shot-roll strong { color:#e2ecee; font-size:14px; }
+#shot-roll li[aria-current] strong { color:var(--green); }
+.shot-info h2 { font-size:clamp(20px,3.1vh,27px); line-height:1.27; letter-spacing:0; margin:0; }
+.shot-info p { color:#c6d6d4; font-size:14px; line-height:1.5; margin:4px 0 0; }
+.shot-actions { display:flex; gap:8px; }
+.shot-actions button {
+  border-radius:9px; touch-action:manipulation; font-weight:800; font-size:16px;
+  -webkit-user-select:none; user-select:none;
+}
+body.shutter-game .shot-actions button#shot-action {
+  flex:1; display:flex; align-items:center; justify-content:center; gap:10px; background:var(--green);
+  color:#081b18; font-size:19px; min-height:62px; border:0; padding:4px;
+}
+.shot-actions #shot-action svg { width:27px; height:27px; }
+#photo-stage[data-shutter="running"] + .shot-pad #shot-action {
+  color:#f8fff7; background:#bf3c33; box-shadow:inset 0 0 0 2px #ffb8a2;
+}
+body.shutter-game .shot-actions button#shot-compare { min-width:36%; color:#eff8f6; background:#243f42; border-color:#466769; font-size:14px; }
+body.shutter-game .shot-actions button#shot-compare[aria-pressed="true"] { border-color:var(--brass); color:var(--brass); }
+.shot-actions #shot-action:active { filter:brightness(.84); }
+@media (prefers-reduced-motion:no-preference) {
+  body.shutter-game:not([data-motion="off"]) [data-shutter="result"] .shot-overlay::after {
+    content:""; position:absolute; inset:0; animation:shutter-release .18s both; border:2px solid var(--brass);
+  }
+  @keyframes shutter-release { from { opacity:1; box-shadow:0 0 0 12px #071b1c80 inset; } to { opacity:0; } }
+}
+@media (orientation:portrait) {
+  .shutter-game .photo-board { grid-template-columns:100%; grid-template-rows:minmax(0,1fr) auto; }
+  .shot-pad { padding-inline:max(15px,5vw); padding-bottom:max(18px,env(safe-area-inset-bottom)); }
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .shutter-game .photo-board { grid-template-columns:minmax(0,1fr) clamp(252px,39vw,332px); }
+  .shutter-game .sub-header { padding-block:3px; }
+  .shutter-game .sub-header > div { display:flex; align-items:baseline; gap:10px; }
+  .shot-pad { padding:8px max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) 10px; gap:9px; }
+  .shot-info { min-height:62px; }
+  .shot-info h2 { font-size:18px; }
+  .shot-info p { font-size:13px; margin-top:3px; line-height:1.28; }
+  body.shutter-game .shot-actions button#shot-action { min-height:54px; font-size:16px; gap:5px; }
+  .shot-actions #shot-action svg { width:22px; height:22px; }
+  .shot-total,#shot-roll strong { font-size:13px; }
+  #shot-roll li { font-size:12px; }
+  #shot-roll li > :is(div,button) { min-height:var(--shutter-touch); gap:0; }
+  body.shutter-game .shot-actions button#shot-compare { padding:2px 5px; }
+  .shot-bib,.shot-rate { font-size:12px; top:7px; }
+  .shot-bib b { height:27px; min-width:29px; font-size:18px; }
+  #shot-stamp { bottom:12px; padding:3px 7px; font-size:12px; }
+}
+@media (orientation:portrait) and (max-height:680px) {
+  .shutter-game .sub-header { padding-block:3px; }
+  .shot-pad { padding:10px 12px max(12px,env(safe-area-inset-bottom)); gap:9px; }
+  #shot-roll li { font-size:12px; }
+  #shot-roll li > :is(div,button) { min-height:var(--shutter-touch); }
+  .shot-info p { margin-top:2px; font-size:13px; }
+  body.shutter-game .shot-actions button#shot-action { min-height:55px; font-size:17px; }
+}
+
+@media (max-width:360px) {
+  .shutter-game .sub-header > div { min-width:0; }
+  .shutter-game .sub-header p { font-size:12px; }
+}
