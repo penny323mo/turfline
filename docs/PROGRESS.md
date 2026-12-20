@@ -249,3 +249,20 @@ A7 同 `046370e` 交替各跑三場，952 × 586 測試視窗回調中位 FPS 59
 - TEST RESULTS　182 項單元、雙 3D、2D 後備、WebKit 十個視窗、六場較量、注單通過。A23.6 先重現剩 575 米仍然跟 04，再確認已跟 01，轉守 04 同手動轉到 06 都跟指示。獨立覆核提出嘅共用面板讀屏標題疑點，檢查每幀更新次序後，兩個引擎輪流切去接力、競猜同九格，標題符合畫面。實體 VoiceOver 未驗。
 - REGRESSIONS　WebKit 雙頁同步用盾測試有一次等已被另頁停用嘅掣再啟用，逾時。修正測試先核對兩頁觸點，再同時落指，逐頁核對扣盾、結算及進度。WebKit 兩次、Chrome 一次通過。保留原始逾時紀錄。
 - PERFORMANCE COMPARISON　另做全場對照，影片幀率唔作遊戲效能。QUALITY SCORE CHANGES　沿用 R14a 暫評。REMAINING ISSUES / NEXT PRIORITY　整場數據、Pages 發佈讀回、實體手機及玩家回饋分開驗。VERDICT　PARTIAL PASS。
+
+### R14c　公開版完整一局
+
+- ROUND / CURRENT PHASE / CURRENT COMMIT　R14c，REVIEW，1.54.0 `ad20762`。OBJECTIVE　九格可以跨場玩到連線，同時保留普通觀賽。
+- ACTUAL IMPROVEMENTS / BEFORE / AFTER EVIDENCE　由原本睇完下一場，變成可以繼續攻守、改路線或者休戰。公開版全新隨機賽程 195.7 秒，三場後對手連成 4、5、6。另有同場配對及自己兩場勝出嘅實錄。
+- TEST RESULTS　Actions [50572459457](https://github.com/penny323mo/turfline/actions/runs/50572459457) 驗證及發佈成功，公開版未加參數逐一讀回 79 個檔案，112,908,226 bytes，全部一致。兩個引擎驗證九格存檔、注單及重播，另補手動鏡頭同重播清除臨時對手。
+- PERFORMANCE COMPARISON　Mac mini、Chrome、952 × 586、1×、同一 04 號位置票，每組三對整場中位。1.53.4 → 1.54.0 普通觀賽平均 59.97 → 59.96 FPS，1% low 56.97 → 55.77。1.54.0 普通 → 九格平均 59.97 → 59.93，1% low 56.97 → 53.53。兩組 P95 16.7 → 16.8 ms，P99 16.8 ms，無超過 100 ms。達呢組預算，未見提速。
+- QUALITY SCORE CHANGES　保留 R14a 自評。REGRESSIONS　公開站首次固定時鐘測試已顯示反超字幕，但未捕捉到下一幀嘅名次高亮。原測試同場重試通過，保留原始紀錄。REMAINING ISSUES / NEXT PRIORITY　全螢幕自動導播遮住守格對手，失去第一格後嘅選擇亦有改善空間。VERDICT　PARTIAL PASS。
+
+### R15　失去一格後可以押盾反攻
+
+- ROUND / CURRENT PHASE / CURRENT COMMIT　R15，VERIFY / REVIEW，1.55.0 候選版，基準 `ad20762`。OBJECTIVE　令失去首格後仍有戰術可揀，亦要睇得清楚兩匹對手。
+- ACTUAL IMPROVEMENTS　失手後可以照常守、用盾保住空格，或者押盾支持餘 600 米時嘅追兵。贏就兩格歸你，輸就兩格歸對手。餘 300 米前撤回會還原原先選擇。全屏自動導播喺決定期間以雙駒構圖，手選鏡頭優先。
+- BEFORE / AFTER EVIDENCE　相同焦點 04、595 米，594 × 368 改前長鏡遮住 01 嘅頭，改後兩個號碼同兩匹馬都喺面板外。22 組導播狀態、4 組相同位置票同場對照，兩次奪回、兩次失手，派彩同餘額逐項相同。另有 137.7 秒實錄，先撤再押，第二場連成 1、5、9。
+- TEST RESULTS　同一揀馬策略 1,200 組賽程，按走勢反攻 vs 留盾，兩場快攻 685 vs 598，勝局 1,030 vs 1,039。22 局由輸變贏，31 局由贏變輸。21 種組合共 25,200 個結果同實作前規則試算逐局相同。184 項單元、雙 3D、2D 後備、十個 WebKit 視窗、兩引擎六場較量、注單及雙頁舊檔升級通過。
+- REGRESSIONS　首版 568 × 320 大掣擠出防守面板，改同排後六次流程合共 318 個控件位置通過。獨立 Sol 覆核指按掣前未能辨認首格，先重現，再補失守同目標格號、讀屏名稱同斷言。覆核員已確認補丁，未代替實機讀屏測試。
+- PERFORMANCE COMPARISON　保留 R14，另量普通賽事及全屏攻守。QUALITY SCORE CHANGES　真人參與度同留存 UNVERIFIED。REMAINING ISSUES / NEXT PRIORITY　公開版完整一局、同場全速幀時間、實體 iPhone 及真人試玩。VERDICT　PARTIAL PASS。

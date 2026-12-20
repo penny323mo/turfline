@@ -216,3 +216,98 @@ test("protect previously earned routes and only count a real two-race win as a q
     assert.deepEqual(g.race.grid.result.earned,[]);
   }
 });
+
+function lostOpening(n) {
+  const g = running(n), r = g.race;
+  // Replay the same draw with the other selection if the first fixture won.
+  const turn = gridTurn(g,at(r,600));
+  const pick = turn.attack === 1 ? gridPair(r).find(i => i !== r.grid.runner) : r.grid.runner;
+  const copy = newGame(seeded(n),1,1200);
+  wager(copy,{market:"place",picks:[3],stake:50,id:"counter-test"});
+  planGrid(copy,4,pick,6);
+  start(copy,1000,seeded(121*n));
+  assert.deepEqual(copy.race.plan,r.plan);
+  assert.equal(gridTurn(copy,at(r,600)).attack,2);
+  return copy;
+}
+
+test("counter uses one shield and the original chaser, with a reversible choice until 300 m", () => {
+  const g = lostOpening(11), r = g.race, { open, close, pair } = gridTurn(g,at(r,600));
+  const now = clock(r,open+.01), end = clock(r,close+.01);
+  assert.throws(()=>defendGrid(g,"counter",clock(r,open-.01)));
+  assert.throws(()=>defendGrid(g,"withdraw",now));
+  for (const old of [null,pair[0],pair[1]]) {
+    const game = structuredClone(g);
+    if (old != null) defendGrid(game,old,now);
+    const before = structuredClone(game);
+    defendGrid(game,"counter",now);
+    assert.equal(game.race.grid.counter,true);
+    assert.equal(gridTurn(game,close-.001).guard,pair[1]);
+    assert.equal(gridTurn(game,close).guard,pair[1]);
+    assert.equal(game.gridCup,undefined);
+    const chosen = structuredClone(game);
+    for (const action of ["counter","shield",...pair]) assert.throws(()=>defendGrid(game,action,now));
+    assert.throws(()=>defendGrid(game,"withdraw",end));
+    assert.deepEqual(game,chosen);
+    defendGrid(game,"withdraw",clock(r,close-.001));
+    assert.deepEqual(game,before);
+    assert.equal(gridTurn(game,close).guard,old ?? pair[0]);
+    assert.throws(()=>defendGrid(game,"counter",end));
+    defendGrid(game,"shield",now);
+    assert.throws(()=>defendGrid(game,"counter",now));
+  }
+  const used = structuredClone(g);
+  used.gridCup = {...cupPosition(g),shieldUsed:true};
+  assert.throws(()=>defendGrid(used,"counter",now));
+  const held = structuredClone(g);
+  held.race.grid.runner = gridPair(r).find(i=>i!==r.grid.runner);
+  assert.equal(gridTurn(held,open).attack,1);
+  assert.throws(()=>defendGrid(held,"counter",now));
+  for (const cells of [[2,0,0,0,0,0,0,0,2],[1,2,1,1,0,2,2,1,1]]) {
+    const done = structuredClone(g);
+    done.gridCup = {...cupPosition(g),cells};
+    assert.equal(gridTurn(done,open).phase,"complete");
+    assert.throws(()=>defendGrid(done,"counter",now));
+  }
+});
+
+test("a live counter settles exactly two squares, preserves the first call and cannot change the ticket or wallet", () => {
+  const outcomes = new Set();
+  for (let n=1;n<=28;n++) {
+    const game = lostOpening(n), r = game.race;
+    game.gridCup={...cupPosition(game),cells:[1,0,0,0,0,0,0,0,1],round:1};
+    const turn=gridTurn(game,at(r,600)), [leader,chaser]=turn.pair;
+    const won=r.plan[chaser].finish<r.plan[leader].finish;
+    outcomes.add(won);
+    const normal=structuredClone(game);
+    delete normal.race.grid;
+    settle(normal,200000);
+    changeSpeed(game,2,r.anchor);
+    defendGrid(game,"counter",clock(r,(turn.open+.2)/2));
+    const restored=structuredClone(game);
+    assert(settle(restored,200000));
+    const {race,gridCup:cup}=restored;
+    const team=won?1:2, expected=game.gridCup.cells.slice();
+    expected[r.grid.cell]=expected[turn.target]=team;
+    assert.deepEqual(cup.cells,expected);
+    assert.equal(cup.shieldUsed,true);
+    assert.equal(cup.round,2);
+    assert.equal(cup.collection[6],Number(won));
+    assert.equal(cup.quick,Number(won));
+    assert.equal(cup.wins,Number(won));
+    assert.equal(race.grid.result.guard,chaser);
+    assert.equal(race.grid.result.attack,2);
+    assert.equal(race.grid.result.defence,team);
+    assert.deepEqual(race.settlement,normal.race.settlement);
+    assert.deepEqual(race.tickets,normal.race.tickets);
+    assert.deepEqual(race.plan,normal.race.plan);
+    assert.equal(restored.balance,normal.balance);
+    const once=structuredClone(restored);
+    assert.equal(settle(restored,300000),false);
+    assert.deepEqual(restored,once);
+    next(restored,seeded(23));
+    assert.equal(cupPosition(restored).shieldUsed,!won);
+    assert.equal(cupPosition(restored).collection[6],Number(won));
+  }
+  assert.deepEqual(outcomes,new Set([true,false]));
+});

@@ -6,8 +6,8 @@ export async function openGameSave(key = "player", initial = newGame, report = (
   let db;
   try {
     db = await new Promise((resolve, reject) => {
-      // Older tabs must stop writing before they can settle without the grid result.
-      const request = indexedDB.open("turfline-arcade", 12);
+      // Older tabs must stop before settling an active cup without its counter rule.
+      const request = indexedDB.open("turfline-arcade", 13);
       request.onblocked = () => report("blocked");
       request.onupgradeneeded = event => {
         if (event.oldVersion === 0) request.result.createObjectStore("save");

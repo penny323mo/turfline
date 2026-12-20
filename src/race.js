@@ -430,19 +430,28 @@ export function gridTurn(game, time) {
   if (claim.result) return { phase: "complete", ...claim };
   if (time < open) return { phase: "claimed", ...claim };
   const pair = clock.pair ??= closestPair(snapshotAt(race, open));
-  return { phase: time < close ? "defend" : "locked", ...claim, open, close, pair, guard: grid.guard ?? pair[0] };
+  return { phase: time < close ? "defend" : "locked", ...claim, open, close, pair, guard: grid.counter ? pair[1] : grid.guard ?? pair[0] };
 }
 
 export function defendGrid(game, action, now = Date.now()) {
   const race = game.race;
   const turn = gridTurn(game, elapsed(race, now));
   if (turn?.phase !== "defend") throw Error("餘 600 至 300 米先可以防守。");
-  if (action === "shield") {
-    if (race.grid.shield || cupPosition(game).shieldUsed) throw Error("今局已經用咗護盾。");
-    race.grid.shield = true;
+  const { grid } = race;
+  if (action === "withdraw") {
+    if (!grid.counter) throw Error("未有反攻可以撤回。");
+    // The underlying guard remains untouched, including the automatic choice.
+    delete grid.counter;
+    return;
+  }
+  if (grid.counter) throw Error("反攻已揀定追兵。改揀前請先撤回。");
+  if (action === "shield" || action === "counter") {
+    if (grid.shield || cupPosition(game).shieldUsed) throw Error("今局已經用咗護盾。");
+    if (action === "counter" && turn.attack !== 2) throw Error("今場失格先可以反攻。");
+    grid[action] = true;
   } else {
     if (!turn.pair.includes(action)) throw Error("請揀防守對決嘅馬匹。");
-    race.grid.guard = action;
+    grid.guard = action;
   }
 }
 

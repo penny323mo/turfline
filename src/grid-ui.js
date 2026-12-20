@@ -73,7 +73,7 @@ function openPlanner(game, dialog, commit) {
     '<div class="cup-play"><strong id="cup-target" role="status"></strong>' +
     '<p>揀格再揀馬。頭馬跑滿 200 米，兩駒之中跑前嗰邊搶到格。</p>' +
     '<div id="cup-horses" role="group" aria-label="出戰馬匹"></div>' +
-    '<p class="cup-foot">餘 600 米再揀馬防守。' + (cup.shieldUsed ? '護盾已用' : '每局一次護盾') + '。</p>' +
+    '<p class="cup-foot">餘 600 米守格。' + (cup.shieldUsed ? '今局已用盾' : '失格可押盾反攻') + '。</p>' +
     '<div class="cup-actions"><button id="cup-save">先佈陣</button><button id="cup-start">出戰開跑</button></div>' +
     (r.grid ? '<button id="cup-skip">今場休戰 · 保留棋局</button>' : '') +
     '<p id="cup-warning" role="alert"></p></div></div></div>');
@@ -152,6 +152,8 @@ function moves(r) {
   const { grid } = r, { attack, target, guard, defence } = grid.result;
   const first = tag(grid.runner) + " 號" + (attack === 1 ? "搶到" : "失去") + "第 " + (grid.cell+1) + " 格";
   if (target == null) return [first,"搶格後已分勝負"];
+  if (grid.counter) return [first,tag(guard) + " 號反攻" + (defence === 1 ? "贏" : "輸") +
+    "第 " + (grid.cell+1) + "、" + (target+1) + " 格"];
   const second = (grid.guard == null ? "自動 " : "") + tag(guard) + " 號" +
     (defence === 1 ? "奪得" : defence === 2 ? "失去" : "護盾保住空格 ") + (target+1) + (defence ? " 格" : "");
   return [first,second];
@@ -200,7 +202,7 @@ export function mountGrid({ act, start, advance, dialog, refresh, follow, audio,
       board(cup.cells) + '<p class="cup-reward">' + reward.join(" · ") + '</p></div><div class="cup-play"><strong>' + headline(cup) + '</strong><p>' + line +
       '</p><div class="cup-leg"><small>頭 200 米 · 對手 ' + tag(rival) + ' 號</small><b>' + first + '</b></div>' +
       '<div class="cup-leg"><small>' + (ranks ?? "今場毋須防守") + '</small><b>' + second + '</b></div>' +
-      '<p>' + (cup.shieldUsed ? "護盾已用" : "護盾尚餘一次") + '</p>' +
+      '<p>' + (race.grid.counter ? "已押盾反攻 · 今局無盾" : cup.shieldUsed ? "護盾已用" : "護盾尚餘一次") + '</p>' +
       '<button id="cup-continue">' + (result ? "新一局" : "下一場佈陣") + '　→</button></div></div></div>');
     $("cup-summary").dataset.race = race.number;
     $("cup-continue").onclick = () => advanceCup(race.number);

@@ -8,7 +8,8 @@ const shots = env.TURFLINE_SHOTS, apple = env.TURFLINE_ENGINE === "webkit";
 const browser = apple ? await webkit.launch() : await chromium.launch({
   channel: process.platform === "darwin" ? "chrome" : undefined, args: ["--enable-unsafe-swiftshader"],
 });
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+const view = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
+const ctx = await browser.newContext(view);
 const report = { engine: browser.version(), errors: [], steps: [] };
 const page = await ctx.newPage(), second = await ctx.newPage();
 const monitor = p => p.on("pageerror", err => report.errors.push(err.message));
@@ -16,10 +17,10 @@ monitor(page);
 monitor(second);
 const tap = (p, selector) => p.locator(selector).first().tap();
 const wait = (p, selector) => p.locator(selector).first().waitFor({ timeout: 45000 });
-async function save() {
-  const data = await ctx.storageState({ indexedDB:true });
+async function save(context = ctx) {
+  const data = await context.storageState({ indexedDB:true });
   const db = data.origins.flatMap(o => o.indexedDB ?? []).find(db => db.name === "turfline-arcade");
-  assert.equal(db.version,12);
+  assert.equal(db.version,13);
   return db.stores.find(s => s.name === "save").records.find(r => r.key === "player").value;
 }
 async function record(name) {
@@ -27,20 +28,13 @@ async function record(name) {
   report.steps.push({ name, phase:state.race.phase, number:state.race.number, grid:state.race.grid, cup:state.gridCup, balance:state.balance });
   if (shots) await page.screenshot({ path: shots + "/" + name + ".jpg", type:"jpeg", quality:94, scale:"css" });
 }
-let seed = 142;
-const rng = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0)+.5)/4294967296;
-const normal = newGame(rng);
-wager(normal,{ market:"place", picks:[3], stake:50, id:"grid-control" });
-const mark = 1780000000000;
-try {
-  if (shots) await mkdir(shots,{recursive:true});
-  await ctx.clock.setFixedTime(mark);
+async function previousSave(second, game, version) {
   // A real previous-version writer must receive versionchange before new races start.
   const fixture = new URL("__previous_player",base).href;
   await second.route(fixture,r => r.fulfill({contentType:"text/html",body:"<title>Previous save</title>"}));
   await second.goto(fixture);
-  await second.evaluate(g => new Promise((resolve,reject) => {
-    const req=indexedDB.open("turfline-arcade",11);
+  await second.evaluate(([g,version]) => new Promise((resolve,reject) => {
+    const req=indexedDB.open("turfline-arcade",version);
     req.onupgradeneeded=()=>req.result.createObjectStore("save");
     req.onerror=()=>reject(req.error);
     req.onsuccess=()=>{
@@ -50,7 +44,77 @@ try {
       tx.oncomplete=()=>resolve();
       tx.onabort=()=>reject(tx.error);
     };
-  }),normal);
+  }),[game,version]);
+}
+
+async function counterWithOldSave() {
+  // A settled race can otherwise mask a stale writer that skipped a new rule.
+  const other = await browser.newContext(view);
+  const [player,peer] = await Promise.all([other.newPage(),other.newPage()]);
+  monitor(player);
+  monitor(peer);
+  seed = 142;
+  const baseline = newGame(rng);
+  wager(baseline,{market:"place",picks:[3],stake:50,id:"counter-control"});
+  start(baseline,mark,rng);
+  const previous = structuredClone(baseline);
+  previous.race.grid = { cell:4,runner:0,route:6 };
+  const r = previous.race;
+  const now = left => r.anchor + 1000 * leaderTimeAt(r.plan,LENGTH-left) + 20;
+  await other.clock.setFixedTime(now(595));
+  await previousSave(peer,previous,12);
+  await player.goto(base+"#race");
+  await wait(player,"#cup-counter:enabled");
+  assert.match(await player.locator("#cup-live-title").innerText(),/失5 守1.*300米/);
+  assert.match(await player.locator("#cup-counter").getAttribute("aria-label"),/第 5 格同第 1 格/);
+  assert.equal(await peer.evaluate(()=>window.previousClosed),true);
+  await peer.goto(base+"#race");
+  await wait(peer,"#cup-counter:enabled");
+  assert.deepEqual(await save(other),previous);
+  await tap(player,'#cup-picks [data-guard="0"]');
+  await wait(peer,'#cup-picks [data-guard="0"][aria-pressed=true]');
+  const before = await save(other);
+  await tap(player,"#cup-counter");
+  await wait(peer,'#cup-counter[aria-pressed="true"]');
+  await wait(peer,"#cup-shield:disabled");
+  assert.equal((await save(other)).race.grid.counter,true);
+  await tap(peer,"#cup-counter");
+  await wait(player,'#cup-counter[aria-pressed="false"]');
+  assert.deepEqual(await save(other),before);
+  await tap(peer,"#cup-counter");
+  await wait(player,'#cup-counter[aria-pressed="true"]');
+  await player.reload();
+  await wait(player,'#cup-picks [data-guard="3"][aria-pressed=true]');
+  await wait(player,'#cup-counter[aria-pressed="true"]');
+  await other.clock.setFixedTime(now(298));
+  await wait(player,'#cup-live[data-phase="locked"]');
+  assert.equal(await player.locator("#cup-counter").isVisible(),false);
+  await other.clock.setFixedTime(r.anchor+100000);
+  for (const tab of [player,peer]) await wait(tab,"#cup-recap");
+  settle(baseline,r.anchor+100000);
+  const done = await save(other);
+  assert.deepEqual(done.race.settlement,baseline.race.settlement);
+  assert.equal(done.balance,baseline.balance);
+  assert.deepEqual(done.gridCup.cells,[1,0,0,0,1,0,0,0,0]);
+  assert.equal(done.gridCup.shieldUsed,true);
+  assert.equal(done.gridCup.round,1);
+  await tap(player,"#cup-recap");
+  await wait(player,"#cup-summary");
+  assert.match(await player.locator("#cup-summary").innerText(),/04 號反攻贏/);
+  report.steps.push({name:"counter",grid:done.race.grid,cup:done.gridCup});
+  if (shots) await player.screenshot({path:shots+"/05-counter.jpg",type:"jpeg",quality:94,scale:"css"});
+  await other.close();
+}
+
+let seed = 142;
+const rng = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0)+.5)/4294967296;
+const normal = newGame(rng);
+wager(normal,{ market:"place", picks:[3], stake:50, id:"grid-control" });
+const mark = 1780000000000;
+try {
+  if (shots) await mkdir(shots,{recursive:true});
+  await ctx.clock.setFixedTime(mark);
+  await previousSave(second,normal,11);
   await page.goto(base);
   await wait(page,"#cup-entry");
   assert.equal(await second.evaluate(()=>window.previousClosed),true);
@@ -139,6 +203,25 @@ try {
   await tap(page,'#cup-picks [data-guard="3"]');
   assert.equal(await page.locator("#fs-horse").inputValue(),"5");
   assert.equal(await page.locator("#cup-follow").getAttribute("aria-pressed"),"false");
+  await tap(page,"#cup-follow");
+  await focused(3,0);
+  await tap(page,"#full");
+  await wait(page,"#fs-camera");
+  await page.locator("#fs-camera").selectOption("tele");
+  await wait(page,'#cup-follow[aria-pressed="false"]');
+  const verifyReleased = async name => {
+    await record(name);
+    assert.equal(await page.locator("#order-runners .ticket-partner").count(),0);
+  };
+  await verifyReleased("manual-lens");
+  await tap(page,'#cup-picks [data-guard="0"]');
+  await tap(page,'#cup-picks [data-guard="3"]');
+  assert.equal(await page.locator("#fs-camera").inputValue(),"tele");
+  assert.equal(await page.locator("#cup-follow").getAttribute("aria-pressed"),"false");
+  await verifyReleased("manual-retained");
+  await tap(page,"#full");
+  await tap(page,"#cup-follow");
+  await focused(3,0);
   const locked = await save();
   assert.equal(locked.race.grid.guard,3);
   assert.equal(locked.race.grid.shield,true);
@@ -156,11 +239,15 @@ try {
   assert.equal(result.gridCup.shieldUsed,true);
   assert.ok(result.race.relay.results);
   await record("03-settled-once");
+  await verifyReleased("settled-no-partner");
+  assert.equal(await page.locator("#fs-camera").inputValue(),"tele");
   await tap(page,"#watch-replay");
   await wait(page,'body[data-phase="replay"]');
   assert.equal(await page.locator("#cup-live").isVisible(),false);
+  await verifyReleased("replay-no-partner");
   await tap(page,"#replay-exit");
   await wait(page,"#cup-recap");
+  await verifyReleased("exited-no-partner");
   assert.deepEqual(await save(),result);
   await tap(second,"#cup-recap");
   await wait(second,"#cup-summary");
@@ -181,8 +268,10 @@ try {
   await wait(page,"#cup-board");
   assert.equal((await save()).race.number,3);
   await record("04-skip-and-resume");
+  await ctx.close();
+  await counterWithOldSave();
   assert.deepEqual(report.errors,[]);
-  console.log("PASS grid cup · v11 migration, two tabs, stale plan, relay, 2x shield, ticket, replay and skip");
+  console.log("PASS grid cup · v11/12 migration, two tabs, relay, manual lens, 2× shield, counter, ticket, replay and skip");
 } finally {
   if (shots) await writeFile(shots+"/grid.json",JSON.stringify(report,null,2));
   await browser.close();

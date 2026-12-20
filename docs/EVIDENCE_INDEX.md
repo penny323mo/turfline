@@ -145,3 +145,8 @@
 
 - R14b　`round14/frames/{chrome-390x844,webkit-594x368}.json`、`round14/frames/{before,after}/` 對應操作時刻及實際賽事。完整兩場試玩見 `round14/play/play.mp4`，操作及結果見同名 JSON。
 - R14b　`round14/r14-guard-red.log`、`round14/follow-green/`、`round14/label-test/`、`round14/r14-final-regress.log`（尾項曾逾時）同 `round14/guard-verified{,-repeat}/`、`round14/r14-verified.log`。讀屏標籤只驗證實際 DOM 名稱，無測試合成語音。
+
+- R14c　`round14/selected-lens/`、`round14/{run,interaction}/compare.md`，另有 `release/r14/{actions,receipt,bytes}.json`、`release/r14/play/play.mp4`、`release/r14/interrupted/first-recap/` 同複驗嘅 `release/r14/decisions/`。
+- R15　`round15/{modelled,observed}/{study,decisions}.json` 逐局試算同正式規則。`round15/comparison.md` 連返同場實圖、勝負、餘額同構圖，`round15/comparison.json` 包含配對及控件檢查。
+- R15　`round15/{before,verified,standard,lens-before,lens-verified}/` 包含六組反攻、四組普通護盾同兩個引擎嘅選鏡。`round15/pilot/` 保留窄屏問題，`round15/r15-clarity-red.log` 記錄按掣前只講守邊格，`round15/verified/webkit-568x320-large-142/02-decision.jpg` 係修改後實圖。
+- R15　`round15/play/play.mp4` 由主選單到下一局，有原聲。片中係加強兩格提示前嘅操作，最新介面見 `round15/verified/`。

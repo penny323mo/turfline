@@ -116,11 +116,14 @@ export function settleGrid(game, turn, order) {
     const won = order.find(i => turn.pair.includes(i)) === turn.guard;
     const defence = won ? 1 : grid.shield ? 0 : 2;
     cells[turn.target] = defence;
+    // Keep the 200 m decision in the report. Only this race's lost square
+    // can change hands, before checking the board for lines and awards.
+    if (grid.counter && won) cells[grid.cell] = 1;
     Object.assign(move, { target: turn.target, pair: turn.pair, guard: turn.guard, defence });
   }
   grid.result = move;
   const outcome = boardResult(cells);
-  const record = { ...cup, cells, round: cup.round + 1, shieldUsed: cup.shieldUsed || !!grid.shield };
+  const record = { ...cup, cells, round: cup.round + 1, shieldUsed: cup.shieldUsed || !!grid.shield || !!grid.counter };
   if (grid.route != null) record.route = grid.route;
   if (outcome) {
     if (outcome.winner === 1) {

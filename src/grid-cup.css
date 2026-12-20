@@ -166,6 +166,15 @@
 #cup-picks button strong { font-size:13px; }
 #cup-shield { background:#3b351f; color:#ffde90; border-color:#a28946; font-size:13px; }
 #cup-shield:disabled { opacity:.78; }
+#cup-live .cup-info #cup-counter {
+  flex:1; background:#452e23; border-color:#bf865a; color:#ffdaac;
+  font-size:12px; line-height:1.25; padding-inline:3px;
+}
+#cup-live .cup-info #cup-counter[aria-pressed="true"] { background:#51322a; color:#ffead2; border-color:#ffbc75; }
+#cup-live .cup-mark[data-counter] { outline:1.5px solid #ffbc75; outline-offset:-1px; }
+#cup-live:has(#cup-counter[aria-pressed="true"]:not([hidden])) #cup-picks :disabled { opacity:.88; }
+#stage #cup-live .cup-info #cup-counter { min-height:36px; font-size:11px; }
+#stage #cup-live .cup-info:has(#cup-counter:not([hidden])) #cup-follow { padding-inline:3px; }
 #cup-meter { margin-block:7px 3px; height:3px; background:#ffffff20; }
 #cup-meter i { display:block; height:100%; width:100%; transform-origin:left; background:#78f0cf; }
 #cup-meter.urgent i { background:#ffbc75; }
@@ -252,8 +261,26 @@
   #cup-live #cup-other,#cup-live #cup-follow { padding:2px; font-size:11px; min-width:44px; }
   #cup-live #cup-follow { font-size:0; }
   #cup-follow::after { font-size:11px; content:attr(data-short); }
-  #cup-clock,#cup-match,#cup-meter,#cup-error { grid-column:1/-1; margin:0; }
+  #cup-clock,#cup-counter,#cup-match,#cup-meter,#cup-error { grid-column:1/-1; margin:0; }
   #cup-clock { text-align:center; }
+  /* Keep all four defence choices on the same row above a short ticket dock. */
+  #late-pick.cup-playing #cup-live:has(#cup-counter:not([hidden])) {
+    grid-template-columns:minmax(0,1fr) 55px 59px;
+  }
+  #cup-live:has(#cup-counter:not([hidden])) #cup-match { display:contents; }
+  #cup-live:has(#cup-counter:not([hidden])) #cup-picks { grid-area:2/1; gap:3px; }
+  #cup-live:has(#cup-counter:not([hidden])) #cup-shield { grid-area:2/2; padding-inline:1px; font-size:12px; }
+  #cup-live .cup-info #cup-counter {
+    grid-area:2/3; min-height:var(--touch); padding:2px; font-size:0;
+  }
+  #cup-live .cup-info #cup-counter::after {
+    content:attr(data-short); white-space:pre-line; font-size:12px; line-height:1.35;
+  }
+  #cup-live:has(#cup-counter:not([hidden])) #cup-picks strong span {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  }
+  #cup-live:has(#cup-counter:not([hidden])) #cup-picks small { font-size:10px; line-height:1.1; }
+  #cup-live:has(#cup-counter:not([hidden])) .cup-strip > div { text-wrap:balance; }
   #cup-picks button { min-height:var(--touch); padding-block:3px; }
   #cup-match small { margin-top:1px; }
   #late-pick.cup-available:not(.cup-playing,.relay-playing):has(#late-options:not([hidden])) {
