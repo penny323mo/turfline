@@ -178,8 +178,11 @@ export function mountGrid({ act, start, advance, dialog, refresh, follow, audio,
     return ok;
   });
   async function continueCup() {
+    return advanceCup(game.race.number);
+  }
+  async function advanceCup(number) {
     if ($("dialog").open) $("dialog").close();
-    if (await advance() && game.race.phase === "open") planner();
+    if (await advance(number) && game.race.phase === "open") planner();
   }
   function recap() {
     const { race, gridCup: cup } = game, move = race.grid.result, result = boardResult(cup.cells);
@@ -199,7 +202,8 @@ export function mountGrid({ act, start, advance, dialog, refresh, follow, audio,
       '<div class="cup-leg"><small>' + (ranks ?? "今場毋須防守") + '</small><b>' + second + '</b></div>' +
       '<p>' + (cup.shieldUsed ? "護盾已用" : "護盾尚餘一次") + '</p>' +
       '<button id="cup-continue">' + (result ? "新一局" : "下一場佈陣") + '　→</button></div></div></div>');
-    $("cup-continue").onclick = continueCup;
+    $("cup-summary").dataset.race = race.number;
+    $("cup-continue").onclick = () => advanceCup(race.number);
   }
   entry.onclick = () => {
     request = true;
@@ -242,6 +246,8 @@ export function mountGrid({ act, start, advance, dialog, refresh, follow, audio,
         earned = undefined;
       }
     }
+    const recapPanel = $("cup-summary");
+    if (recapPanel && $("dialog").open && (!done || +recapPanel.dataset.race !== r.number)) $("dialog").close();
     if (!open && $("dialog").open && $("cup-planner") && !$("cup-planner").inert) $("dialog").close();
     if (r.phase === "running" && grid) earned = r.number;
     if (request && ready) {

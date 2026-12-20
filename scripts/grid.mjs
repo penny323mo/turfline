@@ -92,11 +92,24 @@ try {
   await wait(second,'body[data-phase="running"]');
   await ctx.clock.setFixedTime(r.anchor+5100);
   await tap(page,"#cup-other");
+  const label = async id => assert.equal(await page.locator("#late-pick").getAttribute("aria-labelledby"),id);
   await wait(page,"#relay-options");
+  await label("relay-title");
   await tap(page,"#relay-switch");
   await wait(page,"#late-pick:not(.relay-playing)");
+  await label("late-pick-title");
   await tap(page,"#cup-other");
   await wait(page,"#late-pick.cup-playing");
+  await label("cup-live-title");
+  await tap(page,"#cup-follow");
+  const focused = async (runner, rival) => {
+    await record("follow-" + runner + "-" + rival + "-" + report.steps.length);
+    assert.equal(await page.locator("#fs-horse").inputValue(),String(runner));
+    assert.equal(await page.locator("#order-runners .ticket-partner").getAttribute("data-runner"),String(rival));
+    assert.equal(await page.locator("#cup-follow").textContent(),"停止跟拍");
+    assert.equal(await page.locator("#cup-follow").getAttribute("aria-pressed"),"true");
+  };
+  await focused(3,0);
   await tap(page,"#speed");
   await wait(page,"#speed:text('2×')");
   const fast=(await save()).race;
@@ -105,12 +118,27 @@ try {
   await ctx.clock.setFixedTime(time(575));
   await wait(page,"#cup-shield:enabled");
   await wait(second,"#cup-shield:enabled");
-  await Promise.all([tap(page,"#cup-shield"),tap(second,"#cup-shield")]);
+  await focused(0,3);
+  // Read both hit targets before either tap. Once a tab spends the shield, the
+  // other one can legitimately disable it before Playwright's next action check.
+  const tabs = [page,second];
+  const targets = await Promise.all(tabs.map(p => p.locator("#cup-shield").evaluate(b => {
+    const rect = b.getBoundingClientRect(), x = rect.x + rect.width/2, y = rect.y + rect.height/2;
+    return { x,y,active: !b.disabled && b.contains(document.elementFromPoint(x,y)) };
+  })));
+  assert.ok(targets.every(t => t.active));
+  await Promise.all(tabs.map((p,i) => p.touchscreen.tap(targets[i].x,targets[i].y)));
   await wait(page,"#cup-shield:disabled");
   await wait(second,"#cup-shield:disabled");
   await tap(page,'#cup-picks [data-guard="3"]');
   await wait(second,'#cup-picks [data-guard="3"][aria-pressed=true]');
+  await focused(3,0);
   await record("02-defence");
+  await tap(page,'#order-runners [data-runner="5"]');
+  await tap(page,'#cup-picks [data-guard="0"]');
+  await tap(page,'#cup-picks [data-guard="3"]');
+  assert.equal(await page.locator("#fs-horse").inputValue(),"5");
+  assert.equal(await page.locator("#cup-follow").getAttribute("aria-pressed"),"false");
   const locked = await save();
   assert.equal(locked.race.grid.guard,3);
   assert.equal(locked.race.grid.shield,true);
@@ -134,10 +162,14 @@ try {
   await tap(page,"#replay-exit");
   await wait(page,"#cup-recap");
   assert.deepEqual(await save(),result);
+  await tap(second,"#cup-recap");
+  await wait(second,"#cup-summary");
+  await page.bringToFront();
   await tap(page,"#next");
   await wait(page,"#cup-board");
   await tap(page,"#close");
   await wait(second,"#cup-open:enabled");
+  assert.equal(await second.locator("#dialog").isVisible(),false);
   assert.deepEqual((await save()).gridCup,result.gridCup);
   await tap(page,"#start");
   await wait(second,'body[data-phase="running"]');

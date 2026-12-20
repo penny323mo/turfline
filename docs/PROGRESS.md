@@ -240,3 +240,12 @@ A7 同 `046370e` 交替各跑三場，952 × 586 測試視窗回調中位 FPS 59
 - PERFORMANCE COMPARISON　呢批用時鐘控制，唔作效能判斷。QUALITY SCORE CHANGES　SELF-REVIEW，跨場目標可見度 44 → 76，依據係主選單、續局、追線同戰報都有直接入口。留存及真人樂趣未驗。
 - REGRESSIONS / REMAINING ISSUES　1,200 組離線試算，隨機落子揀馬勝 574，按走勢、棋盤同留盾策略勝 1,039。控制揀馬不變，指定線完成數隨機落子 121，追線提示 176。細號馬仍受原有出閘能力優勢影響，固定細號加自動防守勝 855。全部係規則測試，唔當玩家表現。
 - NEXT PRIORITY　獨立覆核、實時試玩、整場量度、公開驗收。VERDICT　PARTIAL PASS。
+
+### R14b　由搶格跟到防守
+
+- ROUND / CURRENT PHASE / CURRENT COMMIT　R14b，VERIFY / REVIEW，基於 9c7a37c。OBJECTIVE　同局跨頁、兩駒跟拍、實際操作驗收。
+- ACTUAL IMPROVEMENTS　跟拍改為隨攻守轉換。改守另一駒時跟住換位，手動轉去其他馬匹即時解除跟拍。戰報綁定原場次，另一頁已過場就收起。
+- BEFORE / AFTER EVIDENCE　相同 04 號位置票、同一個 1,200 米賽事計劃，Chrome 390 × 844 同 WebKit 594 × 368 各 10 組時刻，兩版馬位、焦點、畫面時間、結算及餘額一致。137 秒實時操作，第一場 1×、第二場 2×，1、5、9 連線，新線 1/8，再開一局保留。
+- TEST RESULTS　182 項單元、雙 3D、2D 後備、WebKit 十個視窗、六場較量、注單通過。A23.6 先重現剩 575 米仍然跟 04，再確認已跟 01，轉守 04 同手動轉到 06 都跟指示。獨立覆核提出嘅共用面板讀屏標題疑點，檢查每幀更新次序後，兩個引擎輪流切去接力、競猜同九格，標題符合畫面。實體 VoiceOver 未驗。
+- REGRESSIONS　WebKit 雙頁同步用盾測試有一次等已被另頁停用嘅掣再啟用，逾時。修正測試先核對兩頁觸點，再同時落指，逐頁核對扣盾、結算及進度。WebKit 兩次、Chrome 一次通過。保留原始逾時紀錄。
+- PERFORMANCE COMPARISON　另做全場對照，影片幀率唔作遊戲效能。QUALITY SCORE CHANGES　沿用 R14a 暫評。REMAINING ISSUES / NEXT PRIORITY　整場數據、Pages 發佈讀回、實體手機及玩家回饋分開驗。VERDICT　PARTIAL PASS。

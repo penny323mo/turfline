@@ -142,3 +142,6 @@
 
 - R14a　`round14/{grid-red,grid-green,route-red,route-green}.log`、`round14/{strategy-pilot,strategy,collection}/results.json`，規則同固定賽程策略試算。每組用同一批最多五場嘅計劃，所有揀馬判準只讀當刻及以前嘅資料。
 - R14a　`round14/{pilot,compact,compact2,large,book,book-fit}/` 包括實圖、按鈕中心命中紀錄及原有失敗樣本。`round14/tabs-pilot/grid-{chrome,webkit}/grid.json` 記錄兩頁交易。正式測試新增 `scripts/grid.mjs`。
+
+- R14b　`round14/frames/{chrome-390x844,webkit-594x368}.json`、`round14/frames/{before,after}/` 對應操作時刻及實際賽事。完整兩場試玩見 `round14/play/play.mp4`，操作及結果見同名 JSON。
+- R14b　`round14/r14-guard-red.log`、`round14/follow-green/`、`round14/label-test/`、`round14/r14-final-regress.log`（尾項曾逾時）同 `round14/guard-verified{,-repeat}/`、`round14/r14-verified.log`。讀屏標籤只驗證實際 DOM 名稱，無測試合成語音。

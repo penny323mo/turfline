@@ -399,14 +399,14 @@ const analyst = showMeetTools && !budget && !season ? mountAnalyst({
 }) : null;
 const gridCup = analyst && mountGrid({
   act, dialog, unlock, audio, start: startWatching, refresh: tick,
-  advance: () => act(next, "新一場已開放投注。"),
-  follow: (player, rival) => {
+  advance: number => act(next, "新一場已開放投注。", number),
+  follow: (player, rival, retarget = false) => {
     if (!game.race.grid || replay || game.race.phase !== "running") return;
-    if (straightLock?.grid && straightLock.rival === rival) updateCamera(player, straightLock.cam, null);
+    if (straightLock?.grid && !retarget) updateCamera(player, straightLock.cam, null);
     else updateCamera(player, "duel", null, {
-      rival, cam: straightLock?.cam ?? cameraState.cam, race: game.race.number, grid: true,
+      runner: player, rival, cam: straightLock?.cam ?? cameraState.cam, race: game.race.number, grid: true,
     });
-    tick();
+    if (!retarget) tick();
   },
 });
 new ResizeObserver(() => drawRadar()).observe(mapCanvas);

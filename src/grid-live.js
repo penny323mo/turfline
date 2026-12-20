@@ -103,7 +103,10 @@ export function mountGridLive({ act, refresh, follow, audio, board }) {
           spent ? "今局護盾已用" : "用護盾，估錯留空，每局一次");
       }
     }
-    const tracking = lock?.grid && lock.rival === rival;
+    const tracking = !!lock?.grid;
+    if (tracking && (lock.runner !== focus || lock.rival !== rival)) follow(focus,rival,true);
+    if (followButton.getAttribute("aria-pressed") !== String(tracking))
+      followButton.setAttribute("aria-pressed",String(tracking));
     put(followButton,tracking ? "停止跟拍" : "雙駒跟拍");
     const short = tracking ? "取消" : "跟拍";
     if (followButton.dataset.short !== short) followButton.dataset.short = short;
