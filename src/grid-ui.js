@@ -63,6 +63,10 @@ function signature(race) {
 function openPlanner(game, dialog, commit) {
   const r = game.race, cup = cupPosition(game), routes = gridRoutes(cup);
   const previous = signature(r);
+  const spaces = cup.cells.filter(cell => !cell).length;
+  const rules = spaces === 1 ? "最後一格 · 頭 200 米決勝" :
+    cup.shieldUsed ? "餘 600 米守格 · 今局已用盾" : spaces === 2 ? "餘 600 米守最後一格" :
+    "搶格後可用盾叫陣，或留盾到餘 600 米守格";
   let goal = routes.find(route => route.id === r.grid?.route) ?? routes[0];
   let target = r.grid?.cell ?? gridGoal(cup,goal).cell, runner = r.grid?.runner;
   dialog("九格爭霸", '<div id="cup-planner">' +
@@ -73,7 +77,7 @@ function openPlanner(game, dialog, commit) {
     '<div class="cup-play"><strong id="cup-target" role="status"></strong>' +
     '<p>揀格再揀馬。頭馬跑滿 200 米，兩駒之中跑前嗰邊搶到格。</p>' +
     '<div id="cup-horses" role="group" aria-label="出戰馬匹"></div>' +
-    '<p class="cup-foot">餘 600 米守格。' + (cup.shieldUsed ? '今局已用盾' : '失格可押盾反攻') + '。</p>' +
+    '<p class="cup-foot">' + rules + '</p>' +
     '<div class="cup-actions"><button id="cup-save">先佈陣</button><button id="cup-start">出戰開跑</button></div>' +
     (r.grid ? '<button id="cup-skip">今場休戰 · 保留棋局</button>' : '') +
     '<p id="cup-warning" role="alert"></p></div></div></div>');
@@ -152,6 +156,7 @@ function moves(r) {
   const { grid } = r, { attack, target, guard, defence } = grid.result;
   const first = tag(grid.runner) + " 號" + (attack === 1 ? "搶到" : "失去") + "第 " + (grid.cell+1) + " 格";
   if (target == null) return [first,"搶格後已分勝負"];
+  if (grid.call) return [first,tag(guard) + " 號叫陣" + (defence === 1 ? "贏" : "輸") + "第 " + (target+1) + " 格"];
   if (grid.counter) return [first,tag(guard) + " 號反攻" + (defence === 1 ? "贏" : "輸") +
     "第 " + (grid.cell+1) + "、" + (target+1) + " 格"];
   const second = (grid.guard == null ? "自動 " : "") + tag(guard) + " 號" +
@@ -159,18 +164,20 @@ function moves(r) {
   return [first,second];
 }
 
-export function mountGrid({ act, start, advance, dialog, refresh, follow, audio, unlock }) {
+export function mountGrid({ act, start, advance, dialog, refresh, follow, audio, unlock, review, preview }) {
   const entry = $("cup-entry"), invite = $("cup-open"), finish = $("cup-finish");
-  const live = mountGridLive({ act, refresh, follow, audio, board });
+  const live = mountGridLive({ act, refresh, follow, audio, board, preview });
   // Move the one recap button on very short screens, keeping the podium and
   // a paid ticket visible together in the track pane.
   const short = matchMedia("(min-width:520px) and (max-height:350px)");
+  const compact = matchMedia("(max-width:519px) and (max-height:655px), (orientation:landscape) and (max-height:419px)");
   function positionRecap() {
-    if (short.matches) document.querySelector(".race-tools").before(finish);
-    else $("analyst-result").before(finish);
+    const header = short.matches || compact.matches && !!finish.querySelector("#cup-recap");
+    const anchor = header ? document.querySelector(".race-tools") : $("analyst-result");
+    if (finish.nextElementSibling !== anchor) anchor.before(finish);
   }
   short.addEventListener("change",positionRecap);
-  positionRecap();
+  compact.addEventListener("change",positionRecap);
   let game, available, request = false, earned;
   const planner = () => openPlanner(game,dialog,async (change,run,number,skip) => {
     if (run) return start(undefined,change,number);
@@ -196,15 +203,30 @@ export function mountGrid({ act, start, advance, dialog, refresh, follow, audio,
     if (move.earned?.length) reward.push("新線 +" + move.earned.length);
     if (result?.winner === 1 && result.line.length && cup.round === 2) reward.push("兩場快攻");
     reward.push("八線 " + routesWon(cup) + "/8");
-    const ranks = move.pair?.map(i=>tag(i) + " 號第 " + (race.settlement.order.indexOf(i)+1) + " 名").join("　");
+    const opponent = move.pair?.find(i => i !== move.guard);
+    let contest = '<div class="cup-leg"><b>' + second + '</b></div>';
+    if (opponent != null) {
+      const rank = i => tag(i) + " 第" + (race.settlement.order.indexOf(i)+1);
+      const delta = Math.abs(race.plan[opponent].finish-race.plan[move.guard].finish);
+      const gap = delta === 0 ? "同時過線" : "差" + (delta < .001 ? "不足0.001" : delta.toFixed(3)) + "秒";
+      contest = '<button type="button" class="cup-leg" id="cup-review"><span><small>' +
+        rank(move.guard) + ' · ' + rank(opponent) + ' · ' + gap + '</small><b>' + second +
+        '</b></span><strong>重溫 ›</strong></button>';
+    }
+    const resource = race.grid.call ? "用盾改攻第 " + (move.target+1) + " 格 · 原第 " + (move.from+1) + " 格留空" :
+      race.grid.counter ? "已押盾反攻 · 今局無盾" : cup.shieldUsed ? "護盾已用" : "護盾尚餘一次";
     dialog("九格戰報",'<div id="cup-summary"><div class="cup-meta">' + scoreLine(cup) + '</div>' +
       '<div class="cup-layout"><div class="cup-map"><div class="cup-key"><b>○ 你</b><b>× 對手</b></div>' +
       board(cup.cells) + '<p class="cup-reward">' + reward.join(" · ") + '</p></div><div class="cup-play"><strong>' + headline(cup) + '</strong><p>' + line +
       '</p><div class="cup-leg"><small>頭 200 米 · 對手 ' + tag(rival) + ' 號</small><b>' + first + '</b></div>' +
-      '<div class="cup-leg"><small>' + (ranks ?? "今場毋須防守") + '</small><b>' + second + '</b></div>' +
-      '<p>' + (race.grid.counter ? "已押盾反攻 · 今局無盾" : cup.shieldUsed ? "護盾已用" : "護盾尚餘一次") + '</p>' +
+      contest + '<p>' + resource + '</p>' +
       '<button id="cup-continue">' + (result ? "新一局" : "下一場佈陣") + '　→</button></div></div></div>');
     $("cup-summary").dataset.race = race.number;
+    if (opponent != null) $("cup-review").onclick = () => {
+      if (game.race.number !== race.number || game.race.phase !== "settled") return;
+      $("dialog").close();
+      review(move.guard,opponent);
+    };
     $("cup-continue").onclick = () => advanceCup(race.number);
   }
   entry.onclick = () => {
@@ -241,6 +263,7 @@ export function mountGrid({ act, start, advance, dialog, refresh, follow, audio,
         '<span><strong>' + headline(cup) + '</strong><small>' + moves(r).join(" · ") + '</small></span><b>戰報 ›</b></button>' :
         '<button id="cup-next">' + board(active ? cup.cells : emblem) + '<span><strong>九格爭霸</strong><small>' +
         message + '</small></span><b>' + (active ? "下場續局" : "下場出戰") + ' ›</b></button>';
+      positionRecap();
       finish.firstElementChild.disabled = !ready;
       finish.firstElementChild.onclick = grid ? recap : continueCup;
       if (grid && won && earned === r.number && document.body.dataset.screen === "race") {

@@ -1,6 +1,6 @@
 import { courseLength, courseOval, courseStart, LENGTH, venueForRace } from "./course.js";
 import { lockAnalyst } from "./analyst.js";
-import { closestPair, cupPosition, gridAttack, settleGrid } from "./grid-cup.js";
+import { closestPair, cupPosition, gridAttack, gridPair, settleGrid } from "./grid-cup.js";
 import { planLeadChanges } from "./gallop-lead.js";
 import { planRacingLines } from "./traffic.js";
 import { duelCard, meetNumber, meetRound, pointsByRank, racesPerMeet } from "./meet.js";
@@ -410,8 +410,8 @@ export function snapshotAt(race, t) {
     remaining: Math.max(0, Math.ceil(LENGTH - Math.max(...ds))),
   };
 }
-// Each mark is timed from the leader's actual crossing. Do not pick the
-// defence matchup until 600 m, or award either square outside settlement.
+// Only a called square has a known matchup before 600 m. Never look ahead
+// to the closest pair or write either square before settlement.
 const gridClocks = new WeakMap();
 export function gridTurn(game, time) {
   const { race } = game, { grid, plan } = race;
@@ -428,9 +428,36 @@ export function gridTurn(game, time) {
   clock.order ??= snapshotAt(race, first).order;
   const claim = gridAttack(game, clock.order);
   if (claim.result) return { phase: "complete", ...claim };
-  if (time < open) return { phase: "claimed", ...claim };
+  if (grid.call) {
+    const { target, runner } = grid.call;
+    return { ...claim, phase: time < open ? "called" : "locked", open,
+      from:claim.target, target, pair:gridPair(race,target), guard:runner };
+  }
+  if (time < open) return { phase: "claimed", ...claim, open };
   const pair = clock.pair ??= closestPair(snapshotAt(race, open));
   return { phase: time < close ? "defend" : "locked", ...claim, open, close, pair, guard: grid.counter ? pair[1] : grid.guard ?? pair[0] };
+}
+
+// Checking the live board inside the save transaction also rejects a stale
+// preview from another tab. Opening the board itself never spends the shield.
+export function callGrid(game, target, runner, now = Date.now()) {
+  const { race } = game;
+  const turn = gridTurn(game,elapsed(race,now));
+  if (turn?.phase !== "claimed") throw Error("搶格後至餘 600 米前先可以叫陣。");
+  if (cupPosition(game).shieldUsed) throw Error("今局已經用咗護盾。");
+  if (!Number.isInteger(target) || turn.cells[target] !== 0 || target === turn.target)
+    throw Error("請揀原定攻點以外嘅空格。");
+  if (!gridPair(race,target).includes(runner)) throw Error("請揀呢格對決嘅馬匹。");
+  race.grid.call = { target, runner };
+}
+
+export function withdrawGridCall(game, expected, now = Date.now()) {
+  const { race } = game;
+  const turn = gridTurn(game,elapsed(race,now));
+  if (turn?.phase !== "called") throw Error("未有叫陣或者已經截止。");
+  if (turn.target !== expected?.target || turn.guard !== expected?.runner)
+    throw Error("另一個分頁已經改咗叫陣。");
+  delete race.grid.call;
 }
 
 export function defendGrid(game, action, now = Date.now()) {

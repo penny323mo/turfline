@@ -150,3 +150,14 @@
 - R15　`round15/{modelled,observed}/{study,decisions}.json` 逐局試算同正式規則。`round15/comparison.md` 連返同場實圖、勝負、餘額同構圖，`round15/comparison.json` 包含配對及控件檢查。
 - R15　`round15/{before,verified,standard,lens-before,lens-verified}/` 包含六組反攻、四組普通護盾同兩個引擎嘅選鏡。`round15/pilot/` 保留窄屏問題，`round15/r15-clarity-red.log` 記錄按掣前只講守邊格，`round15/verified/webkit-568x320-large-142/02-decision.jpg` 係修改後實圖。
 - R15　`round15/play/play.mp4` 由主選單到下一局，有原聲。片中係加強兩格提示前嘅操作，最新介面見 `round15/verified/`。
+
+## R16　叫陣
+
+本輪獨立驗收包 `tactics-20261220-06789d1`，保留舊版本同新資料，唔覆寫歷史指紋。基準實錄 `baseline/play/play.mp4`，對照選線 `04-attack.jpg`、空檔 `09-claim.jpg`、反攻 `13-counter.jpg`、賽後 `19-recap.jpg`、第二場 `25-report-r2.jpg`。每個場次用獨立測試存檔。
+
+- A25.1　包內 `baseline/modelled/` 同 `verified/observed/` 留有 7 種策略 × 1,200 組完整棋局。`verified/legacy/` 同原來 1.55.0 相同，逐局資料比對記錄見 `checkpoints/official.log`。首次紅燈 `baseline/call-red.log`。
+- A25.2、A25.5　`verified/migration/` 係真正舊網頁同新網頁同源交接，`verified/grid-chrome/`、`verified/grid-webkit/` 另測試資料版本 11、12、13。`red/duplicate-claim.log` 與 `verified/audio/` 對照撤回提示音。只驗證 Web Audio 輸出連線、音高、時序同靜音。
+- A25.3、A25.6　固定賽時 `baseline/screens/` 與 `verified/screens/` 同名資料夾比較。02-offer 係原機位，06-preview 係揀格後暫借嘅雙駒鏡頭，16-recap 係相同賽果不同選擇。`verified/large/` 加大觸控，`verified/checks.json` 有各組 9 點命中及控件尺寸。首次阻塞見 `review/small-targets/` 同 `red/touch/`，獨立評審摘要見 `review/sol-*.md`。
+- A25.4　`verified/film/play.mp4` 係固定賽程、實速操作、原聲。首場 1×，之後兩場手動撳 2×。`verified/modes/` 另有刻意佈置嘅即勝、即敗、無盾及無需再守嘅賽局。測試賬戶只存虛擬代幣。`verified/all-regress.log` 包含雙 3D 及刻意停用其中一邊 WebGL 嘅後備流程。
+- A7　`perf/run/compare.md` 固定反攻三對同場實速，每場各有原始 JSON 及 metrics。賽後六秒見 `perf/run/after-line.md`。另有 `perf/call/` 同 `perf/discovery/trace.md`，包括無串流及同時擷取與合成追蹤，原始 trace 位於 `perf/discovery/raw/`。用 `tools/qa-reproduce-156.zsh` 嘅 --restore、--play、--pace 選項，從封存重建之後分開做回歸同計時。
+- `perf/call/hitches.json` 保留三次叫陣同兩次追蹤嘅點擊、WebGL、rAF、擷取同合成。原始超標保留喺 `perf/validation.json` 同 `perf/last-check.log`。發佈資料用 `release/receipt.json`、`release/bytes.json`、`release/checked.json` 同 `FINAL_REPORT.md` 核實。

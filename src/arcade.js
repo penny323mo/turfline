@@ -184,6 +184,7 @@ let game = season ? newSeasonGame() : match ? newMatch(match) : budget ? newBudg
   lastBell = "",
   forceMap = false,
   straightLock = null,
+  pausedCallPair = null,
   cupDefence = null,
   replay = null,
   previousView = null;
@@ -305,7 +306,7 @@ const cameraState = {
     frame.oval = this.oval;
     frame.plan = game.race.plan;
     if (photo) frame.battle = { tight:true, rival:photo.rival };
-    else if (straightLock?.front) frame.battle = { tight:true, rival:straightLock.rival };
+    else if (straightLock?.front || straightLock?.preview) frame.battle = { tight:true, rival:straightLock.rival };
     else if (this.cam === "auto") {
       // Use the current matchup only while the decision covers the broadcast.
       // Keep the selected horse and all deliberate lens choices intact.
@@ -405,8 +406,25 @@ const analyst = showMeetTools && !budget && !season ? mountAnalyst({
   },
   review: reviewPair,
 }) : null;
+// Opening the call board borrows an unpinned automatic camera. A manual
+// change clears this lock, so closing the board cannot undo that choice.
+function previewGridPair(pair, opening = false) {
+  const home = straightLock?.preview;
+  if (!pair) {
+    pausedCallPair = null;
+    if (home) updateCamera(home.horse,"auto",home.ticket,null,false);
+    return;
+  }
+  if (replay || forceMap || cameraState.cam !== "auto" || (!home && (!opening || straightLock)) ||
+      $("stage").classList.contains("cinema")) return;
+  const preview = home ?? { horse:cameraState.selected, ticket:cameraState.ticketId };
+  const runner = pair.includes(preview.horse) ? preview.horse : pair[0];
+  const rival = pair.find(i=>i!==runner);
+  if (home && runner === cameraState.selected && straightLock.rival === rival) return;
+  updateCamera(runner,"auto",null,{ preview, rival, cam:"auto", race:game.race.number },false);
+}
 const gridCup = analyst && mountGrid({
-  act, dialog, unlock, audio, start: startWatching, refresh: tick,
+  act, dialog, unlock, audio, start: startWatching, refresh: tick, review: reviewPair, preview:previewGridPair,
   advance: number => act(next, "新一場已開放投注。", number),
   follow: (player, rival, retarget = false) => {
     if (!game.race.grid || replay || game.race.phase !== "running") return;
@@ -582,6 +600,7 @@ function updateCamera(horse = cameraState.selected, cam = cameraState.cam,
   const changed = horse !== cameraState.selected || cam !== cameraState.cam || ticketId !== cameraState.ticketId ||
     lock !== straightLock;
   if (changed && liveTV.photo) liveTV.cancel();
+  if (changed) pausedCallPair = null;
   straightLock = lock;
   cameraState.selected = horse;
   cameraState.cam = cam;
@@ -875,6 +894,8 @@ function display() {
     opened = r.phase === "open",
     done = r.phase === "settled";
   if (season) syncSeasonField(r);
+  if (straightLock?.preview && (r.phase !== "running" || r.number !== straightLock.race || replay))
+    previewGridPair(null);
   if (straightLock?.front && (!r.plan || r.number !== straightLock.race || replay))
     returnFromFront();
   else if (straightLock && !straightLock.front && (!r.plan || done || r.number !== straightLock.race || replay))
@@ -1685,6 +1706,15 @@ $("full").onclick = async () => {
 function setCinema(active) {
   if ($("stage").classList.contains("cinema") === active) return;
   $("stage").classList.toggle("cinema", active);
+  if (active && straightLock?.preview) {
+    const pair = [cameraState.selected, straightLock.rival];
+    previewGridPair(null);
+    pausedCallPair = pair;
+  } else if (!active && pausedCallPair) {
+    const pair = pausedCallPair;
+    pausedCallPair = null;
+    previewGridPair(pair,true);
+  }
   $("cinema").setAttribute("aria-pressed", String(active));
   $("cinema").textContent = active ? "顯示控制" : "淨畫面";
   stage?.cut();
@@ -1829,7 +1859,9 @@ $("rules-button").onclick = () =>
     "<ul><li><b>賽前落注</b><span>起始有 1,000 枚虛擬代幣。可以先睇本場步速，再選馬同注碼。每注由 10 枚起，以 10 枚為單位。同場可落多張注單，相同組合及注碼要再確認，開跑前可取消。</span></li>" +
     "<li><b>追返張注</b><span>直播下方顯示注單同當刻要追嘅馬。撳注單就跟拍，撳旁邊張數切換注單。「暫中」只按現時馬位計，過線後以正式賽果為準。完場撳「重溫」可以睇關鍵兩駒。</span></li>" +
     "<li><b>直播聲音</b><span>撳「開聲」聽現場聲，撳「有聲」就全部靜音。音樂、音效同「報馬」可以分開開關，遊戲會記住你嘅選擇。「粵語現場短評」係內置錄音。裝置有粵語聲線，仲可以喺設定揀「裝置朗讀字幕」。</span></li>" +
-    "<li><b>九格爭霸</b><span>自由場免費玩。每行對決馬匹唔同，開八線圖鑑可以標記路線。揀格、揀馬，頭馬跑滿 200 米時兩駒之中較前一方得格。對手再揀空格，餘 600 米揀當時最接近嘅兩駒邊匹先過線，餘 300 米截止。冇揀就用開窗時較前一匹。每局有一面盾，防守用盾估錯留空，估中得格。今場頭段失格又未分勝負，可以改押盾反攻，揀餘 600 米時對決中排後嗰匹。佢先過線就奪回失格兼贏防守格，輸就兩格都歸對手。餘 300 米前可撤回反攻，取回護盾同原先選擇。先橫、直或斜連三格就贏，滿盤無連線就多格勝。勝出收集實際連成嘅線，兩場連線另記快攻。可以休戰，唔影響投注同代幣。</span></li>" +
+    "<li><b>九格爭霸</b><span>自由場免費玩，唔影響投注。揀格再揀馬，頭馬跑滿 200 米，兩駒中跑前嗰邊得格。之後對手再揀一格。先連三格就贏，滿盤無連線就鬥格數。八線圖鑑會記低勝出路線同兩場快攻。</span></li>" +
+    "<li><b>用盾叫陣</b><span>每局得一面盾。搶格後想改攻另一格，撳「用盾叫陣」，揀空格睇雙駒走勢。揀馬先會用盾，估中邊匹先過線就贏嗰格，估錯對手得格。原格留空。餘 600 米前可撤回。</span></li>" +
+    "<li><b>留盾守格</b><span>冇叫陣，餘 600 米就揀最接近嘅兩駒邊匹先過線。冇揀就用當時跑前嗰匹。用盾估錯留空。頭段失格亦可押盾反攻，追兵先過線就贏今場兩格，輸就失兩格。餘 300 米截止，之前可撤回反攻。</span></li>" +
     "<li><b>三段接力</b><span>正賽同賽季撳「免費組隊」，三棒用三匹唔同嘅馬。開跑後可改下一棒，領放馬過分段線即鎖定。按每駒跑該段嘅用時排名，由快至慢得 10、6、4、3、2、1 分。每場 12 分銅牌、18 分銀牌、24 分金牌。只計接力分，唔影響代幣。</span></li>" +
     "<li><b>賽季生涯</b><span>每季 12 個賽日，24 匹馬輪流出賽。撳賽季橫額揀主力馬，同日由下一場開跑計分，選定一場攞雙倍積分。主力得分獨立於投注同六場心水卡，唔落注都可以升級。</span></li>" +
     "<li><b>馬房情報</b><span>比較兩匹馬嘅出閘、爆發、耐力同末段。適性按途程同步速計算，最近五場名次亦會影響新賽事嘅開盤權重。撳星號可設定正賽下一場預設跟拍馬，投注選擇維持不變。</span></li>" +

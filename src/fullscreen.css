@@ -42,7 +42,7 @@
   #stage:is(:fullscreen,.expanded) #late-pick:has(#late-options:not([hidden])) #late-status:not([data-error]) {
     position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap;
   }
-  #stage:is(:fullscreen,.expanded) #late-pick #late-options {
+  #stage:is(:fullscreen,.expanded) #late-pick:not(.cup-playing,.relay-playing) #late-options {
     display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; margin-top:3px;
   }
   #stage:is(:fullscreen,.expanded) #late-options button {

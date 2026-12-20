@@ -341,7 +341,20 @@
                     <div class="cup-info">
                       <button type="button" id="cup-follow">雙駒跟拍</button>
                       <span id="cup-clock"></span>
+                      <button type="button" id="cup-call-open" aria-controls="cup-change" aria-expanded="false" hidden></button>
+                      <button type="button" id="cup-call-undo" hidden>撤回叫陣 · 取回盾</button>
                       <button type="button" id="cup-counter" aria-pressed="false" hidden></button>
+                    </div>
+                    <div id="cup-change" hidden role="group" aria-label="用盾叫陣，揀空格，估邊匹先過終點。估錯對手得格，餘六百米截止">
+                      <div id="cup-call-board" class="cup-grid" role="group" aria-label="改攻另一個空格"></div>
+                      <div class="call-options">
+                        <div class="call-heading">
+                          <div><strong id="cup-call-goal" role="status"></strong><small id="cup-call-risk"></small></div>
+                          <button type="button" id="cup-call-back" aria-label="返回，保留護盾">返回</button>
+                        </div>
+                        <div id="cup-call-picks" role="group" aria-label="揀馬即用盾，估邊匹先過終點"></div>
+                      </div>
+                      <div class="call-deadline"><span>揀馬用盾 · 估錯失格 · 餘600米截止</span><b id="cup-call-time"></b></div>
                     </div>
                     <span id="cup-error" role="alert"></span>
                   </section>

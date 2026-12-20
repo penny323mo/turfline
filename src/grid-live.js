@@ -1,4 +1,5 @@
 import { cupPosition, gridPair } from "./grid-cup.js";
+import { mountCall } from "./grid-call.js";
 import { defendGrid, gridTurn, snapshotAt } from "./race.js";
 import { handoverSeconds } from "./relay.js";
 import { fieldOf } from "./roster.js";
@@ -12,11 +13,12 @@ function put(element, text) {
 
 // One prediction space also travels into fullscreen. Existing predictions,
 // handovers and their deadlines keep running while the cup has the foreground.
-export function mountGridLive({ act, refresh, follow, audio, board }) {
+export function mountGridLive({ act, refresh, follow, audio, board, preview }) {
   const panel = $("late-pick"), live = $("cup-live"), switcher = $("cup-other"), shield = $("cup-shield");
   const meter = $("cup-meter"), clock = $("cup-clock"), title = $("cup-live-title"), detail = $("cup-detail");
   const followButton = $("cup-follow"), error = $("cup-error");
   const counter = $("cup-counter");
+  const call = mountCall({ act, refresh, audio, preview });
   let previous, layout, number, folded, focus, rival;
   const buttons = [0,1].map(() => {
     const b = document.createElement("button");
@@ -43,6 +45,7 @@ export function mountGridLive({ act, refresh, follow, audio, board }) {
     if (!grid || replay || race.phase !== "running" || !frame || frame.remaining <= 200) {
       if (!live.hidden) {
         live.hidden = true;
+        call.reset();
         panel.classList.remove("cup-available","cup-playing");
       }
       previous = layout = undefined;
@@ -65,7 +68,9 @@ export function mountGridLive({ act, refresh, follow, audio, board }) {
     const margin = Math.abs(gain) < .05 ? "並排" : (gain > 0 ? "領先 " : "落後 ") + Math.abs(gain).toFixed(1) + " 米";
     if (phase !== previous) {
       if (previous && document.body.dataset.screen === "race") {
-        if (phase === "claimed" || phase === "complete") audio.grid(turn.attack === 1 ? "claim" : "loss");
+        // A withdrawal returns to 'claimed' but does not award the square again.
+        if (previous === "attack" && (phase === "claimed" || phase === "complete"))
+          audio.grid(turn.attack === 1 ? "claim" : "loss");
         if (defend) audio.grid("defend");
       }
       previous = phase;
@@ -76,7 +81,10 @@ export function mountGridLive({ act, refresh, follow, audio, board }) {
     panel.classList.toggle("cup-playing",!folded);
     if (!folded) panel.setAttribute("aria-labelledby","cup-live-title");
     const seconds = defend ? Math.max(1,Math.ceil(handoverSeconds(race,frame.t,turn.close))) : 0;
-    const key = [number,phase,target,cells.join(""),grid.runner,grid.shield,grid.guard,grid.counter,offer,folded,!!race.relay].join("/");
+    const calling = phase === "called" || phase === "claimed" && !cup.shieldUsed;
+    const countdown = calling ? Math.max(1,Math.ceil(handoverSeconds(race,frame.t,turn.open))) : 0;
+    const hasCall = call.show(race,turn,frame,countdown,ready,phase === "claimed" && !cup.shieldUsed);
+    const key = [number,phase,target,cells.join(""),grid.runner,grid.shield,grid.guard,grid.counter,offer,hasCall,folded,!!race.relay].join("/");
     if (key !== layout) {
       layout = key;
       live.dataset.phase = phase;
@@ -84,7 +92,7 @@ export function mountGridLive({ act, refresh, follow, audio, board }) {
       badge.innerHTML = board(cells,phase === "complete" ? null : target);
       if (grid.counter) badge.querySelectorAll(".cup-mark")[grid.cell].toggleAttribute("data-counter",true);
       counter.hidden = !offer;
-      clock.hidden = offer;
+      clock.hidden = offer || hasCall;
       if (offer) {
         const chaser = tag(pair[1]);
         counter.setAttribute("aria-pressed",String(!!grid.counter));
@@ -102,6 +110,7 @@ export function mountGridLive({ act, refresh, follow, audio, board }) {
       put(title,phase === "attack" ? "搶" + goal + " · 頭 200 米" :
         phase === "complete" ? (turn.result.winner === 1 ? "你" : "對手") + "已經勝出" :
         phase === "claimed" ? captured + " · 對手" + turn.tactic :
+        grid.call ? "叫陣第 " + (target+1) + " 格 · " + (hasCall ? "餘600米截止" : "已鎖定") :
         grid.counter ? "反攻 " + (grid.cell+1) + "、" + (target+1) + " · " + (defend ? "300米截止" : "已鎖定") :
         offer ? "失" + (grid.cell+1) + " 守" + (target+1) + " · 300米截止" :
         defend ? "守" + goal + " · 邊匹先過線？" : "守" + goal + " · 已鎖定");
@@ -146,8 +155,12 @@ export function mountGridLive({ act, refresh, follow, audio, board }) {
       meter.firstElementChild.style.transform = "scaleX(" + ((turn.close-frame.t)/(turn.close-turn.open)) + ")";
       meter.classList.toggle("urgent", seconds <= 4);
       put(clock,"近 3 秒走勢 · 餘 300 米截止");
+    } else if (grid.call) {
+      put(detail,tag(focus) + " 對 " + tag(rival) + " · " + margin + (hasCall ? " · " + countdown + "秒" : ""));
+      put(clock,"先過線得格 · 今局已用盾");
     } else if (phase === "claimed") {
-      put(detail,"對手要第 " + (target+1) + " 格 · 餘 600 米揀馬");
+      put(detail,hasCall ? "對手攻 " + (target+1) + " · 餘600米截止 · " + countdown + "秒" :
+        "對手要第 " + (target+1) + " 格 · 餘 600 米揀馬");
       put(clock,cup.shieldUsed ? "今局已用護盾" : turn.attack === 2 ? "可留盾防守或押盾反攻" : "護盾 ×1 · 估錯留空");
     } else if (phase === "complete") {
       put(detail,"今場毋須再守格");

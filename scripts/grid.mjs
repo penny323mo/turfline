@@ -20,7 +20,7 @@ const wait = (p, selector) => p.locator(selector).first().waitFor({ timeout: 450
 async function save(context = ctx) {
   const data = await context.storageState({ indexedDB:true });
   const db = data.origins.flatMap(o => o.indexedDB ?? []).find(db => db.name === "turfline-arcade");
-  assert.equal(db.version,13);
+  assert.equal(db.version,14);
   return db.stores.find(s => s.name === "save").records.find(r => r.key === "player").value;
 }
 async function record(name) {
@@ -103,6 +103,112 @@ async function counterWithOldSave() {
   assert.match(await player.locator("#cup-summary").innerText(),/04 號反攻贏/);
   report.steps.push({name:"counter",grid:done.race.grid,cup:done.gridCup});
   if (shots) await player.screenshot({path:shots+"/05-counter.jpg",type:"jpeg",quality:94,scale:"css"});
+  await other.close();
+}
+
+async function callWithOldSave() {
+  const other = await browser.newContext(view);
+  const [a,b] = await Promise.all([other.newPage(),other.newPage()]);
+  monitor(a);
+  monitor(b);
+  seed = 142;
+  const baseline = newGame(rng);
+  wager(baseline,{market:"place",picks:[3],stake:50,id:"call-control"});
+  start(baseline,mark,rng);
+  const initial = structuredClone(baseline);
+  const r = initial.race;
+  r.grid = { cell:4,runner:0,route:6 };
+  const at = left => other.clock.setFixedTime(r.anchor+1000*leaderTimeAt(r.plan,LENGTH-left)+12);
+  await at(865);
+  await previousSave(b,initial,13);
+  await a.addInitScript(() => {
+    localStorage.setItem("turfline.interface",JSON.stringify({size:"large"}));
+    sessionStorage.setItem("turfline.spectator-view",JSON.stringify({horse:3,cam:"auto"}));
+  });
+  await a.goto(base+"#race");
+  await wait(a,"#cup-call-open:enabled");
+  assert.equal(await b.evaluate(()=>window.previousClosed),true);
+  await b.goto(base+"#race");
+  await wait(b,"#cup-call-open:enabled");
+  const pick = '[data-call-cell="8"]', runner = '[data-call-runner="5"]';
+  const viewBefore = await a.locator("#fs-horse").inputValue();
+  await tap(a,"#cup-call-open");
+  await tap(a,pick);
+  assert.equal(await a.locator('[data-call-cell="0"]').count(),0);
+  assert.equal(await a.locator('[data-call-cell="4"]').count(),0);
+  await wait(a,'#stage[data-render="3d"]');
+  assert.equal(await a.locator("#fs-camera").inputValue(),"auto");
+  assert.equal(viewBefore,"3");
+  const preview = await a.locator("#fs-horse").inputValue();
+  assert.equal(preview,"1");
+  for (const [width,height] of [[568,320],[320,568],[390,844]]) {
+    await a.setViewportSize({width,height});
+    await a.waitForFunction(() => {
+      const targets = document.querySelectorAll("#cup-change button:enabled");
+      return targets.length === 10 && [...targets].every(button => {
+        const {x,y,width:w,height:h} = button.getBoundingClientRect();
+        const points = [.09,.5,.91];
+        return w >= 53 && h >= 53 && points.every(u => points.every(v =>
+          button.contains(document.elementFromPoint(x+w*u,y+h*v))));
+      });
+    },null,{timeout:5000});
+    if (shots) await a.screenshot({path:shots+"/call-"+width+".jpg",type:"jpeg",quality:94,scale:"css"});
+  }
+  await tap(a,"#full");
+  await wait(a,"#cinema");
+  await tap(a,"#cinema");
+  assert.equal(await a.locator("#fs-horse").inputValue(),viewBefore);
+  await tap(a,"#cinema");
+  assert.equal(await a.locator("#fs-horse").inputValue(),preview);
+  await tap(a,"#full");
+  await wait(a,pick);
+  assert.deepEqual(await save(other),initial);
+  assert.equal(await b.locator("#cup-change").isVisible(),false);
+  await tap(a,"#cup-call-back");
+  assert.equal(await a.locator("#fs-horse").inputValue(),viewBefore);
+  await tap(a,"#cup-call-open");
+  await tap(a,pick);
+  await tap(b,"#cup-call-open");
+  await tap(a,runner);
+  await wait(b,"#cup-call-undo:enabled");
+  assert.equal(await b.locator("#cup-change").isVisible(),false);
+  assert.deepEqual((await save(other)).race.grid.call,{target:8,runner:5});
+  await tap(b,"#cup-call-undo");
+  await wait(a,"#cup-call-open:enabled");
+  assert.deepEqual(await save(other),initial);
+  await tap(a,"#cup-call-open");
+  await tap(a,pick);
+  await tap(a,runner);
+  await wait(b,"#cup-call-undo:enabled");
+  await b.reload();
+  await wait(b,"#cup-call-undo:enabled");
+  await at(595);
+  for (const page of [a,b]) {
+    await wait(page,'#cup-live[data-phase="locked"]');
+    for (const key of ["cup-change","cup-call-undo","cup-call-open","cup-match","cup-counter"])
+      assert.equal(await page.locator("#"+key).isVisible(),false);
+  }
+  await other.clock.setFixedTime(r.anchor+100000);
+  for (const page of [a,b]) await wait(page,"#cup-recap");
+  const done = await save(other);
+  settle(baseline,r.anchor+100000);
+  assert.deepEqual(done.race.settlement,baseline.race.settlement);
+  assert.deepEqual(done.history,baseline.history);
+  assert.equal(done.balance,baseline.balance);
+  assert.deepEqual(done.gridCup.cells,[0,0,0,0,2,0,0,0,1]);
+  assert.equal(done.gridCup.round,1);
+  await tap(a,"#cup-recap");
+  assert.match(await a.locator("#cup-review").innerText(),/06 號叫陣贏第 9 格/);
+  if (shots) await a.screenshot({path:shots+"/06-call.jpg",type:"jpeg",quality:94,scale:"css"});
+  await tap(a,"#cup-review");
+  await wait(a,'body[data-phase="replay"]');
+  assert.equal(await a.locator("#replay-scope").inputValue(),"battle");
+  assert.equal(await a.locator("#battle-a").inputValue(),"5");
+  assert.equal(await a.locator("#battle-b").inputValue(),"1");
+  await tap(a,"#freeze-battle");
+  await tap(a,"#replay-exit");
+  assert.deepEqual(await save(other),done);
+  report.steps.push({name:"call",grid:done.race.grid,cup:done.gridCup});
   await other.close();
 }
 
@@ -270,8 +376,9 @@ try {
   await record("04-skip-and-resume");
   await ctx.close();
   await counterWithOldSave();
+  await callWithOldSave();
   assert.deepEqual(report.errors,[]);
-  console.log("PASS grid cup · v11/12 migration, two tabs, relay, manual lens, 2× shield, counter, ticket, replay and skip");
+  console.log("PASS grid cup · v11/12/13 migration, two tabs, relay, manual lens, 2× shield, call, counter, ticket, replay and skip");
 } finally {
   if (shots) await writeFile(shots+"/grid.json",JSON.stringify(report,null,2));
   await browser.close();

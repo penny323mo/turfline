@@ -94,6 +94,25 @@ export function gridAttack(game, order) {
   return { cells, attack, target, tactic };
 }
 
+// A call can move the contest, but never reclaim an occupied square.
+// Prioritise a winning line, then the marked route, avoiding an instant
+// loss when possible. The preview depends on the board alone.
+export function callChoices({ cells, target }, route) {
+  const choices = [];
+  for (const cell of [4,0,2,6,8,1,3,5,7]) {
+    if (cells[cell] || cell === target) continue;
+    const outcome = side => {
+      const preview = cells.slice();
+      preview[cell] = side;
+      return boardResult(preview)?.winner;
+    };
+    const win = outcome(1) === 1, risk = outcome(2) === 2;
+    const marked = gridLines[route]?.includes(cell) && gridLines[route].every(i=>cells[i] !== 2);
+    choices.push({cell, win, risk, score:4*win - 2*risk + Number(!!marked)});
+  }
+  return choices.sort((a,b)=>b.score-a.score);
+}
+
 export function closestPair({ ds, order }) {
   let best = Infinity, pair;
   for (let i = 1; i < order.length; i++) {
@@ -119,11 +138,13 @@ export function settleGrid(game, turn, order) {
     // Keep the 200 m decision in the report. Only this race's lost square
     // can change hands, before checking the board for lines and awards.
     if (grid.counter && won) cells[grid.cell] = 1;
+    if (grid.call) move.from = turn.from;
     Object.assign(move, { target: turn.target, pair: turn.pair, guard: turn.guard, defence });
   }
   grid.result = move;
   const outcome = boardResult(cells);
-  const record = { ...cup, cells, round: cup.round + 1, shieldUsed: cup.shieldUsed || !!grid.shield || !!grid.counter };
+  const record = { ...cup, cells, round: cup.round + 1,
+    shieldUsed: cup.shieldUsed || !!(grid.shield || grid.counter || grid.call) };
   if (grid.route != null) record.route = grid.route;
   if (outcome) {
     if (outcome.winner === 1) {

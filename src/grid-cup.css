@@ -208,7 +208,7 @@
   }
 }
 @media (orientation:portrait) and (max-height:690px), (orientation:landscape) and (max-height:390px) {
-  #stage #cup-live .cup-grid { width:30px; }
+  #stage #cup-live .cup-badge .cup-grid { width:30px; }
   #stage #cup-live .cup-strip { min-height:38px; gap:4px; }
   #stage #cup-live .cup-info { margin-top:1px; }
   #stage #cup-other { font-size:11px; padding-inline:4px; }

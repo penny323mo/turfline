@@ -1,0 +1,114 @@
+/* The call replaces the live strip in place. Leave the video and betting
+   controls where they are, including when the strip is moved into the stage. */
+#cup-live .cup-info :is(#cup-call-open,#cup-call-undo) {
+  flex:1; min-height:var(--touch); background:linear-gradient(100deg,#4a3c20,#342e1d); color:#ffe098;
+  border-color:#9f864d; font-size:13px; line-height:1.2; padding:4px;
+}
+#cup-live .cup-info #cup-call-undo { background:#1c4445; color:#b6ffef; border-color:#60bfae; }
+#stage #cup-live .cup-info :is(#cup-call-open,#cup-call-undo) { min-height:var(--touch); font-size:12px; }
+#late-pick #cup-live:has(#cup-change:not([hidden])) { display:block; container:call-desk / inline-size; }
+#late-pick #cup-live:has(#cup-change:not([hidden])) > :is(.cup-strip,.cup-info) { display:none; }
+#cup-change {
+  --cell:max(var(--touch),min(11vw,50px)); --tile-gap:3px; --gold:#ffda83;
+  display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 10px;
+  font-variant-numeric:tabular-nums;
+}
+#cup-live #cup-change #cup-call-board { gap:var(--tile-gap); width:calc(3 * var(--cell) + 2 * var(--tile-gap)); }
+#cup-call-board button {
+  border-radius:7px; border:1px solid #c6e2dd36; font:italic 680 20px/1 var(--display);
+  opacity:1; color:#edfbf9;
+}
+#cup-call-board button[data-owner="1"] { color:var(--mine); }
+#cup-call-board button[data-owner="2"] { color:var(--rival); }
+#cup-call-board button[data-owner="0"]:disabled {
+  color:#b4c6c5; font:600 12px/1 system-ui,sans-serif; background:#0c2023; border-style:dashed;
+}
+#cup-call-board [aria-pressed="true"] {
+  color:#172321; background:linear-gradient(135deg,#fff2b9,#ffcb61); border-color:#fff3d4;
+}
+#cup-change .call-options { display:grid; grid-template-rows:var(--cell) 1fr; gap:var(--tile-gap); min-width:0; }
+.call-heading,#cup-change .call-deadline,#cup-call-picks button {
+  display:flex; align-items:center; justify-content:space-between; gap:3px;
+}
+.call-heading { font-size:14px; line-height:1.2; text-align:left; color:var(--gold); }
+.call-heading small { display:block; margin-top:2px; font-size:12px; color:#def0ed; }
+.call-heading .danger { color:#ffab99; }
+#cup-call-picks { display:grid; grid-template-rows:repeat(2,1fr); gap:var(--tile-gap); }
+#cup-call-back,#cup-call-picks button {
+  min-height:var(--touch); min-width:var(--touch); border:1px solid #587878; color:white; background:#1b373b; border-radius:7px;
+  padding:2px 5px; font-size:13px; line-height:1.15; font-weight:700;
+}
+#cup-call-back { height:100%; color:#d4e7e6; }
+#cup-call-picks button { justify-content:flex-start; gap:8px; text-align:left; }
+#cup-call-picks button b {
+  display:grid; place-items:center; font:italic 700 21px/1 var(--display);
+  color:var(--ink); background:var(--silk); border-radius:4px; width:31px; height:30px;
+}
+#cup-call-picks small { font-size:11px; font-weight:550; margin-top:2px; display:block; color:#ffc299; }
+#cup-call-picks small.gaining { color:#85f3cd; }
+#cup-change .call-deadline { grid-column:1/-1; font-size:12px; line-height:1.2; color:#cee1e1; }
+#cup-call-time { color:var(--gold); }
+#cup-change.urgent #cup-call-time { color:#ffab99; }
+#cup-review {
+  width:100%; text-align:left; flex-direction:row; align-items:center; min-height:var(--touch);
+  background:linear-gradient(115deg,#1b403f,#162e32); color:#f2fffa; border:1px solid #57968b;
+}
+#cup-review small { display:block; margin-bottom:3px; font-size:12px; }
+#cup-review strong { color:var(--green); font-size:14px; white-space:nowrap; }
+@media (max-width:519px) and (max-height:655px) {
+  #race-app .race-header #cup-finish > button { padding:4px; }
+  .race-header #cup-finish .cup-grid { display:none; }
+  #race-app .race-header:has(#cup-finish:not([hidden])) .race-facts { display:none; }
+}
+@media (max-height:670px) {
+  #cup-summary:has(#cup-review) .cup-leg { margin-block:4px; }
+  #cup-summary:has(#cup-review) .cup-key { margin-block:1px 3px; }
+  #cup-summary:has(#cup-review) .cup-grid { width:min(100%,158px); }
+  #cup-review small { font-size:11px; }
+}
+@container race-panel (height < 242px) {
+  #cup-call-open,#cup-call-undo { grid-column:1/-1; }
+  #cup-live .cup-info :is(#cup-call-open,#cup-call-undo) { padding:2px; }
+}
+/* Put the stakes above the board so the entire third column remains tappable. */
+@container call-desk (max-width:306px) {
+  #cup-change {
+    --cell:var(--touch); --tile-gap:2px;
+    position:relative; padding-top:16px; gap:2px 4px;
+  }
+  #cup-change .call-heading > div {
+    position:absolute; inset:0 1px auto; display:flex; justify-content:space-between;
+    align-items:center; font-size:12px; line-height:14px;
+  }
+  #cup-change .call-heading small { margin:0; font-size:12px; }
+  #cup-call-back { width:100%; }
+  #cup-call-picks button { padding:1px 2px; font-size:12px; gap:4px; }
+  #cup-call-picks button b { width:26px; height:27px; font-size:18px; }
+  #cup-change .call-deadline { font-size:11px; line-height:13px; }
+}
+@container call-desk (max-width:272px) {
+  body[data-touch="large"] #cup-call-picks button {
+    flex-direction:column; justify-content:center; gap:1px; text-align:center; line-height:1.1;
+  }
+  body[data-touch="large"] #cup-call-picks button b { width:100%; height:18px; font-size:17px; }
+  body[data-touch="large"] #cup-call-picks small { margin:1px 0 0; }
+}
+@media (orientation:landscape) and (max-height:390px), (max-width:360px) and (max-height:600px) {
+  #race-app #pane-track:has(#cup-change:not([hidden])) { padding-block:0; }
+  #race-app #pane-track #track-features #late-pick.cup-playing:has(#cup-change:not([hidden])) { padding:1px 4px; }
+  #stage:is(:fullscreen,.expanded)[data-phase="running"] #late-pick.cup-playing:has(#cup-change:not([hidden])) {
+    padding-block:2px;
+  }
+}
+/* Keep the video in place. On a short landscape screen the call temporarily
+   uses the top-right header area, with the ticket dock and tabs still active. */
+@media (orientation:landscape) and (max-width:710px) and (max-height:379px) {
+  #race-app:not([data-split]):has(#pane-track:not([hidden]) #cup-change:not([hidden])) .race-header {
+    margin-right:max(268px,43%); gap:6px; padding-right:7px;
+  }
+  #race-app:has(#pane-track:not([hidden]) #cup-change:not([hidden])) .race-index { display:none; }
+  #race-app:has(#pane-track:not([hidden]) #cup-change:not([hidden])) .race-facts { flex-wrap:nowrap; white-space:nowrap; }
+  #race-app:not([data-split]) .control-room:has(#pane-track:not([hidden]) #cup-change:not([hidden])) {
+    margin-top:calc(-9px - var(--touch));
+  }
+}
