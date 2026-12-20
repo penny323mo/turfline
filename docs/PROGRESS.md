@@ -222,3 +222,11 @@ A7 同 `046370e` 交替各跑三場，952 × 586 測試視窗回調中位 FPS 59
 - QUALITY SCORE CHANGES　SELF-REVIEW · 分欄閘口辨識 58 → 84。原本被切斷嘅側翼同兩邊防撞板都睇得返。細窗留畀每個號碼嘅像素較少，未當實體電話可讀性合格。
 - REGRESSIONS / REMAINING ISSUES　未見跑線、派彩、存檔或機位選擇改變。PERFORMANCE COMPARISON 同實體裝置評分尚未確認。NEXT PRIORITY　核對兩引擎嘅播放、獨立覆核、整場量度、發佈及公開試玩。
 - VERDICT　PARTIAL PASS。
+
+### R13c　開閘回歸及量度
+
+- ROUND / CURRENT PHASE / CURRENT COMMIT　R13c，REVIEW，cbc1343，1.53.4。OBJECTIVE　核對分欄、走位圖同開閘重播。
+- ACTUAL IMPROVEMENTS / BEFORE / AFTER EVIDENCE　承接 A21、A22。兩個瀏覽器分別用直播同定格重播、3D 同 2D 模式，連續改變畫幅各十次。80 次檢查通過，定格保持 +0.28 秒，點馬號正確，回看前後存檔相同。兩段同場濕地錄影見 round13b/film-{before,after}/wet.mp4。
+- TEST RESULTS　獨立 Sol 對 1cd5063..cbc1343 嘅只讀覆核為 Approved with minor notes。覆核者重跑 23 項通過，指出手動終點機位撳 Home 只證明時間同控制列。構圖判定另用同場閘前截圖。實體手機及 VoiceOver 仍未驗。
+- PERFORMANCE COMPARISON　M6 Chrome，原版 046370e 對 cbc1343，952 × 586 同一場 1× 帶聲自動導播，各三次。擷取回調中位 FPS 59.77 → 59.50，1% low 43.10 → 32.60，P95／P99 16.8／16.8 → 16.8／16.8 ms。三場回調過 100 ms 共 2 → 0。390 × 844 各一場 59.78 → 59.75，1% low 43.78 → 42.39。主機負載有變，初版第 2 場 46.42 同改版第 2 場 1% low 27.15 都保留。無擷取另計一場 DrawFrame 59.84 → 59.95，1% low 41.39 → 45.48，交換完成最大仍有 101.59 ms。強制 2D 由 1.53.3 到 1.53.4 都約 10 次更新／秒。
+- QUALITY SCORE CHANGES　沿用 R13b 視覺自評。REGRESSIONS / REMAINING ISSUES　擷取 1% low 未達 A7，下限變差，無聲稱效能提升。NEXT PRIORITY　公開版核對及跨場玩法。VERDICT　PARTIAL PASS。

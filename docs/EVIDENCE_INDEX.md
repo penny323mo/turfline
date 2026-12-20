@@ -136,3 +136,6 @@
 - R13b 公開實玩觸發嘅案例　`release/r12/play/{play.mp4,play-session.json,08-gate.jpg}`。107.12 秒錄影係 R12 公開版。使用呢一場嘅資料固定 04 號機位同正賽時刻，並非用另一場代替改前。
 - R13b 兩個引擎嘅分欄測試　`round13b/{before,before-wk,after,after-wk}/gates.json`，同目錄 `gates/` 係實際截圖。`round13b/frames.md` 逐一連結 128 組配對，另見 `frames.json` 嘅投影數值及 `tools/qa-{liveframe,panel-pairs}.mjs`。舊鏡頭取自 `1cd5063`，與 `e68d067` 取景算法相同。
 - R13b 測試紀錄　`round13b/lens-{red,green}.log`、`round13b/r13b-regress.log`、`round13b/release-tests/`。中途停止嘅測試保留喺 `round13b/interrupted/`，只採納重跑後完整結果。
+
+- R13c　開閘播放及轉向見 `round13b/film-check.json`、`round13b/rotation/resize-{chrome,webkit}.json` 同旁邊逐次畫幅實圖。
+- R13c　實時整場指標見 `round13/{run,phone,radar-run}/compare.md`、`round13/compositor/trace.md`、`round13/conditions.jsonl`。3D 擷取、合成、強制 2D 分開保留。
