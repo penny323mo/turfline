@@ -178,3 +178,6 @@
 - baseline/field、verified/field　種子 142，04 號，黃昏，Chrome 1100 × 640 及 WebKit 390 × 844。track 同場對照，pursuit 新角度另列。baseline/film 為 1× 賽局錄影。
 - verified/initial-pairs.json、verified/second-pairs.json　同一批 1,000 種子比較。verified/lens1.json、verified/lens2.json　斜切取樣。verified/logs　自動回歸。candidate　最後配對規則嘅短局。review/sol.md　唯讀覆核範圍。
 - race-pace、release　分別收錄同場計時同部署後核對，完整性以該次 FINAL_REPORT.md 為準。敏感路徑及大型媒體不入庫。
+
+- A27d　pursuit-pace、pursuit-warm、pursuit-prepaint 及兩份 check.json 係原版短局、只編譯同完整合成。diagnostic 用另一種取樣方式分開比較兩版，原有數據同未通過門檻保留。review/a59c47b 收錄首輪失敗收據。
+- A27e　review/focus 底下前後重播原圖及讀回值，verified/edges 驗證重試、失去上下文及重播；verified/conditions 兩場地日昏夜導播。patch 係預畫修正後測試。

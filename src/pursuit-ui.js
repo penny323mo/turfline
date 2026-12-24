@@ -25,7 +25,7 @@ let session = create(), view, frame, phase, lastLeg, lastStatus, justStarted;
 const current = () => session.legs[session.index];
 const total = () => session.legs.reduce((n, l) => n + (l.points ?? 0), 0);
 const state = {
-  cam:"chase", time:0, speed:1, visible:true, paused:true, reducedMotion:reduced,
+  cam:"chase", time:0, speed:1, visible:true, paused:true, reducedMotion:reduced, prepareDuel:true,
   selected: current().back,
   get ticketPartner() { return current().pair.find(i => i !== this.selected); },
   get oval() { return courseOval(session.race); },

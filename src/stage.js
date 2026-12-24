@@ -743,6 +743,10 @@ export async function startStage(canvas, state, refresh) {
     draw();
   }
   place(0);
+  // The short exhibition has no parade. Allocate the dual shot's target
+  // and run its depth composite before the first visible frame. Linking
+  // the scene alone still leaves the fullscreen pass for the first tap.
+  if (postLens && state.prepareDuel) postLens.draw(scene, focalRange("duel",6,6,false,false), 0);
   draw();
   let cancelWarmup;
   if (postLens && state.parade) {

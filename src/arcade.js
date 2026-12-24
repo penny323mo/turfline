@@ -613,7 +613,10 @@ function updateCamera(horse = cameraState.selected, cam = cameraState.cam,
   $("hero-bib").textContent = pad(h.number);
   $("hero-name").textContent = h.name;
   $("hero-en").textContent = h.en.toUpperCase();
-  showShot(cam === "auto" ? raceShot(cam, cameraState.courseFrame(), horse) : cameraShot(cam, 0, !!game.race.plan));
+  // Refocusing mid-race can leave the lens unchanged, so the stage will
+  // not emit another cut. Resolve distance-based shots from the live frame.
+  showShot(cam === "auto" || cam === "chase"
+    ? raceShot(cam, cameraState.courseFrame(), horse) : cameraShot(cam, 0, !!game.race.plan));
   $("tracking-mark").textContent = pad(h.number);
   $("fs-horse").value = quickFocus.value = String(horse);
   $("fs-camera").value = forceMap ? "radar" : cam;

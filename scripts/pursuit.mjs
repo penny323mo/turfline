@@ -22,6 +22,14 @@ const get = id => page.locator("#"+id);
 const tap = id => get(id).tap();
 const phase = name => page.locator('body[data-phase="'+name+'"]').waitFor();
 const state = name => page.locator('#live[data-status="'+name+'"]').waitFor();
+async function expectPick() {
+  // A missed tap must fail on this leg, not wait for another horse or
+  // spend the rest of a software-rendered race waiting for a stale state.
+  await page.waitForFunction(() => document.querySelector("#live").dataset.status !== "open"
+    || document.body.dataset.phase !== "playing", null, {timeout:5000});
+  await phase("playing");
+  assert.equal(await get("live").getAttribute("data-status"),"locked");
+}
 async function save() {
   const { origins } = await context.storageState({indexedDB:true});
   const db = origins.find(o=>o.origin===new URL(base).origin).indexedDB.find(d=>d.name==="turfline-arcade");
@@ -65,17 +73,19 @@ try {
   const before = await save();
   await tap("pursuit-link");
   await phase("ready");
+  await page.evaluate(() => {
+    window.touchTrace = [];
+    for (const type of ["touchstart","touchend","click"]) addEventListener(type, event => {
+      window.touchTrace.push([Math.round(performance.now()),type,event.target.closest("button,a")?.id,
+        document.body.dataset.phase,document.querySelector("#live").dataset.status,
+        document.querySelector("#value").textContent]);
+    },true);
+  });
   await page.waitForTimeout(450);
   await capture("ready");
   await tap("launch");
   await state("open");
   await capture("first");
-  await tap("pause");
-  const frozen = await get("value").textContent();
-  await page.waitForTimeout(450);
-  assert.equal(await get("value").textContent(),frozen);
-  await capture("paused");
-  await tap("resume");
   for (const [i,leg] of legs.entries()) {
     if (i) await state("open");
     assert.equal(await get("left").locator("b").textContent(),String(leg.pair[0]+1).padStart(2,"0"));
@@ -83,7 +93,7 @@ try {
       const slot = leg.pair.indexOf(leg.winner) ^ (i===2 ? 1 : 0);
       const button = ["left","right"][slot];
       await tap(button);
-      await state("locked");
+      await expectPick();
       assert.ok((await get("focus").textContent()).startsWith(String(leg.pair[slot]+1).padStart(2,"0")));
       assert.ok(await get("left").isDisabled() && await get("right").isDisabled());
     } else {
@@ -91,6 +101,14 @@ try {
       assert.ok(await get("left").isDisabled() && await get("right").isDisabled());
     }
     if (!i) {
+      await tap("pause");
+      await phase("paused");
+      const frozen = await get("value").textContent();
+      await page.waitForTimeout(450);
+      assert.equal(await get("value").textContent(),frozen);
+      await capture("paused");
+      await tap("resume");
+      await state("locked");
       await page.setViewportSize({width:844,height:390});
       await page.waitForTimeout(350);
       await tap("angle");
@@ -119,6 +137,14 @@ try {
   assert.deepEqual(report.errors,[]);
   report.passed = true;
   console.log("Pursuit PASS",browser.version(),report.screens.length,"views, save unchanged");
+} catch (error) {
+  report.failure = await page.evaluate(() => ({
+    phase:document.body.dataset.phase, status:document.getElementById("live")?.dataset.status,
+    question:document.getElementById("question")?.textContent, value:document.getElementById("value")?.textContent,
+    trace:window.touchTrace,
+  })).catch(() => null);
+  console.error("Pursuit failed after",report.screens.at(-1)?.label,report.failure,report.errors);
+  throw error;
 } finally {
   if (dir) await writeFile(dir+"/report.json",JSON.stringify(report,null,2));
   await browser.close();

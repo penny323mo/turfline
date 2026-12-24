@@ -314,3 +314,12 @@ DISCOVER → AUDIT → SPECIFY → PLAN。親身操作參考頁及 954c998，確
 - QUALITY SCORE CHANGES　SELF-REVIEW，場景縱深 48 → 78，速度差判讀 57 → 79。前者靠低位欄線、陰影、分層地平線，樹叢近看仍有平面感。後者有三次限時選擇、即時差距同過線結果，未實測真人滿意度。
 - REGRESSIONS　初稿追鏡 90 場 567,528 個幾何取樣中有 52 次太近。擴闊斜切緩衝後 250 場 1,576,404 點未再見相同問題。屬跑線簡化包圍盒檢查。另修正遠景幼線、樹牆邊緣、窄屏大堂、過闊對賽同截止時間。
 - REMAINING ISSUES / NEXT PRIORITY　實體手機發熱、實際顯示延遲及長時流暢度仍未驗證。VERDICT　PARTIAL PASS，最終證據見 A27 封存。
+
+### R18b　1.58.1　VERIFY → REVIEW → ITERATE
+
+- OBJECTIVE　實測短局首切雙駒，重播途中轉馬保留正確機位標籤。ACTUAL IMPROVEMENTS　開局前準備好完整景深合成，標籤跟當時馬匹位置判定。
+- BEFORE / AFTER EVIDENCE　A27d 同三局對照。第一版 → 只編譯 → 完整預畫，首次切鏡操作代理中位 174.8 → 37.5 → 16.3 ms，長任務每局 1 → 0 → 0。A27e 實際重播換馬後標籤由 TRACKSIDE 修正為 PURSUIT，退出後存檔一致。
+- TEST RESULTS　200 項單元、依賴審查、雙頁 3D 及後備、Chrome 同 WebKit 觸控、軟件渲染、兩場地三時段、重試及失去 3D 上下文。獨立覆核指出軟件渲染不會使用硬件後期，切鏡時間須獨立實測。
+- REGRESSIONS　a59c47b 首次 Actions 雙 3D 通過，另一組短局等待鎖定超時，未發布。原記錄未能分辨點按及截止時序。保留限時及觸控，先驗首關揀馬再暫停，加入逐次觸控狀態及當關判定，短局測試先跑。重播標籤修正後另加過線收步換馬回歸。
+- PERFORMANCE COMPARISON　A27d 三局首次預畫後最長回調由 200 降到 33.5 ms，但擷取流 1% low 中位 29.93、P95 33.3 ms 未達標。繪製提交中位 60 FPS；唔當作實際螢幕更新。再用無額外擷取幀率上限嘅新舊三對作診斷，保留原結果。
+- QUALITY SCORE CHANGES　沿用 R18 兩項主觀評分。REMAINING ISSUES / NEXT PRIORITY　追查擷取節奏同實際繪製差距，實機及熱量 UNVERIFIED。VERDICT　PARTIAL PASS。發行結果另見驗收封存。

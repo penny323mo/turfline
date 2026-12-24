@@ -668,6 +668,13 @@ try {
   await page.locator("#replay-scrub").focus();
   await page.keyboard.press("End");
   await waitText(page, "#replay-play", "再播");
+  await page.selectOption("#fs-camera", "chase", { force:true });
+  await page.locator('#stage[data-shot="chase"]').waitFor();
+  const newFocus = (Number(await page.inputValue("#fs-horse")) + 1) % 6;
+  await page.selectOption("#fs-horse", String(newFocus), { force:true });
+  await waitText(page, "#hero-bib", String(newFocus + 1).padStart(2,"0"));
+  assert.equal(await page.locator("#stage").getAttribute("data-shot"),"chase");
+  assert.match(await page.locator("#cam-label").textContent(),/PURSUIT/);
   await waitText(peer, "#live-status", "RESULT");
   await page.locator("#replay-exit").click();
   await waitText(page, "#live-status", "RESULT");
