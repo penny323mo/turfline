@@ -2,6 +2,7 @@ import { newGame, start, snapshotAt, distance, leaderTimeAt, LENGTH } from "./ra
 
 export const sectors = [300, 150, 0];
 export const resultsHold = 1.35;
+export const changeLimit = 25;
 
 // Compare adjacent runners on the evidence available when the leg opens.
 // A challenger gaining ground is more interesting than a widening gap.
@@ -77,8 +78,65 @@ export function lockPick(session, horse) {
   const leg = legs[index];
   if (done || leg.pick != null || t < leg.open || t >= leg.close || !leg.pair.includes(horse)) return false;
   leg.pick = horse;
+  leg.initial = horse;
+  leg.pickedAt = t;
   leg.value = 100 + Math.round(50*(leg.close-t)/(leg.close-leg.open));
   return true;
+}
+
+export function canChange(session, leg) {
+  if (session.done || session.legs[session.index] !== leg || leg.pick == null ||
+      session.legs.some(l => l.changedAt != null)) return false;
+  const line = LENGTH - leg.left - changeLimit;
+  return leg.pair.every(i => distance(session.race.plan[i], session.t) < line);
+}
+
+export function changePick(session, leg) {
+  if (!canChange(session, leg)) return false;
+  leg.changedAt = session.t;
+  leg.pick = leg.pair.find(i => i !== leg.pick);
+  leg.value = 100;
+  return true;
+}
+
+// Positive means the first bib is ahead. Compare with the previous second
+// only, even on the first frame of a new leg.
+export function lead(plan, [a,b], t) {
+  return distance(plan[a], t) - distance(plan[b], t);
+}
+
+export function momentum(plan, pair, t) {
+  const gap = lead(plan,pair,t);
+  const gain = gap - lead(plan,pair,t-1);
+  const runner = pair[gain >= 0 ? 0 : 1];
+  return { runner, gain:Math.abs(gain), closing:gap * gain < 0 };
+}
+
+// The chart is sampled only after the full race. Keep the original clock
+// for both playback and seeks. A brush with level isn't a pass.
+export function breakdown(session, leg) {
+  if (!session.done || !session.legs.includes(leg)) return null;
+  const { open, end, pair } = leg;
+  const at = t => lead(session.race.plan,pair,t);
+  const samples = [], steps = Math.ceil((end-open)*60);
+  let previous, pass;
+  for (let i=0; i<=steps; ++i) {
+    const t = open + (end-open)*i/steps;
+    const gap = at(t);
+    samples.push(gap);
+    if (!gap) continue;
+    if (previous && previous.gap*gap < 0) {
+      let lo = previous.t, hi = t;
+      for (let j=0; j<20; j++) {
+        const mid = (lo+hi)/2;
+        if (at(mid)*gap > 0) hi = mid;
+        else lo = mid;
+      }
+      pass = hi;
+    }
+    previous = {t,gap};
+  }
+  return { samples, pass };
 }
 
 // Advance in race seconds. Handle a stalled frame crossing multiple boundaries

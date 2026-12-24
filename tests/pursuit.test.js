@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pursuit, racingPair, advance, lockPick, resultsHold } from "../src/pursuit.js";
+import { pursuit, racingPair, advance, lockPick, resultsHold, changePick, canChange, momentum, lead, breakdown } from "../src/pursuit.js";
 import { LENGTH, raceOval, bayOval, RAIL_OFFSET } from "../src/course.js";
-import { cameraShot, pursuitLens, liveCameras } from "../src/broadcast.js";
-import { distance } from "../src/race.js";
+import { PerspectiveCamera, Vector3 } from "three";
+import { cameraShot, pursuitLens, liveCameras, sectionCamera } from "../src/broadcast.js";
+import { distance, leaderTimeAt } from "../src/race.js";
 
 test("choose close, gaining neighbours without consulting a future split", () => {
   const frame = { ds:[780,778,775,773], speeds:[17,16,16,16.4], order:[0,1,2,3] };
@@ -89,5 +90,88 @@ test("pursuit cuts clear of the stalls and lifts for a diagonal obstruction", ()
     assert.ok(lens.height<1.5);
     const still = d=>pursuitLens([{x,z:0}],0,aspect,d,true);
     assert.deepEqual(still(380),still(900));
+  }
+});
+
+test("one change costs the early bonus, expires on either nose, and restores on restart", () => {
+  for (const win of [true,false]) {
+    const s = pursuit(1456), original = structuredClone(s.race);
+    const [a,b] = s.legs;
+    assert.equal(changePick(s,a),false);
+    const first = win ? a.pair.find(i=>i!==a.winner) : a.winner;
+    assert.ok(lockPick(s,first));
+    assert.equal(a.value,150);
+    const deadline = leaderTimeAt(a.pair.map(i=>s.race.plan[i]),LENGTH-a.left-25);
+    advance(s,deadline-.001-s.t);
+    assert.equal(changePick(s,b),false);
+    const late = structuredClone(s);
+    late.t = deadline;
+    assert.equal(changePick(late,late.legs[0]),false);
+    advance(late,.5);
+    assert.equal(canChange(late,late.legs[0]),false);
+    assert.equal(late.legs[0].value,150);
+    assert.ok(changePick(s,a));
+    assert.equal(a.initial,first);
+    assert.equal(a.pickedAt,a.open);
+    assert.equal(a.changedAt,s.t);
+    assert.equal(changePick(s,a),false);
+    advance(s,b.open-s.t+.01);
+    assert.equal(a.points,win ? 100 : 0);
+    assert.ok(lockPick(s,b.winner));
+    assert.equal(changePick(s,b),false);
+    advance(s,100);
+    assert.equal(changePick(s,a),false);
+    assert.deepEqual(s.race,original);
+  }
+});
+
+test("live momentum uses the trailing second and the post-race cursor locates real reversals", () => {
+  const s = pursuit(1456);
+  const [a,b,c] = s.legs;
+  assert.equal(breakdown(s,a),null);
+  const cue = momentum(s.race.plan,b.pair,b.open);
+  assert.equal(cue.runner,b.back);
+  assert.ok(cue.closing);
+  assert.ok(Math.abs(cue.gain - (lead(s.race.plan,b.pair,b.open-1)-b.gap)) < 1e-6);
+  advance(s,100);
+  const saved = structuredClone(s);
+  for (const leg of [a,b,c]) {
+    const {pass,samples} = breakdown(s,leg);
+    assert.equal(samples[0],lead(s.race.plan,leg.pair,leg.open));
+    assert.equal(samples.at(-1),lead(s.race.plan,leg.pair,leg.end));
+    assert.equal(leg.pair[samples.at(-1)>0 ? 0 : 1],leg.winner);
+    if (leg === c) assert.equal(pass,undefined);
+    else {
+      assert.ok(pass>leg.open && pass<leg.end);
+      assert.ok(Math.abs(lead(s.race.plan,leg.pair,pass)) < 1e-6);
+      assert.ok(lead(s.race.plan,leg.pair,pass-.001)*lead(s.race.plan,leg.pair,pass+.001) < 0);
+    }
+  }
+  assert.deepEqual(s,saved);
+});
+
+test("section shots put a raised nose directly on the turf stripe without cropping either runner", () => {
+  for (const aspect of [.38,.462,.7,.8,1.32,1.78,2.16]) for (const gap of [.01,1.74,5,11]) {
+    const runners = [-1,1].map(sign=>({x:sign*2.4,z:sign*gap/2-1.35,angle:0,lean:0}));
+    for (const station of [900,1050,1200]) {
+      const lens = sectionCamera(runners,aspect,station,gap/2);
+      const camera = new PerspectiveCamera(lens.fov,aspect,.08,2300);
+      camera.position.set(lens.eyeX,lens.eyeY,lens.eyeZ);
+      camera.lookAt(lens.x,lens.y,lens.z);
+      camera.updateMatrixWorld();
+      const proj = camera.projectionMatrix.elements;
+      proj[8] += (lens.shift ?? 0) * proj[0];
+      proj[9] += (lens.shiftY ?? 0) * proj[5];
+      const axis = aspect < .8 ? "y" : "x";
+      const line = new Vector3(0,0,gap/2).project(camera)[axis];
+      for (const r of runners) {
+        const nose = new Vector3(r.x,1.25,gap/2).project(camera);
+        assert.ok(Math.abs(nose[axis]-line)<.0001);
+        for (const y of [0,2.3]) for (const offset of [-1.7,1.4]) {
+          const point = new Vector3(r.x,y,r.z+offset).project(camera);
+          assert.ok(Math.abs(point.x)<1 && Math.abs(point.y)<1 && Math.abs(point.z)<1);
+        }
+      }
+    }
   }
 });

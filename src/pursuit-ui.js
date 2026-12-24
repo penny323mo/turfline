@@ -1,4 +1,6 @@
-import { advance, lockPick, pursuit, resultsHold } from "./pursuit.js";
+import { advance, lockPick, pursuit, resultsHold, changePick, canChange, momentum, changeLimit } from "./pursuit.js";
+import { replayLeg } from "./pursuit-review.js";
+import { trackBibs } from "./pursuit-bibs.js";
 import { horses } from "./data.js";
 import { courseOval, LENGTH } from "./course.js";
 import { photoFrame } from "./photo-finish.js";
@@ -21,21 +23,26 @@ try {
   if (ui?.size === "large") document.body.dataset.large = "";
 } catch { /* Local settings are optional. */ }
 
-let session = create(), view, frame, phase, lastLeg, lastStatus, justStarted;
+let session = create(), view, frame, phase, lastLeg, lastStatus, justStarted, manualCam, review;
 const current = () => session.legs[session.index];
 const total = () => session.legs.reduce((n, l) => n + (l.points ?? 0), 0);
 const state = {
   cam:"chase", time:0, speed:1, visible:true, paused:true, reducedMotion:reduced, prepareDuel:true,
   selected: current().back,
-  get ticketPartner() { return current().pair.find(i => i !== this.selected); },
+  get photoPair() { return review?.leg.pair; },
+  get ticketPartner() { return (this.photoPair ?? current().pair).find(i => i !== this.selected); },
+  get directDuel() { return !!review || !manualCam; },
+  onPairFrame: trackBibs(),
   get oval() { return courseOval(session.race); },
   light:"dusk",
   courseFrame(dt) {
+    if (review) return photoFrame(session.race, review.step(dt));
     if (phase === "playing" && !justStarted) advance(session, dt);
     justStarted = false;
     const leg = current();
     const changed = lastLeg !== leg;
     if (changed) {
+      manualCam = null;
       lastLeg = leg;
       this.selected = leg.back;
       view?.cut();
@@ -43,6 +50,7 @@ const state = {
     }
     frame = photoFrame(session.race, session.t);
     const metres = LENGTH - leg.left - Math.max(...leg.pair.map(i => frame.ds[i]));
+    setLens(manualCam ?? (!reduced && metres <= 45 ? "duel" : "chase"));
     // Hold the last strides long enough to see the noses change order.
     this.speed = !reduced && session.t >= leg.close && metres < 17 && metres > -3 ? .55 : 1;
     if (phase === "playing") {
@@ -54,6 +62,15 @@ const state = {
     return frame;
   },
 };
+
+function setLens(cam) {
+  if (state.cam === cam) return;
+  state.cam = cam;
+  const pair = cam === "duel";
+  $("angle").innerHTML = icon(pair ? "focus" : "camera");
+  $("angle").setAttribute("aria-label", pair ? "切換至貼地追拍" : "切換至雙駒鏡");
+  $("angle").setAttribute("aria-pressed", String(pair));
+}
 
 function indicator() {
   $("sound").innerHTML = icon(sound ? "speaker" : "muted");
@@ -78,6 +95,7 @@ function screen(next) {
   $("readout").hidden = $("live").hidden = phase !== "playing";
   $("stopped").hidden = phase !== "paused";
   $("result").hidden = phase !== "result";
+  $("review").hidden = phase !== "review";
   $("sound").disabled = $("angle").disabled = !["ready","playing","paused"].includes(phase);
   $("pause").disabled = phase !== "playing";
   if (phase === "playing" || audio.active || phase === "paused" || phase === "failed" || phase === "result") mix();
@@ -124,8 +142,9 @@ function refresh() {
       button.setAttribute("aria-pressed", String(leg.pair[i] === leg.pick));
     }
     const verdict = leg.points ? "估中　+" + leg.points : leg.pick == null ? "未揀馬" : "未估中";
+    const picked = (leg.changedAt != null ? "已改揀 " : "已揀 ") + pad(selected);
     const prompt = status === "open" ? "邊匹先到" + (leg.left ? " " : "") + mark(leg) + "？" :
-      status === "settled" ? verdict : status === "locked" ? "已揀 " + pad(selected) + "　·　" + mark(leg) : "已截止　·　" + mark(leg);
+      status === "settled" ? verdict : status === "locked" ? picked + "　·　" + leg.value + " 分" : "已截止　·　" + mark(leg);
     text($("question"),prompt);
     text($("announce"), status === "open" ? "第 " + (session.index+1) + " 關，" +
       horses[a].name + " 同 " + horses[b].name + "，" + prompt : prompt);
@@ -140,11 +159,43 @@ function refresh() {
     text(button.querySelector("small"),place + " · " + (frame.speeds[n]*3.6).toFixed(1) + " km/h");
   }
   const split = Math.abs(gap).toFixed(1) + " m";
+  const offer = status === "locked" && canChange(session,leg);
+  $("change").hidden = !offer;
+  if (offer) {
+    text($("change"), "改揀 " + pad(state.ticketPartner) + "　·　100 分");
+    $("change").style.setProperty("--remaining",Math.min(100,(distance-changeLimit)*.8)+"%");
+  }
+  const trend = momentum(session.race.plan,leg.pair,session.t);
+  const cue = trend.gain < .05 ? "同速" : pad(trend.runner) + (Math.abs(gap)<.05 ? " 快 " : trend.closing ? " 追近 " : " 拉開 ") + trend.gain.toFixed(1) + " m/s";
+  const separation = Math.abs(gap)<.05 ? "兩駒並排" : pad(leader) + " 領先 " + split;
   text($("value"),status === "open" ? "相差 " + split + "　·　餘 " + left.toFixed(1) + " 秒" :
     status === "settled" ? pad(leg.winner) + " 快 " + margin(leg) :
-    pad(leader) + " 領先 " + split + "　·　尚餘 " + distance + " m");
+    (offer ? cue : separation) + "　·　尚餘 " + distance + " m");
   $("timer").firstElementChild.style.transform = "scaleX(" + ratio + ")";
   flags[session.index].style.setProperty("--run", (100*Math.min(1,(session.t-leg.open)/(leg.end-leg.open)))+"%");
+}
+
+function showReview(leg, button) {
+  if (phase !== "result" || $("again").disabled) return;
+  const { selected, cam } = state;
+  screen("review");
+  state.selected = leg.pick ?? leg.back;
+  setLens("duel");
+  state.speed = reduced ? 1 : .55;
+  review = replayLeg(session,leg,reduced,playing => {
+    state.paused = !playing;
+    view.cut();
+  });
+  $("back").focus({preventScroll:true});
+  $("back").onclick = () => {
+    review = null;
+    state.selected = selected;
+    setLens(cam);
+    state.speed = 1;
+    screen("result");
+    view.cut();
+    button.focus({preventScroll:true});
+  };
 }
 
 function result() {
@@ -153,12 +204,19 @@ function result() {
   text($("summary"), (hits === 3 ? "三關全中" : "估中 " + hits + " 關") + "　" + total() + " 分");
   $("splits").replaceChildren(...session.legs.map(leg => {
     const li = document.createElement("li");
-    for (const value of [mark(leg), leg.pick == null ? "未揀" : "揀 " + pad(leg.pick),
+    const button = document.createElement("button");
+    const choice = leg.changedAt != null ? pad(leg.initial)+" → "+pad(leg.pick) :
+      leg.pick == null ? "未揀" : "揀 " + pad(leg.pick);
+    button.innerHTML = icon("play");
+    button.onclick = () => showReview(leg,button);
+    for (const value of [mark(leg), choice,
       pad(leg.winner) + " 快 " + margin(leg), "+" + leg.points]) {
       const span = document.createElement("span");
       span.textContent = value;
-      li.append(span);
+      button.append(span);
     }
+    button.setAttribute("aria-label", "重溫 " + mark(leg) + "，" + choice + "，" + pad(leg.winner) + " 快 " + margin(leg));
+    li.append(button);
     return li;
   }));
   $("again").focus({preventScroll:true});
@@ -176,13 +234,14 @@ async function open() {
   view = await startStage($("scene"), state, refresh);
   if (phase === "failed") return view.stop();
   text($("course"), state.oval.name + "　/　最後 450 米");
-  text($("brief"), "兩匹之中，邊匹先到指定線？每關估中有 100 分，早揀最多加 50 分。");
+  text($("brief"), "估邊匹先到線。估中 100 分，早揀最多加 50 分。三關可改揀一次，餘 25 米截止，改揀只計 100 分。");
   screen("ready");
 }
 $("scene").addEventListener("webglcontextlost", failed);
 $("home").innerHTML = icon("back");
 $("pause").innerHTML = icon("pause");
 $("angle").innerHTML = icon("camera");
+$("back").innerHTML = icon("back") + "賽果";
 indicator();
 $("launch").onclick = () => phase === "failed" ? location.reload() : screen("playing");
 $("pause").onclick = () => screen("paused");
@@ -193,11 +252,8 @@ $("sound").onclick = () => {
   if (phase === "playing") mix();
 };
 $("angle").onclick = () => {
-  state.cam = state.cam === "chase" ? "duel" : "chase";
-  const pair = state.cam === "duel";
-  $("angle").innerHTML = icon(pair ? "focus" : "camera");
-  $("angle").setAttribute("aria-label", pair ? "切換至貼地追拍" : "切換至雙駒鏡");
-  $("angle").setAttribute("aria-pressed", String(pair));
+  manualCam = state.cam === "chase" ? "duel" : "chase";
+  setLens(manualCam);
   view.cut();
 };
 $("again").onclick = async () => {
@@ -207,12 +263,21 @@ $("again").onclick = async () => {
     await view.setCourse(state.oval);
     if (phase !== "result") return;
     state.selected = current().back;
+    manualCam = null;
+    setLens("chase");
     lastLeg = current();
     showPair(current());
     frame = photoFrame(session.race,session.t);
     screen("playing");
   } catch { failed(); }
   finally { $("again").disabled = false; }
+};
+$("change").onclick = () => {
+  if (phase !== "playing" || !changePick(session,lastLeg)) return;
+  state.selected = lastLeg.pick;
+  lastStatus = "";
+  refresh();
+  view.cut();
 };
 for (const [i, button] of buttons.entries()) button.onclick = () => {
   const n = current().pair[i];
@@ -223,13 +288,16 @@ for (const [i, button] of buttons.entries()) button.onclick = () => {
 };
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && phase === "playing") screen("paused");
+  if (document.hidden) review?.pause();
 });
 window.addEventListener("pagehide", () => {
   if (phase === "playing") screen("paused");
+  review?.pause();
 });
 document.addEventListener("keydown", event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
   if (phase === "playing" && event.key === "Escape") $("pause").click();
+  else if (phase === "review" && event.key === "Escape") $("back").click();
   else if (phase === "paused" && event.key === "Escape") $("resume").click();
   else if (phase === "playing" && (event.key === "1" || event.key === "2"))
     buttons[Number(event.key)-1].click();

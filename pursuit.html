@@ -15,6 +15,7 @@
   <body data-phase="loading">
     <main>
       <div id="view"><canvas id="scene" aria-label="貼地追拍賽事"></canvas></div>
+      <div id="bibs" aria-hidden="true"><b></b><b></b></div>
       <div class="hud">
         <header>
           <a id="home" class="round" href="./" aria-label="返回大堂">←</a>
@@ -41,20 +42,43 @@
           <div id="call">
             <strong id="question"></strong>
             <span id="value"></span>
+            <button id="change" hidden></button>
             <div id="timer"><i></i></div>
           </div>
           <button class="pick" id="right"><b></b><span><strong></strong><small></small></span></button>
         </section>
         <section class="panel" id="stopped" hidden>
           <h2>追拍暫停</h2>
-          <p>每關揀一匹，估中有 100 分。越早揀，額外分越高。</p>
+          <p>每關估中得 100 分，早揀最多加 50 分。三關只可以改揀一次，餘 25 米截止，改揀會放棄該關早揀分。</p>
           <button class="primary" id="resume">繼續追拍</button>
         </section>
         <section class="panel" id="result" hidden>
-          <small>追風三關　/　FINISH</small>
+          <small>追風三關　/　按分段重溫</small>
           <h2 id="summary"></h2>
           <ol id="splits"></ol>
           <div class="actions"><a href="./">返回大堂</a><button class="primary" id="again">再跑一場</button></div>
+        </section>
+        <section id="review" hidden aria-label="分段重溫">
+          <div id="review-head">
+            <button id="back" aria-label="返回賽果"></button>
+            <div><strong id="segment"></strong><small id="insight"></small></div>
+            <span id="review-gap"></span>
+          </div>
+          <div id="deck">
+            <div id="transport">
+              <button class="round" id="play"></button>
+              <div id="legend"><b></b><b></b></div>
+              <div id="chart">
+                <svg viewBox="0 0 600 60" preserveAspectRatio="none" aria-hidden="true">
+                  <path id="above"/><path id="below"/>
+                  <path d="M0 30H600" stroke="#dee7de88" stroke-dasharray="5 4"/>
+                </svg>
+                <i></i>
+                <input type="range" min="0" max="10000" step="1" id="seek" aria-label="重溫時間軸">
+              </div>
+            </div>
+            <div id="moments"></div>
+          </div>
         </section>
       </div>
       <div class="sr-only" id="announce" role="status"></div>

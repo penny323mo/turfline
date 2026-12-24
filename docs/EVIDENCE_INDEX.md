@@ -182,3 +182,12 @@
 - A27d　pursuit-pace、pursuit-warm、pursuit-prepaint 及兩份 check.json 係原版短局、只編譯同完整合成。diagnostic 用另一種取樣方式分開比較兩版，原有數據同未通過門檻保留。review/a59c47b 收錄首輪失敗收據。
 - A27e　review/focus 底下前後重播原圖及讀回值，verified/edges 驗證重試、失去上下文及重播；verified/conditions 兩場地日昏夜導播。patch 係預畫修正後測試。
 - A27f　review/5d82436/controller.log 慢速點按記錄，patch/stepped 係控制時間軟件實測，timing 底下 Chrome 同 WebKit 係正常實時計時。同一個遊戲建置，測試及文件改動不寫入遊戲。
+
+## R19 · A28　證據索引
+
+驗收包 duels-20261224-0a6dc1f。baseline/source-0a6dc1f.tar.gz 可還原原始碼，baseline/film/play.mp4、leg-2-slow.jpg 及 summary.jpg 為原版實玩，baseline/wk/ 為手機模擬，baseline/pace/ 三次獨立計時另存。
+
+- A28a　verified/rules/sample.json 記錄 500 張卡逐關抽樣，candidate/unit.log 為最終規則及投影測試。時間單位為賽事秒。
+- A28b、A28g　baseline/equal/、candidate/equal/ 各 8 張同場實拍及 report.json；line-2.jpg 固定餘 15 米。相同時間步只驗構圖，唔作效能依據。verified/equal/ 保留標記仍可能令人認錯嘅中間版。
+- A28c、A28e、A28f　review/c1/、review/wk2/、review/c2/ 保留試改過程。candidate/score/ 同 candidate/reduced/ 為最後 Chrome、WebKit 觸控驗收；對照 pass、cross、review-3、returned。最終結果以各自 report.json 為準。
+- A28d　baseline/pace/ 同 candidate/pace/ 為獨立三局，compositor/ 為附加追蹤。release/ 放 Actions、公開檔案驗證同實玩，FINAL_REPORT.md 彙整結論同未驗證範圍。

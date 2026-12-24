@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createLandscape } from "./landscape.js";
 import { loadAyanHorse, makeAyanHorse } from "./horse-ayan.js";
 import { horses, duration, laneX } from "./data.js";
-import { raceShot, chaseRival, fieldCamera, duelCamera, tracksideSide, trackingLens, gateLens, startingLens, railCameraHeight, pursuitLens } from "./broadcast.js";
+import { raceShot, chaseRival, fieldCamera, duelCamera, sectionCamera, tracksideSide, trackingLens, gateLens, startingLens, railCameraHeight, pursuitLens } from "./broadcast.js";
 import { predictionView } from "./prediction-view.js";
 import { bendLean, coursePoint, LENGTH, raceOval, RAIL_OFFSET } from "./course.js";
 import { linePose, racingDistance } from "./racing-line.js";
@@ -224,7 +224,7 @@ export async function startStage(canvas, state, refresh) {
       if (runner !== undefined) state.onPick(runner);
     });
   }
-  let lastTrackSide, lastParade, lastRival, wasFreeze;
+  let lastTrackSide, lastParade, lastRival, wasFreeze, wasPhoto;
   function placeMarker(marker, runner, other, launch) {
     if (lastShot === "duel" && !state.photoPair) {
       // In a side-on sprint, a tag over the near helmet can cover the far
@@ -318,7 +318,7 @@ export async function startStage(canvas, state, refresh) {
         onRaceCourse ? coursePoint(d, lane + sway, oval) : studioGate ? { x: laneX(i), z: 0, heading: 0 } :
         { x: lane + sway, z: d, heading: 0 };
       if (photoPair) frame.visible = photoPair.includes(i);
-      else if (freeze || wasFreeze) frame.visible = !freeze || i === state.selected || i === rival;
+      else if (freeze || wasFreeze || wasPhoto) frame.visible = !freeze || i === state.selected || i === rival;
       const lean = pt.lean ?? (onRaceCourse ? bendLean(d, race ? race.speeds[i] : 15.7, lane, oval) : 0);
       field[i].angle = pt.heading;
       field[i].lean = lean;
@@ -339,6 +339,7 @@ export async function startStage(canvas, state, refresh) {
       shadowVisible[i] = frame.visible;
     }
     wasFreeze = freeze;
+    wasPhoto = !!photoPair;
     if (race && race.t > 0 && !parade && !state.studyMode && !photoPair) {
       for (let i=0; i<actors.length; i++)
         actors[i].glance?.(rivalGlance(race,runnerPositions,i,field[i].angle));
@@ -368,7 +369,7 @@ export async function startStage(canvas, state, refresh) {
       : fullAspect;
     const venue = shot === "gate" ? gateLens(camera.aspect, true) : venueShots[shot];
     const screenWidthBias = Math.max(1, 1.35 / camera.aspect);
-    let shift = 0, fov = 32, fogDensity = shot === "overview" ? 0.00045 : 0.0085;
+    let shift = 0, shiftY = 0, fov = 32, fogDensity = shot === "overview" ? 0.00045 : 0.0085;
     if (venue) {
       eye.fromArray(venue.eye);
       look.fromArray(venue.target);
@@ -406,12 +407,15 @@ export async function startStage(canvas, state, refresh) {
         framed[i].lean = field[i].lean;
       }
       const subjects = rival === undefined ? framed : [framed[state.selected], framed[rival]];
-      const frame = shot === "duel" && !judging
+      const frame = shot === "duel" && state.directDuel
+        ? sectionCamera(subjects, camera.aspect, cameraDistance, Math.abs(z - race.ds[rival])/2)
+        : shot === "duel" && !judging
         ? duelCamera(subjects, camera.aspect, cameraDistance, state.cam === "auto")
         : fieldCamera(subjects, camera.aspect, !!unobstructed || shot === "duel");
       look.set(frame.x, frame.y, frame.z);
       eye.set(frame.eyeX, frame.eyeY, frame.eyeZ);
       shift = frame.shift ?? 0;
+      shiftY = frame.shiftY ?? 0;
       fov = frame.fov;
       fogDensity = frame.fogDensity;
     } else if (shot === "line") {
@@ -589,14 +593,35 @@ export async function startStage(canvas, state, refresh) {
       camera.setViewOffset(width, height, 0, (bottomInset - topInset) / 2, width, height);
     } else if (camera.view?.enabled) camera.clearViewOffset();
     camera.updateProjectionMatrix();
-    if (freeze || shift) {
+    if (freeze || shift || shiftY) {
       // Keep both noses and the post coincident while reserving the left
       // third for the judge's card on a short broadcast window.
       const offset = state.onAirPhoto && camera.aspect > 1.4 && viewHeight < 416 ? .55 : .42;
       camera.projectionMatrix.elements[8] += freeze ? -offset : shift * camera.projectionMatrix.elements[0];
+      camera.projectionMatrix.elements[9] += shiftY * camera.projectionMatrix.elements[5];
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     }
     camera.updateMatrixWorld();
+    if (state.onPairFrame) {
+      const overhead = shot === "duel" && camera.aspect < (state.directDuel ? .8 : 1.18);
+      const project = i => {
+        // On a bend follow the jockey's head, clear of the nose overhead.
+        // In profile a cap pointer can land on another rider in the pack.
+        // Put both numbers directly on their own saddlecloths instead.
+        const saddle = shot === "duel" && !overhead;
+        if (saddle) {
+          markerPoint.copy(actors[i].group.position).setY(1.21);
+          markerPoint.z -= .32;
+          markerPoint.applyMatrix4(runnerFrames[i].matrixWorld);
+        } else if (overhead) actors[i].nosePosition(markerPoint);
+        else actors[i].riderPosition(markerPoint).setY(2.38);
+        markerPoint.project(camera);
+        const behind = markerPoint.z > 1;
+        return { i, behind, saddle, x:(1 + (behind ? -1 : 1)*markerPoint.x)*viewWidth/2,
+          y:(1-markerPoint.y)*viewHeight/2 };
+      };
+      state.onPairFrame(project(state.selected),project(state.ticketPartner),viewWidth,viewHeight);
+    }
     if (postLens) {
       const depth = i => -markerPoint.copy(runnerPositions[i]).setY(1.32).applyMatrix4(camera.matrixWorldInverse).z;
       focusRange = focalRange(shot, depth(state.selected), rival == null ? null : depth(rival), judging, parade);

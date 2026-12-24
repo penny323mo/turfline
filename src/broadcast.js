@@ -307,6 +307,22 @@ export function duelCamera(runners, aspect, distance, directed = false) {
   return frame;
 }
 
+// Keep the optical centre in the first nose's plane. In particular a tilted
+// overhead camera otherwise shows the raised muzzle crossing before the turf
+// stripe. Shift the sensor to centre the bodies without tilting the lens.
+export function sectionCamera(runners, aspect, station, nose) {
+  const lens = duelCamera(runners, aspect, station, true);
+  const centre = (runners[0].z + runners[1].z) / 2;
+  if (aspect < .8) {
+    const reach = Math.hypot(lens.eyeY-lens.y,lens.eyeZ-lens.z);
+    // A tiny forward component fixes the up vector at the zenith.
+    return { ...lens, eyeY:lens.y+reach, eyeZ:nose, z:nose+.0001,
+      shiftY:(centre-nose)/reach };
+  }
+  const reach = Math.hypot(lens.eyeX-lens.x,lens.eyeY-lens.y);
+  return { ...lens, eyeZ:nose, z:nose, shift:(nose-centre)/reach };
+}
+
 // Price obstructions between the lens and the selected horse. An uninterrupted
 // shot has value, so plan a cut only when the opposite rail improves coverage.
 const coverage = new WeakMap();

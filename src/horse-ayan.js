@@ -283,9 +283,12 @@ export function makeAyanHorse(spec, { software = false } = {}) {
   function nosePosition(target) {
     return mount.localToWorld(target.copy(noseTip));
   }
+  function riderPosition(target) {
+    return rider.head.getWorldPosition(target);
+  }
   // followMouth restores the pose-relative head orientation on every seek.
   function glance(yaw) {
     rider.head.rotateY(yaw);
   }
-  return { group, setCoat, setWet, nosePosition, glance, update, walk, waitAt, restNose, seek, seekDistance, hoofPosition, get noseLead() { return noseLead; } };
+  return { group, setCoat, setWet, nosePosition, riderPosition, glance, update, walk, waitAt, restNose, seek, seekDistance, hoofPosition, get noseLead() { return noseLead; } };
 }
