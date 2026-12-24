@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createLandscape } from "./landscape.js";
 import { loadAyanHorse, makeAyanHorse } from "./horse-ayan.js";
 import { horses, duration, laneX } from "./data.js";
-import { raceShot, chaseRival, fieldCamera, duelCamera, sectionCamera, tracksideSide, trackingLens, gateLens, startingLens, railCameraHeight, pursuitLens } from "./broadcast.js";
+import { raceShot, chaseRival, fieldCamera, duelCamera, sectionCamera, tracksideSide, trackingLens, gateLens, startingLens, railCameraHeight, pursuitLens, pairChase } from "./broadcast.js";
 import { predictionView } from "./prediction-view.js";
 import { bendLean, coursePoint, LENGTH, raceOval, RAIL_OFFSET } from "./course.js";
 import { linePose, racingDistance } from "./racing-line.js";
@@ -447,10 +447,17 @@ export async function startStage(canvas, state, refresh) {
         framed[i].x = look.x;
         framed[i].z = look.z;
       }
-      const lens = pursuitLens(framed, state.selected, camera.aspect, z, state.reducedMotion);
-      eye.set(focus.x + lens.shoulder, lens.height, focus.z - lens.back);
-      look.set(focus.x, lens.aim, focus.z + .12);
-      fov = lens.fov;
+      if (state.pairChase) {
+        const lens = pairChase(framed,state.selected,state.ticketPartner,camera.aspect);
+        eye.set(lens.x,lens.height,lens.eyeZ);
+        look.set(lens.x,1.25,lens.z);
+        fov = lens.fov;
+      } else {
+        const lens = pursuitLens(framed, state.selected, camera.aspect, z, state.reducedMotion);
+        eye.set(focus.x + lens.shoulder, lens.height, focus.z - lens.back);
+        look.set(focus.x, lens.aim, focus.z + .12);
+        fov = lens.fov;
+      }
       fogDensity = .0052;
     } else if (shot === "track") {
       const side = race && z - start > 18 ? tracksideSide(race.plan, state.selected, race.t, screenWidthBias) : -1;

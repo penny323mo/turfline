@@ -13,7 +13,7 @@ const portArg = args.indexOf("--port");
 const port =
   portArg === -1 ? (preview ? 4174 : 4173) : Number(args[portArg + 1]);
 const output = path.join(root, dev ? ".dev-site" : "dist");
-const pages = ["index.html", "studio.html", "photo.html", "pursuit.html"];
+const pages = ["index.html", "studio.html", "photo.html", "pursuit.html", "grid.html"];
 const options = {
   absWorkingDir: root,
   entryPoints: [
@@ -22,6 +22,8 @@ const options = {
     "src/photo-ui.js",
     "src/pursuit-ui.js",
     "src/pursuit.css",
+    "src/grid-sprint-ui.js",
+    "src/grid-sprint.css",
     "src/style.css",
     "src/game.css",
     "src/shell.css",

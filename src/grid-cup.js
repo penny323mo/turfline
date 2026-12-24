@@ -125,19 +125,25 @@ export function closestPair({ ds, order }) {
   return pair;
 }
 
+// A live preview may use either result. Never read a future finish order
+// or write the provisional position into the saved cup.
+export function gridPosition(grid, turn, won) {
+  const cells = turn.cells.slice();
+  if (!turn.pair) return cells;
+  cells[turn.target] = won ? 1 : grid.shield ? 0 : 2;
+  if (grid.counter && won) cells[grid.cell] = 1;
+  return cells;
+}
+
 // Called only by the official settlement transaction. No wallet or ticket changes.
 export function settleGrid(game, turn, order) {
   const { grid } = game.race;
   const cup = cupPosition(game);
-  const cells = turn.cells.slice();
+  const won = turn.pair && order.find(i => turn.pair.includes(i)) === turn.guard;
+  const cells = gridPosition(grid,turn,won);
   const move = { attack: turn.attack, earned: [] };
   if (turn.pair) {
-    const won = order.find(i => turn.pair.includes(i)) === turn.guard;
-    const defence = won ? 1 : grid.shield ? 0 : 2;
-    cells[turn.target] = defence;
-    // Keep the 200 m decision in the report. Only this race's lost square
-    // can change hands, before checking the board for lines and awards.
-    if (grid.counter && won) cells[grid.cell] = 1;
+    const defence = cells[turn.target];
     if (grid.call) move.from = turn.from;
     Object.assign(move, { target: turn.target, pair: turn.pair, guard: turn.guard, defence });
   }

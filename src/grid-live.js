@@ -1,4 +1,4 @@
-import { cupPosition, gridPair } from "./grid-cup.js";
+import { boardResult, cupPosition, gridPair, gridPosition } from "./grid-cup.js";
 import { mountCall } from "./grid-call.js";
 import { defendGrid, gridTurn, snapshotAt } from "./race.js";
 import { handoverSeconds } from "./relay.js";
@@ -42,7 +42,7 @@ export function mountGridLive({ act, refresh, follow, audio, board, preview }) {
   counter.onclick = () => defend(counter.getAttribute("aria-pressed") === "true" ? "withdraw" : "counter");
   return (game, frame, replay, ready, lock) => {
     const { race } = game, { grid } = race;
-    if (!grid || replay || race.phase !== "running" || !frame || frame.remaining <= 200) {
+    if (!grid || replay || race.phase !== "running" || !frame) {
       if (!live.hidden) {
         live.hidden = true;
         call.reset();
@@ -84,7 +84,9 @@ export function mountGridLive({ act, refresh, follow, audio, board, preview }) {
     const calling = phase === "called" || phase === "claimed" && !cup.shieldUsed;
     const countdown = calling ? Math.max(1,Math.ceil(handoverSeconds(race,frame.t,turn.open))) : 0;
     const hasCall = call.show(race,turn,frame,countdown,ready,phase === "claimed" && !cup.shieldUsed);
-    const key = [number,phase,target,cells.join(""),grid.runner,grid.shield,grid.guard,grid.counter,offer,hasCall,folded,!!race.relay].join("/");
+    const runIn = phase === "locked" && frame.remaining <= 200;
+    const duel = !$("duel-live").hidden;
+    const key = [number,phase,target,cells.join(""),grid.runner,grid.shield,grid.guard,grid.counter,offer,hasCall,folded,!!race.relay,runIn,duel].join("/");
     if (key !== layout) {
       layout = key;
       live.dataset.phase = phase;
@@ -103,7 +105,7 @@ export function mountGridLive({ act, refresh, follow, audio, board, preview }) {
             (target+1) + " 格一齊輸贏。餘三百米前可撤回");
       }
       switcher.setAttribute("aria-expanded",String(!folded));
-      put(switcher,folded ? "返九格" : panel.classList.contains("relay-playing") ? "睇接力" : "睇競猜");
+      put(switcher,folded ? "返九格" : duel ? "睇單挑" : panel.classList.contains("relay-playing") ? "睇接力" : "睇競猜");
       $("cup-match").hidden = meter.hidden = !defend;
       const captured = (turn.attack === 1 ? "搶到" : "失去") + "第 " + (grid.cell+1) + " 格";
       const goal = "第 " + (target+1) + " 格";
@@ -114,6 +116,13 @@ export function mountGridLive({ act, refresh, follow, audio, board, preview }) {
         grid.counter ? "反攻 " + (grid.cell+1) + "、" + (target+1) + " · " + (defend ? "300米截止" : "已鎖定") :
         offer ? "失" + (grid.cell+1) + " 守" + (target+1) + " · 300米截止" :
         defend ? "守" + goal + " · 邊匹先過線？" : "守" + goal + " · 已鎖定");
+      if (runIn) {
+        const win = boardResult(gridPosition(grid,turn,true));
+        const lose = boardResult(gridPosition(grid,turn,false));
+        const stakes = win && lose ? "一格定勝負" : win ? "搶到即勝" : lose ? "失守即輸" :
+          grid.shield ? "護盾保底" : grid.counter ? "兩格同輸贏" : "衝線爭格";
+        put(title,(grid.counter ? "反攻 " + (grid.cell+1) + "、" + (target+1) : "守" + goal) + " · " + stakes);
+      }
       if (defend) {
         const field = fieldOf(race);
         for (const [slot,i] of pair.entries()) {

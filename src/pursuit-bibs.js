@@ -4,7 +4,6 @@ import { horses } from "./data.js";
 // camera used for this frame, including the off-axis finish lens.
 export function trackBibs() {
   const $ = id => document.getElementById(id);
-  const labels = [...$("bibs").children];
   const header = document.querySelector("header");
   let top, bottom, left, right, gap;
   const measure = () => {
@@ -19,6 +18,17 @@ export function trackBibs() {
   };
   const observer = new ResizeObserver(measure);
   for (const el of [header,$("progress"),$("live"),$("deck"),$("review-head")]) observer.observe(el);
+  return pairLabels((w,h) => {
+    if ($("live").hidden && $("review").hidden) return;
+    if (!bottom || bottom<top) measure();
+    return {top,bottom,left,right,gap};
+  });
+}
+
+// A split-screen board has a separate viewport and no overlay deck.
+export function pairLabels(bounds) {
+  const labels = [...document.getElementById("bibs").children];
+  let top,bottom,left,right,gap;
   const clamp = (n,a,b) => Math.max(a,Math.min(b,n));
   function place(point, slot, w, h) {
     const el = labels[slot];
@@ -36,8 +46,9 @@ export function trackBibs() {
     return {x,y,ceiling};
   }
   return (focus,other,w,h) => {
-    if ($("live").hidden && $("review").hidden) return;
-    if (!bottom || bottom<top) measure();
+    const box = bounds(w,h);
+    if (!box) return;
+    ({top,bottom,left,right,gap} = box);
     const a = place(focus,0,w,h), b = place(other,1,w,h);
     if (Math.abs(a.x-b.x)<42 && Math.abs(a.y-b.y)<36) {
       const upper = a.y < b.y ? a : b;

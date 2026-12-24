@@ -87,6 +87,27 @@ export function pursuitLens(field, selected, aspect, station, reduced) {
     aim: 1.22 - lift * .17, fov: 49 + portrait * 19 + lift * 4 };
 }
 
+// A race for a square needs both silhouettes throughout the call window.
+// Size the lens at the nearer saddle and raise it above intervening runners.
+export function pairChase(field, first, second, aspect) {
+  const a = field[first], b = field[second];
+  const x = (a.x+b.x)/2, z = Math.min(a.z,b.z);
+  const spread = Math.abs(a.x-b.x);
+  const fov = Math.max(32,Math.min(57,49/Math.sqrt(aspect)));
+  const half = Math.tan(fov*Math.PI/360);
+  const back = Math.max(2.75/half, (spread*.5+1.12)/(half*aspect*.88));
+  const eyeZ = z-back;
+  let height = 2.1 + Math.max(0,2.2-spread)*1.15;
+  for (const other of field) {
+    if (other === a || other === b) continue;
+    const depth = (z-other.z)/back;
+    const extent = Math.max(0,1-Math.abs(other.x-x)/(spread*.5+2));
+    const between = Math.min(1,(depth+.04)*4,(1.45-depth)*4);
+    height = Math.max(height,2.1 + between*extent*3.1);
+  }
+  return { x,z,eyeZ,height,fov };
+}
+
 // Establish both rails before tracking the selected horse. Bisect the angles
 // to the two ends, not their world positions: the near end fills more pixels.
 // On a narrow portrait screen keep the six numbered bays legible instead.

@@ -245,11 +245,11 @@ export function mountGrid({ act, start, advance, dialog, refresh, follow, audio,
     available = ready;
     const { race: r, gridCup: cup } = game, grid = r.grid, open = r.phase === "open", done = r.phase === "settled";
     const won = cup && boardResult(cup.cells), active = cup && !won;
-    const message = active ? "第 " + (cup.round+1) + " 場 · " + (cup.shieldUsed ? "護盾已用" : "護盾 ×1") :
-      cup ? "八線 " + routesWon(cup) + "/8 · 快攻 " + (cup.quick ?? 0) + " 次" : "揀馬搶格 · 連成一線";
+    const message = active ? "第 " + (cup.round+1) + " 場" :
+      cup ? "八線 " + routesWon(cup) + "/8" : "跨場連線";
     entry.hidden = !open && !done && !grid;
     entry.querySelector(".cup-badge").innerHTML = board(active ? cup.cells : emblem);
-    $("cup-entry-info").textContent = done ? grid ? "查看戰報 · " + headline(cup) : "下場出戰" : open ? message : "返回直播";
+    $("cup-entry-info").textContent = done ? grid ? "查看戰報" : "下場出戰" : open ? message : "返回直播";
     invite.hidden = !open;
     invite.disabled = !ready;
     if (open) {

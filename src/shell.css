@@ -96,7 +96,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .home-links > :hover, .back:hover { color:var(--green); }
 @media (max-height:460px) and (orientation:landscape), (max-height:720px) and (orientation:portrait) {
   .lobby .play-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  #enter-race, #pursuit-link, #cup-entry { grid-column:1/-1; }
+  #enter-race, #pursuit-link { grid-column:1/-1; }
   .lobby #season-link,.lobby [data-route=challenges] { justify-content:center; gap:6px; font-size:14px; }
   .lobby :is(#season-link,[data-route=challenges]) svg:last-child { display:none; }
   .lobby .game-logo { margin-bottom:10px; }
@@ -585,3 +585,20 @@ body[data-pane="slip"][data-phase="open"] #bet-choice {
 .cup-end { display:flex; gap:6px; }
 .cup-end :is(#cup-continue,#cup-shutter) { flex:1; min-width:0; padding:4px 2px; }
 .cup-end #cup-continue { margin:0; }
+#grid-modes { display:flex; gap:7px; grid-column:1/-1; }
+#grid-modes .menu-row { gap:8px; padding-inline:4%; }
+#grid-modes #sprint-link { flex:1; }
+#sprint-link::before { background:linear-gradient(110deg,#155c55fa,#0d3838f7); border-color:#7cefd5bf; }
+#sprint-link small,#sprint-link svg:first-child { color:#96ffe0; }
+#grid-modes #cup-entry { flex:0 0 39%; padding-inline:3%; justify-content:center; font-size:.99rem; }
+#grid-modes #cup-entry small { font-size:12px; }
+@media (max-width:370px),(max-height:460px) {
+  #grid-modes #cup-entry { font-size:14px; gap:5px; }
+  #sprint-link svg:last-child { display:none; }
+  #sprint-link small { font-size:11px; }
+}
+@media (orientation:landscape) and (max-height:350px) {
+  #lobby .game-logo { display:none; }
+  #lobby .menu-row { padding-block:3px; }
+  #lobby { padding-block:calc(4px + var(--top)) calc(4px + var(--bottom)); }
+}

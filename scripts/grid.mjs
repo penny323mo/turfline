@@ -89,6 +89,15 @@ async function counterWithOldSave() {
   await other.clock.setFixedTime(now(298));
   await wait(player,'#cup-live[data-phase="locked"]');
   assert.equal(await player.locator("#cup-counter").isVisible(),false);
+  await other.clock.setFixedTime(now(125));
+  await wait(player,'#cup-other:text("睇單挑")');
+  assert.match(await player.locator("#cup-live-title").innerText(),/反攻 5、1 · 兩格同輸贏/);
+  assert.match(await player.locator("#cup-detail").innerText(),/04 對 01/);
+  await tap(player,"#cup-other");
+  await wait(player,"#duel-options button:enabled");
+  await tap(player,"#cup-other");
+  await wait(player,"#cup-follow");
+  assert.equal(await player.locator("#duel-options").isVisible(),false);
   await other.clock.setFixedTime(r.anchor+100000);
   for (const tab of [player,peer]) await wait(tab,"#cup-recap");
   settle(baseline,r.anchor+100000);

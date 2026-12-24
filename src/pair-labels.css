@@ -1,0 +1,14 @@
+#bibs b {
+  position:absolute; left:-17px; top:-14px; width:34px; height:28px; border-radius:6px;
+  display:grid; place-items:center; background:var(--silk); color:#051416;
+  border:2px solid #0a1b1d; box-shadow:0 2px 7px #0417238a;
+  font:italic 700 21px/1 var(--display);
+}
+#bibs b:first-child { box-shadow:0 0 0 2px var(--lime),0 3px 8px #04172370; }
+#bibs b::after { content:""; position:absolute; border:6px solid transparent; border-top:7px solid #071c20; top:100%; }
+#bibs [data-side="saddle"]::after { display:none; }
+#bibs [data-side="left"]::after,#bibs [data-side="right"]::after {
+  top:6px; border:6px solid transparent;
+}
+#bibs [data-side="left"]::after { right:100%; border-right:9px solid white; margin-right:4px; }
+#bibs [data-side="right"]::after { left:100%; border-left:9px solid white; margin-left:4px; }

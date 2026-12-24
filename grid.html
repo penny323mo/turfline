@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#081719">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" type="image/svg+xml" href="./turfline.svg">
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+    <title>九格快戰 ｜ Turfline</title>
+    <link rel="stylesheet" href="./src/style.css">
+    <link rel="stylesheet" href="./src/grid-sprint.css">
+  </head>
+  <body data-phase="loading">
+    <main>
+      <section id="feed" aria-label="雙駒直播">
+        <div id="view">
+          <canvas id="scene" aria-label="雙駒爭位"></canvas>
+          <div id="bibs" aria-hidden="true"><b></b><b></b></div>
+        </div>
+        <header>
+          <a id="home" href="./" aria-label="返回大堂">←</a>
+          <strong>九格快戰</strong>
+          <button id="sound"></button>
+          <button id="angle" aria-label="切換雙駒鏡"></button>
+          <button id="help" aria-label="玩法說明"></button>
+          <button id="pause" aria-label="暫停" hidden></button>
+        </header>
+        <div id="ticker">
+          <b id="station">TURFLINE</b><strong id="distance"></strong>
+          <span id="delta"></span>
+        </div>
+        <div id="tape" aria-hidden="true"><i></i></div>
+      </section>
+      <section id="desk" aria-label="九格對戰">
+        <div id="topline">
+          <div id="legs" aria-label="三段勝負"><span>300 M</span><span>150 M</span><span>終點</span></div>
+          <small><em>○ 你</em><em>× 對手</em></small>
+        </div>
+        <div id="court">
+          <div id="board" role="group" aria-label="九格棋盤">
+            <svg id="strike" viewBox="0 0 300 300" aria-hidden="true" hidden>
+              <path fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" pathLength="1"/>
+            </svg>
+          </div>
+          <div id="order">
+            <small id="step">雙駒爭位</small>
+            <strong id="action" role="status">載入馬場…</strong>
+            <p id="tip">連成一線即勝</p>
+            <div id="power" hidden></div>
+          </div>
+        </div>
+        <div id="dock">
+          <div id="horses" role="group" aria-label="揀先到線嘅馬匹" hidden>
+            <button><b></b><span><strong></strong><small></small></span></button>
+            <button><b></b><span><strong></strong><small></small></span></button>
+          </div>
+          <div id="notice"><strong></strong><small></small></div>
+          <button id="again" hidden>再戰一局</button>
+        </div>
+      </section>
+    </main>
+    <dialog id="rules" aria-labelledby="rule-title">
+      <h2 id="rule-title">九格快戰</h2>
+      <p><b>點空格開跑</b>　揀兩匹之中邊匹先到指定位置。估中你搶格，對手再落一子。</p>
+      <p><b>失手有得救</b>　估錯或超時，對手搶走目標，你揀另一格補位。補位都可以連線贏。</p>
+      <p><b>雙押一次</b>　第二段起揀馬後，餘 25 米前可再點一格，兩格同輸贏，無補位。再點取消。</p>
+      <p><b>先連三格即勝</b>　橫、直、斜都得。三段無人連線，估中兩次或以上就贏。快戰唔用代幣。</p>
+      <button id="resume">明白</button>
+    </dialog>
+    <script type="module" src="./src/grid-sprint-ui.js"></script>
+  </body>
+</html>

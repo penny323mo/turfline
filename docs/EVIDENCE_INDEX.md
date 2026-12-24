@@ -193,3 +193,13 @@
 - A28d　baseline/pace/ 同 candidate/pace/ 為獨立三局，compositor/ 為附加追蹤。release/ 放 Actions、公開檔案驗證同實玩，FINAL_REPORT.md 彙整結論同未驗證範圍。
 
 R19.1 A28h。candidate/sizes/chrome/report.json 記錄最初四次漏點。candidate/pointer/ 同 patch/pointer/ 比較實際滑鼠事件，target/ 為觸控。patch/sizes/ 保存新版兩引擎全部測點。最終實時計時見 patch/pace/，取代原定 candidate/pace/。公開版與部署收據請用驗收包 release/ 同 FINAL_REPORT.md。
+
+## R20 · A29　證據索引
+
+Owner 驗收包 grid-20261224-b1b5133。baseline/source-b1b5133.tar.gz 保存原始版本，baseline/play/00-home 至 09-review、steps.json、touch 錄屏為實玩路徑。新模式無舊版等價畫面，用長局同賽程比較功能銜接。
+
+- A29a/b　verified/sprint、verified/sprint-wk 兩場觸控，scripts/grid-sprint.mjs 重現儲存重試及連勝。tests/grid-sprint.test.js 包含 48 個開局 × 八種判斷路徑。
+- A29c　review/panels 及 review/panels-wk 以大按鈕、減動及拒絕儲存檢查畫面，見各自 report.json。屬瀏覽器模擬。
+- A29d　baseline/classic 及 verified/classic 的 finish.jpg 為相同賽程、125 米、雙駒跟拍。case.json 核對長局交易。verified/long 及 verified/long-wk 為升級後長局完整回歸。
+- A29e　baseline/perf 及 verified/perf 之 control1 至 control3 比較全場時鐘。實測與限制見驗收包 FINAL_REPORT.md。release 收錄部署與檔案核對結果。
+- A29f　review/second 對 review/paired 同場追拍，02-pick.jpg 可比對雙駒。公開版錄屏及同版測試放 release。
