@@ -78,6 +78,15 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .menu-row.primary { background:none; justify-content:flex-start; min-height:clamp(72px,10vh,96px); font-size:clamp(22px,1.98vw,32px); color:var(--ink); }
 .menu-row.primary::before { background:linear-gradient(100deg,#dfff77,var(--green) 63%,#b9ed40); border-color:#edff96; }
 #lobby #season-link { background:none; border:0; }
+#pursuit-link::before {
+  background:linear-gradient(104deg,#47291d 0%,#633723ed 45%,#261e20ce 78%),url("../views/starting-line.jpg") 80% 46%/110%;
+  border-color:#ffc486a6;
+}
+#pursuit-link svg:first-child, #pursuit-link small { color:#ffdaab; }
+#pursuit-link strong::after {
+  content:"450 M"; display:inline-block; margin-left:10px; padding:1px 6px 2px; border-radius:3px;
+  font:italic 700 .78em/1 var(--display); color:#281706; background:#ffcb8d; vertical-align:2px;
+}
 .menu-row.primary svg:first-child { color:inherit; }
 .menu-row.primary small { color:#334614; font-weight:650; }
 .menu-row:hover::before,.menu-row:focus-visible::before { border-color:var(--green); filter:brightness(1.14); }
@@ -85,6 +94,13 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .home-links > *, .back { display:flex; align-items:center; justify-content:center; gap:7px; font-size:15px; font-weight:650; min-height:var(--touch); }
 .home-links svg, .back svg { width:21px; height:21px; color:var(--green); }
 .home-links > :hover, .back:hover { color:var(--green); }
+@media (max-height:460px) and (orientation:landscape), (max-height:720px) and (orientation:portrait) {
+  .lobby .play-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #enter-race, #pursuit-link, #cup-entry { grid-column:1/-1; }
+  .lobby #season-link,.lobby [data-route=challenges] { justify-content:center; gap:6px; font-size:14px; }
+  .lobby :is(#season-link,[data-route=challenges]) svg:last-child { display:none; }
+  .lobby .game-logo { margin-bottom:10px; }
+}
 .menu-page { background:linear-gradient(90deg,#021214ee, #06191ba8 48%,#07131426); }
 .menu-card { width:min(490px,48vw); }
 .menu-card > h2 { font-weight:850; line-height:1.2; font-size:clamp(28px,4vw,54px); margin:1.8vh 0 3.4vh; }
@@ -299,6 +315,7 @@ body:not([data-phase="open"]) #pane-slip .slip { display:none; }
 #pane-camera .live-controls { display:grid; grid-template-columns:1fr 1fr; padding:0; gap:12px 8px; background:none; border:none; }
 #pane-camera .camera-tip { margin:14px 0 0; font-size:14px; line-height:1.6; color:#bccdc8; }
 #camera-switch { grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+#camera-switch [data-cam="chase"] { grid-column:1/-1; grid-row:1; }
 #camera-switch button, .live-controls .sounds, #mix-options .sounds {
   border:1px solid #ffffff1a; background:#ffffff05; border-radius:6px; min-height:var(--touch);
   justify-content:center; font-size:14px;

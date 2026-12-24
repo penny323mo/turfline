@@ -299,3 +299,18 @@ DISCOVER / AUDIT。已由 `06789d1` 建立可重現基線。Chrome 隔離測試�
 - QUALITY SCORE CHANGES　SELF-REVIEW。賽後操作 42 → 81，兩個入口都可重拍同場。短局重玩 54 → 79，三鏡加速同不同入鏡時間，只有一種計分。判決可讀性 65 → 82，放大目標並可以切換個人相片同準線，兩匹相隔遠時對手可能喺畫外。真人滿意度及留存 UNVERIFIED。
 - REMAINING ISSUES / NEXT PRIORITY　R16 首次出現嘅長間隔要保留實測，另跑兩版同場叫陣三對。實體 iPhone、發熱、實際觸控至顯示延遲、CPU／GPU 使用率、主觀音色 UNVERIFIED。
 - VERDICT　PARTIAL PASS。本機 A26 玩法及回歸完成。獨立覆核範圍、還原同公開版實況見當版封存報告。
+
+## R18　追風三關與貼地追拍 · A27 · 1.58.0
+
+DISCOVER → AUDIT → SPECIFY → PLAN。親身操作參考頁及 954c998，確認同一部機可跑兩個引擎。已保存基線截圖，開始記錄完整賽事。未作畫質或效能通過判定。
+
+### R18 本機實作同第二輪檢查
+
+- CURRENT PHASE　IMPLEMENT → VERIFY → REVIEW → ITERATE。CURRENT COMMIT / VERSION　954c998 → 1.58.0。OBJECTIVE　保持觀眾身份，追住馬群睇速度差，利用短局練習判斷。
+- ACTUAL IMPROVEMENTS　大堂直入最後 450 米，每關二選一，馬牌、慢鏡、判定分差同再玩。正賽及重播增加貼地追拍，導播按場地加入追拍。夕陽沿世界方向落到草面同馬影，彎位有近樹、遠山同城市，鏡架背面標明終點。
+- BEFORE / AFTER EVIDENCE　A27 目錄按相同賽局、屏幕、焦點、賽程及光線留低場邊跟拍，另列新機位。短局配對 1,000 局同種子，3,000 關超過 10 米由 378 減至 0，開局中位 2.87 → 1.17 米，P95 16.25 → 3.45 米，後上反先 1,403 關。樣本唔代表所有隨機賽局。
+- TEST RESULTS　200 項單元、依賴審查、兩種分頁模式、WebKit 十組 Duo 視窗、Chrome 同 WebKit 賽日／投注／九格／快門回歸。短局實玩包含暫停、轉向、雙駒、漏選、錯估、再玩及存檔前後比對。獨立 Sol 覆核確認 CI Chrome 路徑修正，提醒細屏和實機須分開驗。
+- PERFORMANCE COMPARISON　配對篩選有額外成本。首批 Node 抽樣產生一局中位 3.06 → 5.06 ms，P95 4.78 → 17.24 ms，非整場幀率。A7 完整賽事及部署收據按實際版本另存於封存報告。
+- QUALITY SCORE CHANGES　SELF-REVIEW，場景縱深 48 → 78，速度差判讀 57 → 79。前者靠低位欄線、陰影、分層地平線，樹叢近看仍有平面感。後者有三次限時選擇、即時差距同過線結果，未實測真人滿意度。
+- REGRESSIONS　初稿追鏡 90 場 567,528 個幾何取樣中有 52 次太近。擴闊斜切緩衝後 250 場 1,576,404 點未再見相同問題。屬跑線簡化包圍盒檢查。另修正遠景幼線、樹牆邊緣、窄屏大堂、過闊對賽同截止時間。
+- REMAINING ISSUES / NEXT PRIORITY　實體手機發熱、實際顯示延遲及長時流暢度仍未驗證。VERDICT　PARTIAL PASS，最終證據見 A27 封存。

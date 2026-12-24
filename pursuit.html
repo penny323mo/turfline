@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#101b1d" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" type="image/svg+xml" href="./turfline.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <title>追風三關 ｜ Turfline</title>
+    <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/pursuit.css" />
+  </head>
+  <body data-phase="loading">
+    <main>
+      <div id="view"><canvas id="scene" aria-label="貼地追拍賽事"></canvas></div>
+      <div class="hud">
+        <header>
+          <a id="home" class="round" href="./" aria-label="返回大堂">←</a>
+          <div id="progress" aria-label="三關進度">
+            <span>300 M</span><span>150 M</span><span>終點</span>
+          </div>
+          <nav>
+            <button class="round" id="angle" aria-label="切換至雙駒鏡" aria-pressed="false" disabled></button>
+            <button class="round" id="sound" disabled></button>
+            <button class="round" id="pause" aria-label="暫停" disabled></button>
+          </nav>
+        </header>
+        <div id="readout" hidden>
+          <div><div id="focus"></div><strong id="speed"></strong> km/h<small id="slow" hidden>慢鏡 0.55×</small></div>
+          <div class="total">得分 <b id="points">0</b></div>
+        </div>
+        <div id="intro">
+          <div><small id="course">TURFLINE　/　450 M</small><h1>追風三關</h1>
+          <p id="brief" role="status">準備馬場中…</p></div>
+          <button class="primary" id="launch" disabled>開始追拍</button>
+        </div>
+        <section id="live" hidden>
+          <button class="pick" id="left"><b></b><span><strong></strong><small></small></span></button>
+          <div id="call">
+            <strong id="question"></strong>
+            <span id="value"></span>
+            <div id="timer"><i></i></div>
+          </div>
+          <button class="pick" id="right"><b></b><span><strong></strong><small></small></span></button>
+        </section>
+        <section class="panel" id="stopped" hidden>
+          <h2>追拍暫停</h2>
+          <p>每關揀一匹，估中有 100 分。越早揀，額外分越高。</p>
+          <button class="primary" id="resume">繼續追拍</button>
+        </section>
+        <section class="panel" id="result" hidden>
+          <small>追風三關　/　FINISH</small>
+          <h2 id="summary"></h2>
+          <ol id="splits"></ol>
+          <div class="actions"><a href="./">返回大堂</a><button class="primary" id="again">再跑一場</button></div>
+        </section>
+      </div>
+      <div class="sr-only" id="announce" role="status"></div>
+    </main>
+    <script type="module" src="./src/pursuit-ui.js"></script>
+  </body>
+</html>

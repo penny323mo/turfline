@@ -12,7 +12,7 @@ export function treeLine(d, offset, height, mirror, oval) {
     const station = d - side * (u - .5) * 52;
     const ripple = Math.sin(station * .79) + .55 * Math.sin(station * 2.4);
     const skirt = Math.max(0, 1 - 4 * v);
-    const depth = Math.abs(offset) + .68 * ripple - skirt * (1.3 + .6 * ripple);
+    const depth = Math.abs(offset) + .22 * ripple - skirt * (1.3 + .6 * ripple);
     const pt = coursePoint(station, side * depth, oval);
     position.setXYZ(i, -pt.x, v * (height + ripple * .36) - .45, pt.z);
     uv.setXY(i, mirror ? 1 - u : u, (40 + 409 * v) / 1024);
@@ -52,7 +52,7 @@ export async function addCourseDetail(group, oval, ring, shutter, conditions) {
         texel = texel * 0.4 + (texture2D(map, vMapUv - shift) + texture2D(map, vMapUv + shift)) * 0.3;
       }
       float dusk = conditions.x, night = conditions.y;
-      vec3 grade = vec3(1.) - dusk * vec3(.06, .44, .64) - night * vec3(.94, .89, .78);
+      vec3 grade = vec3(1.) - dusk * vec3(.10, .36, .51) - night * vec3(.94, .89, .78);
       vec3 colour = texel.rgb * grade * (1. - conditions.z * .19);
       if (vMapUv.y > .5) {
         float window = smoothstep(.25, .75, dot(texel.rgb, vec3(.26, .60, .14)));
@@ -61,7 +61,9 @@ export async function addCourseDetail(group, oval, ring, shutter, conditions) {
         float foot = 1. - smoothstep(.055, .135, vMapUv.y);
         colour *= 1. - foot * .58;
         float edge = min(vMapUv.x, 1. - vMapUv.x);
-        texel.a *= smoothstep(.0, .04, edge + min(.025, texel.g * .17));
+        float crown = smoothstep(.055,.39,vMapUv.y);
+        texel.a *= smoothstep(.0,.045,edge - crown*.065 + min(.057, texel.g*.28));
+        colour += dusk * smoothstep(.13,.39, vMapUv.y) * vec3(.048,.023,.012);
       }
       diffuseColor *= vec4(colour, texel.a);
     `);
@@ -84,6 +86,16 @@ export async function addCourseDetail(group, oval, ring, shutter, conditions) {
     return;
   }
   const lower = sheet(311, 480), upper = sheet(144, 317);
+  // Break the tangent silhouette with staggered, inward-facing groups.
+  // Each end falls back towards the ground instead of exposing a cut edge.
+  const grove = new THREE.PlaneGeometry(1, 1, 18, 2);
+  const { position, uv } = grove.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const u = uv.getX(i), v = uv.getY(i);
+    position.setXYZ(i, u - .5, v * Math.min(1, .76 + 2*u, .76 + 2*(1-u)) - .54,
+      Math.sin(u*11)*.35);
+    uv.setY(i, (40 + 409 * v) / 1024);
+  }
   function section(d, offset, geo, width, base, height) {
     const pt = coursePoint(d, offset, oval);
     // Only the faces looking onto the course are visible. A long lens can
@@ -95,9 +107,13 @@ export async function addCourseDetail(group, oval, ring, shutter, conditions) {
     for (const side of [-1, 1]) {
       const home = side === 1 && d > LENGTH - 360;
       // Stagger overlapping crowns so they never share the same depth.
-      const depth = (home ? 46 : side > 0 ? 23 : 19) + (i % 2 ? 1.4 : 0);
+      const depth = (home ? 46 : side > 0 ? 26 : 23) + (i % 2 ? 1.4 : 0);
       const height = (home ? 16 : 10.3) + 1.7 * Math.sin(i * 9.1 + side);
       group.add(new THREE.Mesh(treeLine(d, side * depth, height, i % 2, oval), material));
+      if (!home) {
+        const pt = coursePoint(d + Math.sin(i*7)*6, side * (side > 0 ? 23 : 19.7), oval);
+        panel(group, grove, -pt.x, pt.z, side*2.29 - pt.heading, 21, -.1, 9 + 2.9*Math.sin(i*2.2+side));
+      }
     }
   }
   for (let d = LENGTH - 310; d < LENGTH + 105; d += 75) {
@@ -129,7 +145,8 @@ export function turfShader(material, travel, conditions, oval) {
       }
       // The blade tips scatter warm light at a low viewing angle. Vary it
       // with the turf itself, so a tracking shot never drags the grain along.
-      float height = abs(inverseTransformDirection(normalize(vViewPosition), viewMatrix).y);
+      vec3 ray = inverseTransformDirection(-normalize(vViewPosition), viewMatrix);
+      float height = abs(ray.y);
       float tips = 1.0 - smoothstep(0.05, 0.55, height);
       float growth = clamp(0.81 + broad.g * 1.3, 0.78, 1.37);
       vec3 blades = turf.rgb * vec3(.82,.95,1.) + vec3(.085,.053,.058) * turf.g;
@@ -144,10 +161,21 @@ export function turfShader(material, travel, conditions, oval) {
       float inside = bend.x - (arc.y > 0. ? length(arc) : abs(arc.x));
       float underTrees = smoothstep(13.5, 18., inside + broad.g) * (1. - smoothstep(20., 25., inside));
       blades *= 1. - .61 * underTrees;
+      float fringe = smoothstep(6.5,11., abs(inside) + .6*broad.r);
+      blades *= 1. - .23*fringe;
       float pool = .5 + .5 * cos((station + 4.) * .3141593);
       blades *= mix(vec3(1.), vec3(.40, .62, .78) * (.65 + .64 * pool), night);
       diffuseColor.rgb *= blades * growth;
     `).replace("#include <opaque_fragment>", `
+      if (dusk > 0. && wet < .5) {
+        // Forward scattering at low sun, attenuated by the actual moving
+        // shadows of the runners. The grass breaks the reflection into strands.
+        float facing = max(0., dot(ray, normalize(vec3(-5.8,-6.25,35.))));
+        float grain = .44 + 1.65*turf.g + .82*broad.r;
+        float sunlit = smoothstep(.004,.063,reflectedLight.directDiffuse.g);
+        outgoingLight += vec3(.23,.115,.034) * grain * sunlit *
+          (.29 * pow(facing, 7.) + .71 * pow(facing, 38.)) * (1. - fringe*.66);
+      }
       if (wet > 0.) {
         // At grazing angles the wet tips reflect the sky. Break up highlights
         // with two world-anchored grass scales so they stay behind the hoof.

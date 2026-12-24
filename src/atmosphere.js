@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { skyline } from "./skyline.js";
 import { bayOval } from "./course.js";
 
 // Colour the existing sky photograph in linear space, keeping the clouds and
@@ -8,7 +9,8 @@ function raceSky(texture) {
     side: THREE.BackSide, depthWrite: false,
     uniforms: {
       sky: { value: texture }, night: { value: false }, wet: { value: false }, day: { value: true },
-      horizon: { value: new THREE.Color() },
+      horizon: { value: new THREE.Color() }, city: { value: skyline() },
+      lightDir: { value: new THREE.Vector3() },
     },
     vertexShader: `
       varying vec3 direction;
@@ -18,39 +20,54 @@ function raceSky(texture) {
       }`,
     fragmentShader: `
       #include <common>
-      uniform sampler2D sky;
-      uniform vec3 horizon;
+      uniform sampler2D sky, city;
+      uniform vec3 horizon, lightDir;
       uniform bool night, wet, day;
       varying vec3 direction;
       void main() {
         vec3 ray = normalize(direction);
         float y = max(ray.y, 0.);
         vec2 coord = equirectUv(ray);
-        coord.x = fract(coord.x + 0.191);
-        vec3 cloud = texture2D(sky, coord).rgb;
+        vec3 cloud = texture2D(sky, vec2(fract(coord.x + .191), coord.y)).rgb;
         vec3 tint;
-        // The photo has a dark strip of ground just below the horizon.
-        // Blend its sky into the track haze before it reaches the distant turf.
-        if (day) {
+        bool sunset = !day && !night && !wet;
+        float halo = max(0., dot(ray, lightDir));
+        if (sunset) {
+          // Distinguish the cool openings, the shaded underside of each cloud
+          // and the warm fringe visible through a thinner layer of water.
+          vec3 detail = texture2D(sky, vec2(fract(coord.x - .116), .518 + y * .50)).rgb;
+          float vapour = smoothstep(.19, .67, detail.r / max(.01,detail.b));
+          float bank = smoothstep(.28, .72, cloud.r / max(.01,cloud.b));
+          float rim = 4. * vapour * (1. - vapour);
+          vec3 clearSky = mix(vec3(1.21,.52,.24), vec3(.055,.146,.31), smoothstep(.0,.38,y));
+          vec3 cloudBase = mix(vec3(.31,.19,.16), vec3(.046,.061,.10), smoothstep(.03,.38,y));
+          tint = mix(clearSky, cloudBase, .75*vapour + .24*bank);
+          float lit = smoothstep(.40,.96,detail.r) * vapour;
+          tint += vec3(.63,.39,.21) * (.52*lit + .37*rim + .21*bank) * (.27 + .73*pow(halo,4.));
+          float spread = pow(halo,16.)*.54 + pow(halo,175.)*.95 + pow(halo,1150.)*1.45;
+          float sun = 1. - smoothstep(.015,.018, length(ray-lightDir));
+          tint += vec3(1.,.65,.29) * (spread + sun * 12.) * (1. - .66*vapour);
+          tint = mix(horizon, tint, smoothstep(.0, .105, y));
+        } else if (day) {
           tint = mix(horizon, cloud * .92, smoothstep(.008, .17, y));
-          if (y < .15) {
-            float a = coord.x * PI2;
-            float spine = .076 + .022 * sin(a * 7.) + .011 * sin(a * 13. + .8) + .006 * cos(a * 34.);
-            float foot = .046 + .017 * cos(a * 9.) + .009 * cos(a * 15.) + .003 * sin(a * 48.);
-            float mist = smoothstep(.001,.042,y);
-            tint = mix(tint, horizon * vec3(.70,.82,.92), mist * (1. - smoothstep(spine-.004,spine+.004,y)));
-            tint = mix(tint, horizon * vec3(.49,.68,.74), mist * (1. - smoothstep(foot-.003,foot+.003,y)));
-          }
         } else {
           float textureLight = dot(cloud, vec3(.32, .51, .17));
           vec3 zenith = night ? vec3(.004, .012, .043) : vec3(.065, .135, .29);
           tint = mix(horizon, zenith, smoothstep(0., night ? .45 : .68, y));
-          float detail = smoothstep(.01, .15, y);
-          tint *= mix(1., .40 + 1.6 * textureLight, detail);
-          if (!night && !wet) {
-            float angle = max(0., dot(ray, normalize(vec3(-20., 5., 29.))));
-            tint += vec3(1., .36, .08) * (pow(angle, 19.) * .9 + pow(angle, 310.) * 1.7);
-          }
+          tint *= mix(1., .40 + 1.6 * textureLight, smoothstep(.01, .15, y));
+        }
+        vec4 layers = texture2D(city, vec2(coord.x, y / .206));
+        if (y < .206) {
+          layers *= 1. - smoothstep(.17,.204,y);
+          float mist = smoothstep(.0, .055, y) * (wet ? .55 : 1.);
+          vec3 rock = night ? vec3(.005,.012,.03) :
+              (sunset ? vec3(.125,.104,.152) : vec3(.079,.184,.213));
+          float haze = sunset ? .225 * pow(halo, 13.) : 0.;
+          tint = mix(tint, mix(rock, horizon, .55+haze), layers.r * mist);
+          tint = mix(tint, mix(rock, horizon, .25+haze), layers.g * mist);
+          vec3 street = mix(rock*.72, horizon, .13 + haze + .21*(1.-layers.b));
+          street += vec3(2.,1.08,.38) * layers.a * (night ? 1. : sunset ? .055 : .013);
+          tint = mix(tint, street, layers.b * smoothstep(.0,.038,y) * (wet ? .7 : 1.));
         }
         gl_FragColor = vec4(tint, 1.);
         #include <tonemapping_fragment>
@@ -80,20 +97,24 @@ export function raceLighting(scene, hemi, sun, bounce) {
     uniforms.night.value = night;
     uniforms.wet.value = wet;
     scene.fog.color.setHex(night ? (wet ? 0x223955 : 0x162840)
-      : dusk ? (wet ? 0xbe9991 : 0xf7a062)
+      : dusk ? (wet ? 0xbe9991 : 0xf2b383)
       : wet ? 0x91a8bb : oval === bayOval ? 0xa0bbc5 : 0xd0c5b3);
     uniforms.horizon.value.copy(scene.fog.color);
     scene.environmentIntensity = night ? 0.095 : dusk ? 0.19 : wet ? 0.26 : 0.31;
-    hemi.color.setHex(night ? 0x7899e2 : dusk ? 0xc3ceff : 0xd6e5ff);
-    hemi.groundColor.setHex(night ? 0x58647a : dusk ? 0xbb8462 : wet ? 0x758882 : 0x9c9370);
+    hemi.color.setHex(night ? 0x7899e2 : dusk ? 0xdae3ff : 0xd6e5ff);
+    hemi.groundColor.setHex(night ? 0x58647a : dusk ? 0xa0816e : wet ? 0x758882 : 0x9c9370);
     hemi.intensity = night ? 1.03 : wet ? 1.2 : 1.05;
-    sun.color.setHex(night ? 0xe5f1ff : dusk ? (wet ? 0xffc19a : 0xffa259) : wet ? 0xe0ecff : 0xffe1b4);
-    sun.intensity = night ? 2.74 : dusk ? (wet ? 2.8 : 4.7) : wet ? 2.05 : 3.35;
+    sun.color.setHex(night ? 0xe5f1ff : dusk ? (wet ? 0xffc19a : 0xffbd78) : wet ? 0xe0ecff : 0xffe1b4);
+    sun.intensity = night ? 2.74 : dusk ? (wet ? 2.8 : 5.25) : wet ? 2.05 : 3.35;
     if (bounce) {
       bounce.color.setHex(night ? 0xc1dfff : dusk ? 0xffbf93 : 0xb3d6ff);
-      bounce.intensity = night ? 1.73 : dusk ? 0.83 : 0.68;
+      bounce.intensity = night ? 1.73 : dusk ? 1.02 : 0.68;
     }
-    return night ? offset.set(-19, 27, 11) : offset.set(-20, dusk ? 10 : 20, 29);
+    if (night) offset.set(-19, 27, 11);
+    else if (dusk) offset.set(-5.8, 6.25, 35);
+    else offset.set(-20, 20, 29);
+    uniforms.lightDir.value.copy(offset).normalize();
+    return offset;
   };
 }
 

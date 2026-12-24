@@ -9,6 +9,7 @@ export const liveCameras = [...cameras,
   { id: "radar", name: "走位圖", en: "RACE RADAR", icon: "focus" },
   riderCamera,
   { id: "duel", name: "雙駒跟拍", en: "DUEL CAM", icon: "focus" },
+  { id: "chase", name: "貼地追拍", en: "PURSUIT", icon: "camera" },
 ];
 const viewKey = "turfline.spectator-view";
 
@@ -28,13 +29,17 @@ export function saveView(horse, cam, ticket, season = false) {
 
 // Cuts are determined by where the chosen horse is now, including on a seek.
 export function cameraShot(mode, distance, hasRace = true, start = 0, oval = raceOval) {
+  if (mode === "chase" && (!hasRace || distance - start < 18)) return "track";
   if (mode === "duel" && !hasRace) return "pack";
   if (mode !== "auto") return mode;
   if (distance - start < 110) return "track";
   if (distance < Math.min(start + 315, oval.bendEntry + 50)) return "pack";
   if (distance < oval.near - 70) return "tele";
-  if (distance < oval.near + 24) return "aerial";
-  if (distance < LENGTH - 320) return "track";
+  if (distance < oval.near + 24) {
+    if (oval.straight <= 320 && distance >= oval.near - 48) return "chase";
+    return "aerial";
+  }
+  if (distance < LENGTH - 320) return "chase";
   if (distance < LENGTH - 265) return "rider";
   if (distance < LENGTH - 180) return "tele";
   return "track";
@@ -50,7 +55,36 @@ export function trackingLens(d, start, oval) {
   const angle = 0.38 + 0.13 * Math.sin((d - start) / 57) - pursuit * 1.58 - drive * 0.25;
   const radius = 6.2 + pursuit * 0.7 - drive * 0.48;
   return { width: radius * Math.cos(angle), forward: radius * Math.sin(angle),
-    height: 1.58 + pursuit * 0.52 - drive * 0.32 };
+    height: 1.58 - pursuit * 0.24 - drive * 0.32 };
+}
+
+// A flying camera in the tangent frame. Only runners behind the saddle
+// can enter the sightline. Rise over them before they reach the lens.
+export function pursuitLens(field, selected, aspect, station, reduced) {
+  const ease = value => {
+    const x = Math.max(0, Math.min(1, value));
+    return x*x*(3 - 2*x);
+  };
+  const subject = field[selected];
+  const portrait = ease((1.25 - aspect) / .82);
+  const back = 5.25 + .42 * portrait;
+  const move = reduced ? 0 : Math.sin(station / 43);
+  const shoulder = Math.max(-RAIL_OFFSET + 1 - subject.x,
+    Math.min(RAIL_OFFSET - 1 - subject.x, -.96 + move * .67));
+  let lift = 0;
+  for (const other of field) {
+    if (subject === other) continue;
+    const behind = subject.z - other.z;
+    const block = ease((behind + .2) / 2.6) * ease((back + 4.4 - behind) / 2.6);
+    const dx = other.x - subject.x - shoulder * Math.min(1, behind/back);
+    // A horse on a diagonal can put its hindquarters at the camera while
+    // its saddle is still clear of the sightline. Reserve the whole lens end.
+    const edge = Math.abs(other.x - subject.x - shoulder);
+    const guard = ease((2.12-edge) / 1.05) * ease((5.1-Math.abs(behind-back)) / 2.5);
+    lift = Math.max(lift, block * ease((1.83 - Math.abs(dx)) / 1.16), guard * .74);
+  }
+  return { back: back + lift * .5, shoulder, height: 1.43 + lift * 2.95,
+    aim: 1.22 - lift * .17, fov: 49 + portrait * 19 + lift * 4 };
 }
 
 // Establish both rails before tracking the selected horse. Bisect the angles

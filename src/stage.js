@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createLandscape } from "./landscape.js";
 import { loadAyanHorse, makeAyanHorse } from "./horse-ayan.js";
 import { horses, duration, laneX } from "./data.js";
-import { raceShot, chaseRival, fieldCamera, duelCamera, tracksideSide, trackingLens, gateLens, startingLens, railCameraHeight } from "./broadcast.js";
+import { raceShot, chaseRival, fieldCamera, duelCamera, tracksideSide, trackingLens, gateLens, startingLens, railCameraHeight, pursuitLens } from "./broadcast.js";
 import { predictionView } from "./prediction-view.js";
 import { bendLean, coursePoint, LENGTH, raceOval, RAIL_OFFSET } from "./course.js";
 import { linePose, racingDistance } from "./racing-line.js";
@@ -74,7 +74,7 @@ export async function startStage(canvas, state, refresh) {
       landscapes.set(oval, land.ready.then(() => {
         // Separate the two upright housings. The stripe and both rails
         // always stay in layer zero, regardless of which bank is filming.
-        land.group.getObjectByName("finish-mirror").layers.set(mirrorLayer);
+        land.group.getObjectByName("finish-mirror").traverse(part => part.layers.set(mirrorLayer));
         land.group.getObjectByName("winning-post").layers.set(postLayer);
         return { land, cull: software ? land.prepareVisibility() : null };
       }));
@@ -122,6 +122,7 @@ export async function startStage(canvas, state, refresh) {
   const lighting = raceLighting(scene, hemi, sun, bounce);
   const rain = onRaceCourse ? raceRain(scene, software) : null;
   scene.add(scenery.land.group);
+  if (state.courseMarkers) scene.add(state.courseMarkers);
   let actors = (state.field ?? horses).map(spec => makeAyanHorse(spec, { software }));
   const loadedActors = new Map([[makeAyanHorse, actors]]);
   const adjustDetail = software ? await import("./horse-detail.js")
@@ -436,6 +437,17 @@ export async function startStage(canvas, state, refresh) {
         look.set(0, 1.2, 1200);
         fov = 36;
       }
+    } else if (shot === "chase") {
+      for (const [i, p] of runnerPositions.entries()) {
+        look.copy(p).applyMatrix4(inverseFrame);
+        framed[i].x = look.x;
+        framed[i].z = look.z;
+      }
+      const lens = pursuitLens(framed, state.selected, camera.aspect, z, state.reducedMotion);
+      eye.set(focus.x + lens.shoulder, lens.height, focus.z - lens.back);
+      look.set(focus.x, lens.aim, focus.z + .12);
+      fov = lens.fov;
+      fogDensity = .0052;
     } else if (shot === "track") {
       const side = race && z - start > 18 ? tracksideSide(race.plan, state.selected, race.t, screenWidthBias) : -1;
       if (side !== lastTrackSide) cut = true;
@@ -443,7 +455,8 @@ export async function startStage(canvas, state, refresh) {
       const lens = race && !state.studyMode && !photoPair ? trackingLens(z, start, oval) : null;
       const cameraWidth = (lens?.width ?? 5.95) * screenWidthBias;
       const forward = (lens?.forward ?? 2.7) * screenWidthBias;
-      let height = (lens?.height ?? 1.78) * screenWidthBias;
+      const baseHeight = lens ? lens.height + .3 * (screenWidthBias - 1) : 1.78 * screenWidthBias;
+      let height = baseHeight;
       if (parade) {
         height = 2.22 * screenWidthBias;
         fov = 28;
@@ -458,7 +471,7 @@ export async function startStage(canvas, state, refresh) {
           const cover = (1 - THREE.MathUtils.smoothstep(gap, 1.3, 4.5)) *
             (1 - THREE.MathUtils.smoothstep(fraction, 0.85, 1.1));
           const clearHeight = Math.min(5.2 * screenWidthBias, 0.35 + 2.4 / Math.max(0.15, fraction));
-          height = Math.max(height, THREE.MathUtils.lerp((lens?.height ?? 1.78) * screenWidthBias, clearHeight, cover));
+          height = Math.max(height, THREE.MathUtils.lerp(baseHeight, clearHeight, cover));
         }
       }
       eye
@@ -470,7 +483,7 @@ export async function startStage(canvas, state, refresh) {
             forward,
           ),
         );
-      look.copy(focus).add(new THREE.Vector3(-side * 0.1, 1.14, lens ? 0.43 : 0.27));
+      look.copy(focus).add(new THREE.Vector3(-side * 0.1, lens ? 1.26 : 1.14, lens ? 0.43 : 0.27));
     } else if (shot === "rider") {
       const side = race && z - start > 18 ? tracksideSide(race.plan,state.selected,race.t,screenWidthBias) : -1;
       if (side !== lastTrackSide) cut = true;
@@ -528,7 +541,7 @@ export async function startStage(canvas, state, refresh) {
     const a = cut ? 1 : 1 - Math.exp(-15 * Math.max(dt, 1 / 60));
     cameraEye.lerp(eye, a);
     cameraAim.lerp(look, a);
-    const following = shot === "track" || shot === "tele" || shot === "rider";
+    const following = shot === "track" || shot === "tele" || shot === "rider" || shot === "chase";
     camera.position.copy(cameraEye);
     if (race && following) camera.position.y = railCameraHeight(cameraEye.x, cameraEye.y, focus.x);
     aim.copy(cameraAim);
@@ -658,7 +671,7 @@ export async function startStage(canvas, state, refresh) {
     const launch = race && !judging ? 1 - THREE.MathUtils.smoothstep(z-start, 1.4, 5.4) : 0;
     let focusTag;
     if (trackingMark) {
-      trackingMark.hidden = !photoPair && (Boolean(venue) || !!crossing || shot === "track" || shot === "rider");
+      trackingMark.hidden = !photoPair && (Boolean(venue) || !!crossing || shot === "track" || shot === "rider" || shot === "chase");
       if (!trackingMark.hidden) {
         if (photoPair) trackingMark.textContent = String(horses[state.selected].number).padStart(2, "0");
         focusTag = placeMarker(trackingMark, state.selected, rival, launch);

@@ -170,3 +170,11 @@
 - A26.2、A26.5　`verified/captures/chrome-390/05-ideal.jpg` 同 `baseline/chrome-390/04-judged.jpg` 同案例 12345，目標 05 過線，舊版逐格、新版取正確壓線。另有 `verified/judgement/` 複驗舊模式。圖輯、影片同原聲見 `index.html`、`verified/film/play.mp4`。14 組尺寸及狀態、42 次馬鼻準線位置、按區九點、縮放、靜音、刻意無 WebGL、實際 context loss 回退見 `verified/edges/`。九格戰報見 `verified/checks.json`。
 - A26.6、A26.7　同一 3D 三鏡時序喺 `first/pace/` 同 `verified/pace/`。啟動診斷見 `diagnose/before/` 同 `diagnose/after/`。初次漏按及修正後模型延時見 `red/loading/` 跟 `verified/loading/`。鍵盤反例見 `red/keyboard.log`。
 - A26.4　獨立審核見 `review/sol-*.md`。發佈後用 `release/receipt.json` 核實對應提交，`release/bytes.json` 同 `release/checked.json` 驗證實際公開資產、遊戲錄影與原聲。還原步驟見 `REPRODUCE.md`。
+
+## R18　追風三關與貼地追拍 · A27 · 1.58.0
+
+驗收封存 horizon-20261224-954c998。baseline/chrome1200、baseline/wk390 原版 26 張真遊戲畫面同 report.json。截圖操作由 qa-view.mjs 記錄，未用時間鎖定畫面推斷效能。
+
+- baseline/field、verified/field　種子 142，04 號，黃昏，Chrome 1100 × 640 及 WebKit 390 × 844。track 同場對照，pursuit 新角度另列。baseline/film 為 1× 賽局錄影。
+- verified/initial-pairs.json、verified/second-pairs.json　同一批 1,000 種子比較。verified/lens1.json、verified/lens2.json　斜切取樣。verified/logs　自動回歸。candidate　最後配對規則嘅短局。review/sol.md　唯讀覆核範圍。
+- race-pace、release　分別收錄同場計時同部署後核對，完整性以該次 FINAL_REPORT.md 為準。敏感路徑及大型媒體不入庫。

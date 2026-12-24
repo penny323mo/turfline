@@ -569,7 +569,33 @@ async function addVenue(group, gateFrame, oval) {
   }
   place('starters-rostrum', -12.5, -5.4, Math.PI / 2, 1, 1, 1, gateFrame);
   place('winning-post', -10.4, 1200, -Math.PI / 2);
-  place('finish-mirror', 10.4, 1200, -Math.PI / 2);
+  const mirror = place('finish-mirror', 10.4, 1200, -Math.PI / 2);
+  // The back of the camera housing faces an approaching horse. Mark the
+  // casing, leaving the lateral mirror and the actual timing stripe clear.
+  const panel = document.createElement('canvas');
+  panel.width = 192;
+  panel.height = 384;
+  const ink = panel.getContext('2d');
+  ink.fillStyle = '#f8f4da';
+  ink.fillRect(0, 0, 192, 384);
+  ink.fillStyle = '#162c32';
+  for (let y = 0; y < 12; y++) for (let x = y % 2; x < 6; x += 2)
+    ink.fillRect(x * 32, y * 32, 32, 32);
+  ink.fillStyle = '#bc3925';
+  ink.fillRect(0, 96, 192, 192);
+  ink.fillStyle = '#fff9dd';
+  ink.textAlign = 'center';
+  ink.font = '900 78px sans-serif';
+  ink.fillText('終', 96, 177);
+  ink.fillText('點', 96, 262);
+  const badge = new THREE.CanvasTexture(panel);
+  badge.colorSpace = THREE.SRGBColorSpace;
+  const cover = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 2.12),
+    new THREE.MeshBasicMaterial({ map:badge, toneMapped:false }));
+  cover.rotation.y = -Math.PI/2;
+  cover.scale.x = -1;
+  cover.position.set(-.705, 1.29, 0);
+  mirror.add(cover);
   const finish = new THREE.Mesh(new THREE.PlaneGeometry(21, 0.14).rotateX(-Math.PI / 2),
     new THREE.MeshLambertMaterial({ color: '#f7f4d9' }));
   finish.position.set(0, 0.009, 1200);

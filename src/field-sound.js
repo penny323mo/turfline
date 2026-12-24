@@ -1,6 +1,6 @@
 const clamp = n => Math.max(0,Math.min(1,n));
 const perspective = {
-  rider: 1, track: .92, duel: .81, tele: .56, pack: .44, line: .55, aerial: .23, radar: .33,
+  rider: 1, chase: 1, track: .92, duel: .81, tele: .56, pack: .44, line: .55, aerial: .23, radar: .33,
 };
 
 // Find a real neighbour to pick up on the track microphone. The current
