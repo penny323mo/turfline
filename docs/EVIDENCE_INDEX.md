@@ -181,3 +181,4 @@
 
 - A27d　pursuit-pace、pursuit-warm、pursuit-prepaint 及兩份 check.json 係原版短局、只編譯同完整合成。diagnostic 用另一種取樣方式分開比較兩版，原有數據同未通過門檻保留。review/a59c47b 收錄首輪失敗收據。
 - A27e　review/focus 底下前後重播原圖及讀回值，verified/edges 驗證重試、失去上下文及重播；verified/conditions 兩場地日昏夜導播。patch 係預畫修正後測試。
+- A27f　review/5d82436/controller.log 慢速點按記錄，patch/stepped 係控制時間軟件實測，timing 底下 Chrome 同 WebKit 係正常實時計時。同一個遊戲建置，測試及文件改動不寫入遊戲。

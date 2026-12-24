@@ -14,14 +14,33 @@ const context = await browser.newContext({
   viewport:{width:390,height:844}, isMobile:true, hasTouch:true, deviceScaleFactor:2,
 });
 const page = await context.newPage();
-const report = { url:base, engine:browser.version(), errors:[], screens:[] };
+const stepped = env.TURFLINE_STEP_CLOCK === "1";
+if (stepped) await page.clock.install();
+const report = { url:base, engine:browser.version(), stepped, errors:[], screens:[] };
 page.on("pageerror",e => report.errors.push(e.message));
 page.on("console",msg => { if (msg.type() === "error") report.errors.push(msg.text()); });
 page.setDefaultTimeout(process.env.CI || env.TURFLINE_SOFTWARE ? 120000 : 24000);
 const get = id => page.locator("#"+id);
 const tap = id => get(id).tap();
-const phase = name => page.locator('body[data-phase="'+name+'"]').waitFor();
-const state = name => page.locator('#live[data-status="'+name+'"]').waitFor();
+// Software WebGL can take longer to dispatch a sequence of taps than a
+// whole prediction window. Advance only between actions on that runner.
+// Keep the real animation loop, hit testing and split/score calculations.
+let manual = false;
+async function tick() {
+  await page.clock.fastForward(200);
+  await page.waitForTimeout(35);
+}
+async function until(selector) {
+  const target = page.locator(selector);
+  if (!manual) return target.waitFor();
+  const deadline = Date.now()+120000;
+  while (!await target.isVisible()) {
+    if (Date.now()>deadline) throw new Error("Timed out advancing to "+selector);
+    await tick();
+  }
+}
+const phase = name => until('body[data-phase="'+name+'"]');
+const state = name => until('#live[data-status="'+name+'"]');
 async function expectPick() {
   // A missed tap must fail on this leg, not wait for another horse or
   // spend the rest of a software-rendered race waiting for a stale state.
@@ -56,8 +75,7 @@ async function capture(label) {
 }
 try {
   if (dir) await mkdir(dir,{recursive:true});
-  // Select a repeatable card before loading the actual game. Do not drive
-  // the timer or patch a race frame, result, camera, or scoring function.
+  // Select a repeatable card without changing any race frame or result.
   const seed = 1456, { legs } = pursuit(seed);
   await context.addInitScript(value=>{
     if (!location.pathname.endsWith("/pursuit.html")) return;
@@ -83,8 +101,13 @@ try {
   });
   await page.waitForTimeout(450);
   await capture("ready");
+  if (stepped) {
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()+3000)));
+    manual = true;
+  }
   await tap("launch");
   await state("open");
+  if (manual) { await tick(); await tick(); }
   await capture("first");
   for (const [i,leg] of legs.entries()) {
     if (i) await state("open");
@@ -104,17 +127,23 @@ try {
       await tap("pause");
       await phase("paused");
       const frozen = await get("value").textContent();
+      if (manual) { await tick(); await tick(); await tick(); }
       await page.waitForTimeout(450);
       assert.equal(await get("value").textContent(),frozen);
       await capture("paused");
       await tap("resume");
       await state("locked");
       await page.setViewportSize({width:844,height:390});
+      if (manual) await tick();
       await page.waitForTimeout(350);
       await tap("angle");
+      if (manual) await tick();
+      assert.equal(await get("angle").getAttribute("aria-pressed"),"true");
       await page.waitForTimeout(380);
       await capture("duel");
       await tap("angle");
+      if (manual) await tick();
+      assert.equal(await get("angle").getAttribute("aria-pressed"),"false");
     }
     await capture("leg-"+i);
     await state("settled");
