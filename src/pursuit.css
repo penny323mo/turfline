@@ -22,9 +22,11 @@ header, nav, #readout, .actions, #intro {
 nav { gap:8px; }
 .round, .actions a, .primary { display:grid; place-items:center; font-weight:800; min-height:var(--tap); }
 .round {
-  width:var(--tap); height:var(--tap); border:1px solid #f7fff752; border-radius:50%;
+  position:relative; width:var(--tap); height:var(--tap); border:1px solid #f7fff752; border-radius:50%;
   background:linear-gradient(#183137c9,#07151be0); box-shadow:0 2px 6px #06140c26;
 }
+/* Keep the square hit area, including the one-pixel border, on the round controls. */
+.round::after { content:""; position:absolute; inset:-1px; }
 .round svg { width:49%; height:49%; }
 #angle[aria-pressed="true"],#sound[aria-pressed="true"] { color:var(--lime); }
 :is(button,a):active:not(:disabled) { filter:brightness(.82); }

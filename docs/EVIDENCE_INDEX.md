@@ -191,3 +191,5 @@
 - A28b、A28g　baseline/equal/、candidate/equal/ 各 8 張同場實拍及 report.json；line-2.jpg 固定餘 15 米。相同時間步只驗構圖，唔作效能依據。verified/equal/ 保留標記仍可能令人認錯嘅中間版。
 - A28c、A28e、A28f　review/c1/、review/wk2/、review/c2/ 保留試改過程。candidate/score/ 同 candidate/reduced/ 為最後 Chrome、WebKit 觸控驗收；對照 pass、cross、review-3、returned。最終結果以各自 report.json 為準。
 - A28d　baseline/pace/ 同 candidate/pace/ 為獨立三局，compositor/ 為附加追蹤。release/ 放 Actions、公開檔案驗證同實玩，FINAL_REPORT.md 彙整結論同未驗證範圍。
+
+R19.1 A28h。candidate/sizes/chrome/report.json 記錄最初四次漏點。candidate/pointer/ 同 patch/pointer/ 比較實際滑鼠事件，target/ 為觸控。patch/sizes/ 保存新版兩引擎全部測點。最終實時計時見 patch/pace/，取代原定 candidate/pace/。公開版與部署收據請用驗收包 release/ 同 FINAL_REPORT.md。
