@@ -98,13 +98,15 @@ export async function addCourseDetail(group, oval, ring, shutter, conditions) {
     for (const side of [-1, 1]) {
       const home = side === 1 && d > LENGTH - 360;
       // Stagger overlapping crowns so they never share the same depth.
-      const depth = (home ? 46 : side > 0 ? 26 : 23) + (i % 2 ? 1.4 : 0);
+      // Put the inner backdrop beyond the first 3D trees. Otherwise
+      // down-track portrait shots see individual strips almost edge-on.
+      const depth = (home ? 46 : side > 0 ? 26 : 34) + (i % 2 ? 1.4 : 0);
       const height = (home ? 16 : 10.3) + 1.7 * Math.sin(i * 9.1 + side);
       group.add(new THREE.Mesh(treeLine(d, side * depth, height, i % 2, oval), material));
       if (!home) {
         // Keep both ends behind the fence even where the course turns.
         const centre = d + Math.sin(i * 7) * 6;
-        const grove = treeLine(centre, side > 0 ? 25 : -19.7,
+        const grove = treeLine(centre, side > 0 ? 25 : -29.5,
           9 + 2.9 * Math.sin(i * 2.2 + side), !(i % 2), oval, 21);
         group.add(new THREE.Mesh(grove, material));
       }
@@ -213,7 +215,7 @@ export function turfShader(material, travel, conditions, oval) {
       // Shade the verge directly under the inner tree line. This is outside
       // the running rail, including through the transition into the bend.
       float inside = bend.x - (arc.y > 0. ? length(arc) : abs(arc.x));
-      float underTrees = smoothstep(13.5, 18., inside + broad.g) * (1. - smoothstep(20., 25., inside));
+      float underTrees = smoothstep(21., 27., inside + broad.g) * (1. - smoothstep(33., 38., inside));
       blades *= 1. - .61 * underTrees;
       float fringe = smoothstep(6.5,11., abs(inside) + .6*broad.r);
       blades *= 1. - .23*fringe;
@@ -267,7 +269,7 @@ export function floodlights(oval, conditions) {
   const positions = [], angles = [];
   for (let d = -244; d <= LENGTH + 140; d += 20) {
     const side = positions.length % 2 ? 1 : -1;
-    const p = coursePoint(d, side > 0 ? 22 : -16.8, oval);
+    const p = coursePoint(d, side * 22, oval);
     positions.push(p);
     angles.push(side * Math.PI / 2 - p.heading);
   }

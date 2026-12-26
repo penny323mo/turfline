@@ -225,3 +225,7 @@ Owner 驗收包 grid-20261224-b1b5133。baseline/source-b1b5133.tar.gz 保存原
 ## R23 · A32　外圈沙道
 
 本機驗收包 verge-20261226 沿用 R22 同場景。A32a 見 clearance.log 同 tests/weather.test.js，A32b 見 before 及 after 同名 PNG、影片同重播，A32c 見兩版 matched.metrics.json 及 release 收據。
+
+## R24 · A33　直向近景
+
+infield-20261226 驗收包嘅 before-mobile 及 mobile 對照 webkit-0-pack-4、webkit-5-pack-4 同淨畫面。before 及 after 記錄低角度及全場時距，release 獨立保存建置、檢查及公開版收據。

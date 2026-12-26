@@ -102,7 +102,7 @@ test("both exercise paths stay clear of trees and light poles through the bend",
       if (uv.getY(0) > .5) continue; // spectator stands
       for (let i = 0; i < position.count; i++) {
         p.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
-        assert.ok(offset() > 22.7 || offset() < -17, "foliage stays behind the fence and off the running strip");
+        assert.ok(offset() > 22.7 || offset() < -28, "foliage stays behind the fence and off the running strip");
         if (i < position.count / 2) {
           const base = i + position.count / 2;
           assert.equal(position.getX(i), position.getX(base), "no folded foot visible from behind");
@@ -114,7 +114,7 @@ test("both exercise paths stay clear of trees and light poles through the bend",
     for (let i = 0; i < lights.count; i++) {
       lights.getMatrixAt(i, matrix);
       p.setFromMatrixPosition(matrix);
-      assert.ok(offset() < -16 || offset() > 21.25 && offset() < 22.7, "outside pole on the verge");
+      assert.ok(Math.abs(Math.abs(offset()) - 22) < .001, "both lamp banks stay on the verges");
     }
     const path = exercisePath(oval, -300, 1500);
     const { position, uv } = path.geometry.attributes;
