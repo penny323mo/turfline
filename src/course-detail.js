@@ -2,16 +2,17 @@ import * as THREE from "three";
 import { coursePoint, LENGTH, studioOval } from "./course.js";
 
 // Bend the tree line along the same station coordinates as the rails.
-// Ripple its lower edge towards the ground to avoid a straight cut at the verge.
-export function treeLine(d, offset, height, mirror, oval) {
-  const plane = new THREE.PlaneGeometry(1, 1, 48, 6);
+// Keep race foliage upright. A folded base shows through from behind as
+// dark floating triangles when a high camera looks over the near-side trees.
+export function treeLine(d, offset, height, mirror, oval, span = 52) {
+  const plane = new THREE.PlaneGeometry(1, 1, Math.ceil(span * 48 / 52), oval === studioOval ? 6 : 1);
   const { position, uv } = plane.attributes;
   const side = Math.sign(offset);
   for (let i = 0; i < position.count; i++) {
     const u = uv.getX(i), v = uv.getY(i);
-    const station = d - side * (u - .5) * 52;
+    const station = d - side * (u - .5) * span;
     const ripple = Math.sin(station * .79) + .55 * Math.sin(station * 2.4);
-    const skirt = Math.max(0, 1 - 4 * v);
+    const skirt = oval === studioOval ? Math.max(0, 1 - 4 * v) : 0;
     const depth = Math.abs(offset) + .22 * ripple - skirt * (1.3 + .6 * ripple);
     const pt = coursePoint(station, side * depth, oval);
     position.setXYZ(i, -pt.x, v * (height + ripple * .36) - .45, pt.z);
@@ -86,16 +87,6 @@ export async function addCourseDetail(group, oval, ring, shutter, conditions) {
     return;
   }
   const lower = sheet(311, 480), upper = sheet(144, 317);
-  // Break the tangent silhouette with staggered, inward-facing groups.
-  // Each end falls back towards the ground instead of exposing a cut edge.
-  const grove = new THREE.PlaneGeometry(1, 1, 18, 2);
-  const { position, uv } = grove.attributes;
-  for (let i = 0; i < position.count; i++) {
-    const u = uv.getX(i), v = uv.getY(i);
-    position.setXYZ(i, u - .5, v * Math.min(1, .76 + 2*u, .76 + 2*(1-u)) - .54,
-      Math.sin(u*11)*.35);
-    uv.setY(i, (40 + 409 * v) / 1024);
-  }
   function section(d, offset, geo, width, base, height) {
     const pt = coursePoint(d, offset, oval);
     // Only the faces looking onto the course are visible. A long lens can
@@ -111,8 +102,11 @@ export async function addCourseDetail(group, oval, ring, shutter, conditions) {
       const height = (home ? 16 : 10.3) + 1.7 * Math.sin(i * 9.1 + side);
       group.add(new THREE.Mesh(treeLine(d, side * depth, height, i % 2, oval), material));
       if (!home) {
-        const pt = coursePoint(d + Math.sin(i*7)*6, side * (side > 0 ? 23 : 19.7), oval);
-        panel(group, grove, -pt.x, pt.z, side*2.29 - pt.heading, 21, -.1, 9 + 2.9*Math.sin(i*2.2+side));
+        // Keep both ends behind the fence even where the course turns.
+        const centre = d + Math.sin(i * 7) * 6;
+        const grove = treeLine(centre, side > 0 ? 25 : -19.7,
+          9 + 2.9 * Math.sin(i * 2.2 + side), !(i % 2), oval, 21);
+        group.add(new THREE.Mesh(grove, material));
       }
     }
   }
@@ -127,6 +121,66 @@ export async function addCourseDetail(group, oval, ring, shutter, conditions) {
       panel(ring, foliage, radius * Math.sin(a), radius * Math.cos(a), a + Math.PI, i%2 ? -29 : 29, -0.3, 7.8 + Math.cos(3*a));
     }
   }
+}
+
+// A groomed strip of sand. Leave the fine raking to mipmaps and keep the
+// broader wheel marks legible from the high camera. Both venues share one tile.
+let sand;
+function sandTexture() {
+  if (sand) return sand;
+  const w = 256, h = 512, rgb = new Uint8Array(w * h * 4);
+  let seed = 2163;
+  const noise = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) - .5;
+  for (let x = 0; x < w; x++) {
+    const across = (x + .5) / w;
+    const edge = Math.min(across, 1 - across);
+    const bed = 1 - .25 * Math.exp(-edge * 30) + .036 * Math.sin(173 * across) + .07 * noise();
+    for (let y = 0; y < h; y++) {
+      const t = 2 * Math.PI * y / h;
+      const u = across + .004 * Math.sin(t) + .002 * Math.sin(4 * t + across * 8);
+      const rut = Math.min(Math.abs(u - .18), Math.abs(u - .38), Math.abs(u - .69), Math.abs(u - .89));
+      const pressure = (.12 + .04 * Math.cos(t * 3 + 15 * u)) * Math.exp(-3300 * rut * rut);
+      const rake = .04 * Math.sin(380 * u + .7 * Math.sin(t * 2));
+      const tone = bed - pressure + rake + .23 * noise() + .023 * Math.sin(27 * u + 2 * t);
+      const k = 4 * (y * w + x);
+      rgb[k] = Math.min(255, 192 * tone);
+      rgb[k + 1] = 166 * tone;
+      rgb[k + 2] = 133 * tone;
+      rgb[k + 3] = 255;
+    }
+  }
+  sand = new THREE.DataTexture(rgb, w, h);
+  sand.colorSpace = THREE.SRGBColorSpace;
+  sand.wrapT = THREE.RepeatWrapping;
+  sand.generateMipmaps = true;
+  sand.minFilter = THREE.LinearMipmapLinearFilter;
+  sand.magFilter = THREE.LinearFilter;
+  sand.anisotropy = 4;
+  sand.needsUpdate = true;
+  return sand;
+}
+
+export function exercisePath(oval, from, to) {
+  const points = [], uv = [], triangles = [];
+  const count = Math.ceil((to - from) / 3);
+  for (let i = 0; i <= count; i++) {
+    const d = from + (to - from) * i / count;
+    for (const side of [0, 1]) {
+      const p = coursePoint(d, side ? 21.25 : 12.35, oval);
+      points.push(-p.x, .001, p.z);
+      uv.push(side, d / 24);
+    }
+    const j = i * 2;
+    if (i < count) triangles.push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(triangles);
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map: sandTexture() }));
+  mesh.receiveShadow = true;
+  return mesh;
 }
 
 // Integrate a short shutter along the direction of travel in turf texture space.
@@ -213,7 +267,7 @@ export function floodlights(oval, conditions) {
   const positions = [], angles = [];
   for (let d = -244; d <= LENGTH + 140; d += 20) {
     const side = positions.length % 2 ? 1 : -1;
-    const p = coursePoint(d, side * 16.8, oval);
+    const p = coursePoint(d, side > 0 ? 22 : -16.8, oval);
     positions.push(p);
     angles.push(side * Math.PI / 2 - p.heading);
   }

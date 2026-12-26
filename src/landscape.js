@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { runningRailShadow } from './rail-shadow.js';
 import { courseVisibility } from './course-visibility.js';
-import { addCourseDetail, floodlights, railFinish, turfShader } from './course-detail.js';
+import { addCourseDetail, exercisePath, floodlights, railFinish, turfShader } from './course-detail.js';
 import { addSpectators } from "./spectators.js";
 import { laneX } from './data.js';
 import { bayOval, coursePoint, LENGTH, raceOval, RAIL_OFFSET, studioOval } from './course.js';
@@ -125,7 +125,7 @@ function courseChunk(index, onRaceCourse, oval) {
   // Parallel exercise track, grassy verge and pale path sit outside the white rail.
   const section = onRaceCourse ? 6 : CHUNK;
   for (let z = (section - CHUNK) / 2; z < CHUNK / 2; z += section) {
-    b.box(-16.8, -0.03, z, 8.9, 0.075, section, '#c8b996');
+    if (!onRaceCourse) b.box(-16.8, -0.03, z, 8.9, 0.075, section, '#c8b996');
     b.box(-22.0, 0.004, z, 0.9, 0.045, section, '#aeaa85');
     b.box(-22.7, 0.94, z, 0.09, 0.085, section, '#e8e6cc');
   }
@@ -144,7 +144,7 @@ function courseChunk(index, onRaceCourse, oval) {
     if (i % 3 === 0) cypress(b, x, z, h, rand() * TAU, rand);
     else oakLocations.push({ x, z, h, rotation: rand() * TAU, width: 0.85 + rand() * 0.65, shade: rand() });
   }
-  for (let i = 0; i < 52; i++) {
+  if (!onRaceCourse) for (let i = 0; i < 52; i++) {
     const z = (rand() - 0.5) * CHUNK, x = -23.5 - rand() * 1.5;
     b.shape(BUSH, x, 0.25, z, 0.55 + rand() * 0.8, 0.38 + rand() * 0.35, 0.7 + rand(), '#8c9a66', 0, rand() * 4);
   }
@@ -739,6 +739,7 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   const lastChunk = onRaceCourse ? Math.round(oval.far / CHUNK) : 4;
   const chunks = Array.from({ length: lastChunk - firstChunk + 1 },
     (_, i) => courseChunk(firstChunk + i, onRaceCourse, oval));
+  if (onRaceCourse) group.add(exercisePath(oval, (firstChunk - .5) * CHUNK, (lastChunk + .5) * CHUNK));
   const treeGroups = [...chunks];
   if (paradeGroup) treeGroups.push(paddockTrees(paradeGroup));
   const grass = grassTufts(software), secondGrass = grass.clone();

@@ -221,3 +221,7 @@ Owner 驗收包 grid-20261224-b1b5133。baseline/source-b1b5133.tar.gz 保存原
 - A31a　tests/track.test.js 用實際 scenery-rail.glb 比對三個場地嘅上下樑、支柱投向、閉合位同日光復原。
 - A31b　本機驗收包 rail-shadow-20261226 入面 before 同 after 使用種子 142、04 號、980 × 550、DPR 1.5。直路見 valley-pack-12-day，彎位見 bay-pack-42-dusk。兩組原始影片為 valley.webm 及 bay.webm，串流只錄製遊戲畫布。
 - A31c　兩版 matched.metrics.json 為相同正常時鐘自動導播全場，含提交間隔同串流回調。發布及額外測試收據另存於本機驗收包，實體 iPhone 驗收獨立記錄。
+
+## R23 · A32　外圈沙道
+
+本機驗收包 verge-20261226 沿用 R22 同場景。A32a 見 clearance.log 同 tests/weather.test.js，A32b 見 before 及 after 同名 PNG、影片同重播，A32c 見兩版 matched.metrics.json 及 release 收據。

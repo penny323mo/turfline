@@ -87,3 +87,44 @@ test("each tree line follows its bend clear of the rail and mirrors only the fol
     }
   }
 });
+
+test("both exercise paths stay clear of trees and light poles through the bend", async t => {
+  const { addCourseDetail, floodlights, exercisePath } = await import("../src/course-detail.js");
+  t.mock.method(THREE.TextureLoader.prototype, "loadAsync", async () => new THREE.Texture());
+  const conditions = { value: new THREE.Vector3() }, p = new THREE.Vector3(), matrix = new THREE.Matrix4();
+  for (const oval of [raceOval, bayOval]) {
+    const offset = () => Math.hypot(p.x - oval.radius, Math.min(0, p.z - oval.near)) - oval.radius;
+    const group = new THREE.Group();
+    await addCourseDetail(group, oval, null, { value: 0 }, conditions);
+    group.updateMatrixWorld();
+    for (const mesh of group.children) {
+      const { position, uv } = mesh.geometry.attributes;
+      if (uv.getY(0) > .5) continue; // spectator stands
+      for (let i = 0; i < position.count; i++) {
+        p.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+        assert.ok(offset() > 22.7 || offset() < -17, "foliage stays behind the fence and off the running strip");
+        if (i < position.count / 2) {
+          const base = i + position.count / 2;
+          assert.equal(position.getX(i), position.getX(base), "no folded foot visible from behind");
+          assert.equal(position.getZ(i), position.getZ(base));
+        }
+      }
+    }
+    const lights = floodlights(oval, conditions).children[0];
+    for (let i = 0; i < lights.count; i++) {
+      lights.getMatrixAt(i, matrix);
+      p.setFromMatrixPosition(matrix);
+      assert.ok(offset() < -16 || offset() > 21.25 && offset() < 22.7, "outside pole on the verge");
+    }
+    const path = exercisePath(oval, -300, 1500);
+    const { position, uv } = path.geometry.attributes;
+    assert.equal(path.geometry.index.count, (position.count / 2 - 1) * 6);
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i);
+      assert.ok(Math.abs(offset() - (i % 2 ? 21.25 : 12.35)) < .001);
+      assert.ok(p.y > -.022 && p.y < .011, "ground below the fixed rail shadow");
+      assert.equal(uv.getX(i), i % 2);
+      if (i >= 2) assert.ok(uv.getY(i) > uv.getY(i - 2));
+    }
+  }
+});
