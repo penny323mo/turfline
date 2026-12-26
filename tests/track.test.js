@@ -9,9 +9,10 @@ import { strideCount, strideLength } from "../src/stride.js";
 import { prepareHorseDetail } from "../src/horse-detail.js";
 import { hoofContacts } from "../src/race-audio.js";
 import { newGame, start, distance, RUN_OUT_SECONDS, stopDistance } from "../src/race.js";
-import { bendEntry, bendExit, bendLean, coursePoint, RAIL_OFFSET, laneTravel, bayOval, raceOval } from "../src/course.js";
+import { studioOval, bendEntry, bendExit, bendLean, coursePoint, RAIL_OFFSET, laneTravel, bayOval, raceOval } from "../src/course.js";
 import { linePose, racingDistance } from "../src/racing-line.js";
-import { attachRunningRails, attachStartingStalls } from "../src/landscape.js";
+import { runningRailShadow } from "../src/rail-shadow.js";
+import { runningRailEdges, attachRunningRails, attachStartingStalls } from "../src/landscape.js";
 import { ayanViewBox, mountedViewBounds, placeRunnerFrame } from "../src/stage.js";
 import { loadAyanHorse, makeAyanHorse } from "../src/horse-ayan.js";
 import { turfKick } from "../src/turf-kick.js";
@@ -54,6 +55,70 @@ test("the actual white beams meet end to end on both sides of both tracks, inclu
     const shader = { uniforms: {}, vertexShader: "#include <project_vertex>", fragmentShader: "#include <color_fragment>" };
     material.onBeforeCompile(shader);
     assert.doesNotMatch(shader.fragmentShader, /\bdiscard\b/);
+  }
+});
+
+test("the full rail shadow follows the GLB through bends and light changes, independent of the camera", async () => {
+  const bytes = await asset("scenery-rail.glb");
+  const { scene } = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
+  for (const oval of [raceOval, bayOval, studioOval]) {
+    const group = new Group(), edges = runningRailEdges(oval);
+    attachRunningRails(group, scene, oval);
+    group.scale.x = -1;
+    group.updateMatrixWorld();
+    const spans = [];
+    for (const rail of group.children) {
+      assert.ok(!rail.castShadow && rail.receiveShadow, "no second shadow in the moving sun map");
+      for (let i = 0; i < rail.count; i++) {
+        const matrix = new Matrix4();
+        rail.getMatrixAt(i, matrix);
+        spans.push(matrix.premultiply(rail.matrixWorld));
+      }
+    }
+    // Measure both beam centres at the end without a post.
+    const vertices = group.children[0].geometry.attributes.position;
+    const heights = new Set();
+    for (let i = 0; i < vertices.count; i++)
+      if (vertices.getX(i) > 3.99) heights.add(vertices.getY(i));
+    const [low, high, bottom, top] = [...heights].sort((a, b) => a - b);
+    assert.equal(heights.size, 4);
+    const { mesh, project } = runningRailShadow(edges);
+    const { position, uv } = mesh.geometry.attributes;
+    assert.equal(position.count, spans.length * 16);
+    assert.equal(mesh.material.depthWrite, false);
+    const day = new Vector3(-20, 20, 29);
+    project(day, .33);
+    const copy = position.array.slice(), version = position.version;
+    project(day.clone(), .17);
+    assert.equal(position.version, version, "cloud cover only changes opacity");
+    assert.equal(mesh.material.uniforms.strength.value, .17);
+    const vertex = i => new Vector3().fromBufferAttribute(position, i).applyMatrix4(group.matrixWorld);
+    const centre = i => vertex(i).lerp(vertex(i + 1), .5);
+    const points = [[0, -4, (bottom + top) / 2], [2, 4, (bottom + top) / 2],
+      [4, -4, (low + high) / 2], [8, -4, 0], [10, -4, 1.09], [12, 0, 0], [14, 0, 1.09]];
+    for (const sun of [new Vector3(-5.8, 6.25, 35), new Vector3(-19, 27, 11), day]) {
+      project(sun, .25);
+      let index = 0;
+      for (const ring of edges) {
+        const first = index;
+        for (let i = 0; i < ring.length; i++, index++) {
+          const base = 16 * index, next = 16 * (first + (i + 1) % ring.length);
+          // Both edges of each beam must meet at the joint, including the last span.
+          for (const j of [0, 1, 4, 5]) {
+            assert.deepEqual(vertex(base + j + 2), vertex(next + j));
+            assert.equal(uv.getY(base + j + 2), uv.getY(next + j));
+          }
+          for (const [offset, x, h] of points) {
+            const p = new Vector3(x, h, 0).applyMatrix4(spans[index]);
+            p.addScaledVector(sun, -(p.y + .01) / sun.y);
+            const q = centre(base + offset);
+            assert.ok(Math.hypot(q.x - p.x, q.z - p.z) < .018, "within 18 mm of the model projection");
+          }
+        }
+      }
+      assert.equal(index, spans.length);
+    }
+    assert.deepEqual(position.array, copy, "returning to daylight restores identical geometry");
   }
 });
 

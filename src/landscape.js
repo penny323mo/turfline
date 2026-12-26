@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { runningRailShadow } from './rail-shadow.js';
 import { courseVisibility } from './course-visibility.js';
 import { addCourseDetail, floodlights, railFinish, turfShader } from './course-detail.js';
 import { addSpectators } from "./spectators.js";
@@ -552,7 +553,7 @@ export function attachStartingStalls(group, scene) {
 }
 
 let venueGeometry;
-async function addVenue(group, gateFrame, oval) {
+async function addVenue(group, gateFrame, oval, edges) {
   venueGeometry ??= Promise.all(FILES.map(loadVenueGeometry));
   const [pieces, rail] = await Promise.all([venueGeometry, loadVenueFile('rail')]);
   const models = Object.fromEntries(FILES.map((name, i) => [name, pieces[i]]));
@@ -636,10 +637,14 @@ async function addVenue(group, gateFrame, oval) {
       place('grandstand-canopy', -29, centre + section, -Math.PI / 2, 0.985, 0.73, 0.98, frame);
     }
   }
-  attachRunningRails(group, rail.scene, oval);
+  attachRunningRails(group, rail.scene, oval, edges);
 }
 
-export function attachRunningRails(group, scene, oval) {
+export function runningRailEdges(oval) {
+  return [-RAIL_OFFSET, RAIL_OFFSET].map(offset => courseEdges(offset, oval));
+}
+
+export function attachRunningRails(group, scene, oval, edges = runningRailEdges(oval)) {
   const run = batch();
   venueTriangles(scene, (_, a, b, c, tone) => {
     // The next section supplies the shared post and end caps at this joint.
@@ -647,13 +652,14 @@ export function attachRunningRails(group, scene, oval) {
     run.tri(a, b, c, tone);
   });
   const geometry = run.mesh().geometry, railPaint = railFinish();
-  for (const offset of [-RAIL_OFFSET, RAIL_OFFSET]) {
-    const edge = courseEdges(offset, oval), tr = new THREE.Object3D();
+  const tr = new THREE.Object3D();
+  for (const edge of edges) {
     // Subdivide the long rail into independently culled lengths.
     for (let first = 0; first < edge.length; first += 16) {
       const take = Math.min(16, edge.length - first);
       const rail = new THREE.InstancedMesh(geometry, railPaint, take);
-      rail.castShadow = true;
+      // Static shadows cover the whole circuit, outside the moving sun map.
+      rail.castShadow = false;
       rail.receiveShadow = true;
       rail.name = 'running-rail';
       for (let k = 0; k < take; k++) {
@@ -746,6 +752,8 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   }
   align(gateFrame, 0);
   const track = ovalTurf(oval);
+  const edges = runningRailEdges(oval), railShadow = runningRailShadow(edges);
+  group.add(railShadow.mesh);
   const cheer = onRaceCourse ? addSpectators(group, oval) : null;
   const travel = { value: new THREE.Vector2() }, shutter = { value: 0 };
   // x = dusk, y = floodlights, z = wet. Share one uniform across both
@@ -785,19 +793,19 @@ export function createLandscape(onRaceCourse = false, software = false, paradeGr
   }
   update();
   let lastWet, lastLight;
-  function setConditions(wet, light) {
+  function setConditions(wet, light, sunOffset) {
     if (lastWet === wet && lastLight === light) return;
     lastWet = wet;
     lastLight = light;
+    railShadow.project(sunOffset, wet ? .17 : light === "night" ? .19 : light === "dusk" ? .23 : .33);
     conditions.value.set(Number(light === "dusk"), Number(light === "night"), Number(wet));
     if (lights) lights.visible = light !== "day";
     floor.material.color.set(wet ? (oval === bayOval ? '#7da4b3' : '#88aaae') : oval === bayOval ? '#90b8c9' : '#9fbcaf');
     track.material.color.set(wet ? '#bfd0d1' : '#f2f6ff');
   }
-  setConditions(false, "day");
   return { group, update, setConditions, setLens, cheer,
-    prepareVisibility: () => courseVisibility(group,[grass,secondGrass],new Set([floor,track,...mountains.children])),
-    ready: Promise.all([grassReady, addOaks(treeGroups), addVenue(group, gateFrame, oval),
+    prepareVisibility: () => courseVisibility(group,[grass,secondGrass],new Set([floor,track,railShadow.mesh,...mountains.children])),
+    ready: Promise.all([grassReady, addOaks(treeGroups), addVenue(group, gateFrame, oval, edges),
     addCourseDetail(gateTrees ?? group, oval, paradeGroup, shutter, conditions),
     loadVenueFile('starting-stalls').then(({ scene }) => { setGates = attachStartingStalls(gateFrame, scene); })]) };
 }

@@ -215,3 +215,9 @@ Owner 驗收包 grid-20261224-b1b5133。baseline/source-b1b5133.tar.gz 保存原
 - A30c　tests/grid-record.test.js、tests/grid-tour.test.js、review/INDEPENDENT.md。
 - A30d　verified/screens、verified/cup-large、baseline/clock，同版重建及發布核驗結果由本機驗收包 FINAL_REPORT.md 記錄。
 - A30e　一般快戰 npm run smoke:grid-sprint，主遊戲 npm run smoke，雙 3D 使用 TURFLINE_DUAL_3D=1。
+
+## R22 · A31　固定跑欄投影
+
+- A31a　tests/track.test.js 用實際 scenery-rail.glb 比對三個場地嘅上下樑、支柱投向、閉合位同日光復原。
+- A31b　本機驗收包 rail-shadow-20261226 入面 before 同 after 使用種子 142、04 號、980 × 550、DPR 1.5。直路見 valley-pack-12-day，彎位見 bay-pack-42-dusk。兩組原始影片為 valley.webm 及 bay.webm，串流只錄製遊戲畫布。
+- A31c　兩版 matched.metrics.json 為相同正常時鐘自動導播全場，含提交間隔同串流回調。發布及額外測試收據另存於本機驗收包，實體 iPhone 驗收獨立記錄。

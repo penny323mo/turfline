@@ -544,7 +544,7 @@ export async function startStage(canvas, state, refresh) {
     const sunOffset = lighting(light, wet, oval);
     if (wet && !judging) fogDensity *= 1.48;
     scene.fog.density = fogDensity;
-    scenery.land.setConditions(wet, light);
+    scenery.land.setConditions(wet, light, sunOffset);
     scenery.land.cheer?.(race);
     scenery.land.update(parade ? ringCentre.z : venue ? venue.target[2] : z,
       race?.t ?? 0, !groupShot, parade ? ringCentre : null, start,
