@@ -1,0 +1,53 @@
+/* The road to the cup sits in the broadcast lower third. Clear it for racing. */
+#circuit,#ladder {
+  position:absolute; z-index:2; bottom:10px; right:var(--g); display:flex; align-items:center;
+  gap:9px; padding:7px 12px; min-height:var(--key); line-height:1.25; border-radius:10px;
+  box-shadow:0 4px 14px #03101842;
+}
+#circuit {
+  text-decoration:none; background:linear-gradient(110deg,#ffe4a4,#f5bc5d); color:#32260e;
+  border:1px solid #ffeabe; gap:6px;
+}
+#circuit strong,#ladder strong { display:block; font-size:16px; font-weight:850; }
+#circuit small,#ladder small { display:block; font-size:11px; font-weight:650; }
+#circuit i,#ladder i { display:grid; place-items:center; }
+#circuit svg,#ladder svg { width:26px; height:26px; }
+#circuit::after { content:""; width:7px; height:7px; border:solid currentColor; border-width:2px 2px 0 0; transform:rotate(45deg); }
+#circuit:not([hidden]) ~ #ticker { bottom:18px; }
+#ladder {
+  left:calc(var(--g) + env(safe-area-inset-left)); max-width:500px; padding:10px;
+  color:#ffe5ab; border:1px solid #ead09980; background:linear-gradient(105deg,#473b24fa,#091a1df5 55%);
+}
+#ladder i { color:#ffce70; }
+#ladder span { flex:1; }
+#ladder strong { margin-top:3px; }
+#ladder ol { display:flex; margin:0; padding:0; list-style:none; gap:4px; }
+#ladder li {
+  padding:8px 7px; font-size:13px; border-radius:5px; font-weight:750;
+  border:1px solid #8eb5b45c; color:#afc5c8; background:#163038;
+}
+#ladder [data-rank="won"] { color:var(--mint); border-color:#67f9cb69; background:#104038; }
+#ladder [data-rank="current"] { color:#2e230f; border-color:#ffeba3; background:#ffd67c; }
+body[data-round] #mode { color:#ffdf9c; }
+body[data-round] #again { background:#ffd781; }
+body[data-round="2"] #desk { background:radial-gradient(ellipse at 12% 10%,#242e4d,transparent 75%),#0a1620; }
+#horses button[data-switch] { border-color:#ffca72; background:#44331f; color:#ffdb94; }
+#horses button[data-switch] small { color:#f0e5ce; }
+#board [data-hint="win"]:enabled::before { content:""; position:absolute; top:10%; right:10%; width:6px; height:6px; border-radius:50%; background:var(--mint); }
+@media (min-aspect-ratio:6/5) and (min-width:520px) {
+  #circuit,#ladder { bottom:calc(10px + env(safe-area-inset-bottom)); }
+  #circuit:not([hidden]) ~ #ticker { bottom:calc(18px + env(safe-area-inset-bottom)); }
+}
+@media (max-width:366px),(max-width:780px) and (orientation:landscape) {
+  #ladder,#circuit { padding:5px 8px; gap:5px; }
+  #ladder li { padding:6px 4px; font-size:11px; }
+  #ladder svg,#circuit svg { width:21px; height:21px; }
+  #ladder strong,#circuit strong { font-size:13px; }
+  #ladder small,#circuit small { font-size:10px; }
+  #circuit:not([hidden]) ~ #ticker > * { padding-inline:5px; }
+}
+@media (max-width:650px) and (orientation:landscape) {
+  #ladder i,#circuit i { display:none; }
+  #ladder li { padding:5px 3px; }
+  #circuit:not([hidden]) ~ #ticker { font-size:11px; }
+}

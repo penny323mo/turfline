@@ -203,3 +203,15 @@ Owner 驗收包 grid-20261224-b1b5133。baseline/source-b1b5133.tar.gz 保存原
 - A29d　baseline/classic 及 verified/classic 的 finish.jpg 為相同賽程、125 米、雙駒跟拍。case.json 核對長局交易。verified/long 及 verified/long-wk 為升級後長局完整回歸。
 - A29e　baseline/perf 及 verified/perf 之 control1 至 control3 比較全場時鐘。實測與限制見驗收包 FINAL_REPORT.md。release 收錄部署與檔案核對結果。
 - A29f　review/second 對 review/paired 同場追拍，02-pick.jpg 可比對雙駒。公開版錄屏及同版測試放 release。
+
+## R21 · A30
+
+驗收包 rivals-20261226-12b0c10。baseline/source-12b0c10.tar.gz、baseline/play、baseline/clock 保存原版，可重建及核對。
+
+### R21 · A30 本機驗收對照
+
+- A30a　baseline/fork、verified/single、verified/fork。相同賽程編號 17，第 6 格中 02，雙押 3 與單押作對照。
+- A30b　verified/round、verified/round-wk、verified/tactics.json。三關、重開、重試、奪盃、策略比較。測試指令 npm run smoke:grid-tour。
+- A30c　tests/grid-record.test.js、tests/grid-tour.test.js、review/INDEPENDENT.md。
+- A30d　verified/screens、verified/cup-large、baseline/clock，同版重建及發布核驗結果由本機驗收包 FINAL_REPORT.md 記錄。
+- A30e　一般快戰 npm run smoke:grid-sprint，主遊戲 npm run smoke，雙 3D 使用 TURFLINE_DUAL_3D=1。

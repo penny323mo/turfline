@@ -1,4 +1,5 @@
 @import "./pair-labels.css";
+@import "./grid-tour.css";
 
 body {
   --lime:#dcff70; --mint:#69f0cd; --hot:#ff907f; --ink:#081719; --pale:#b9d3d3;

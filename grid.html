@@ -21,12 +21,20 @@
         </div>
         <header>
           <a id="home" href="./" aria-label="返回大堂">←</a>
-          <strong>九格快戰</strong>
+          <strong id="mode">九格快戰</strong>
           <button id="sound"></button>
           <button id="angle" aria-label="切換雙駒鏡"></button>
           <button id="help" aria-label="玩法說明"></button>
           <button id="pause" aria-label="暫停" hidden></button>
         </header>
+        <a id="circuit" href="./grid.html?cup" hidden>
+          <i aria-hidden="true"></i><span><strong>三冠盃</strong><small>連闖三關</small></span>
+        </a>
+        <div id="ladder" hidden>
+          <i aria-hidden="true"></i>
+          <span><small></small><strong></strong></span>
+          <ol aria-label="三冠盃進度"><li>飛鷹</li><li>鐵壁</li><li>夜王</li></ol>
+        </div>
         <div id="ticker">
           <b id="station">TURFLINE</b><strong id="distance"></strong>
           <span id="delta"></span>
@@ -36,7 +44,7 @@
       <section id="desk" aria-label="九格對戰">
         <div id="topline">
           <div id="legs" aria-label="三段勝負"><span>300 M</span><span>150 M</span><span>終點</span></div>
-          <small><em>○ 你</em><em>× 對手</em></small>
+          <small><em>○ 你</em><em id="opponent">× 對手</em></small>
         </div>
         <div id="court">
           <div id="board" role="group" aria-label="九格棋盤">
@@ -66,7 +74,8 @@
       <p><b>點空格開跑</b>　揀兩匹之中邊匹先到指定位置。估中你搶格，對手再落一子。</p>
       <p><b>失手有得救</b>　估錯或超時，對手搶走目標，你揀另一格補位。補位都可以連線贏。</p>
       <p><b>雙押一次</b>　第二段起揀馬後，餘 25 米前可再點一格，兩格同輸贏，無補位。再點取消。</p>
-      <p><b>先連三格即勝</b>　橫、直、斜都得。三段無人連線，估中兩次或以上就贏。快戰唔用代幣。</p>
+      <p id="cup-rules" hidden><b>三冠盃</b>　每場揀一次戰術。餘 25 米前點另一匹換馬，換咗就冇雙押。過關自動儲存，輸咗留關再戰。三關零敗奪盃計全勝。</p>
+      <p><b>先連三格即勝</b>　橫、直、斜都得。三段無人連線，估中兩次或以上就贏。<span id="final-rule" hidden>決賽例外，無人連線就係夜王贏。</span>快戰唔用代幣。</p>
       <button id="resume">明白</button>
     </dialog>
     <script type="module" src="./src/grid-sprint-ui.js"></script>

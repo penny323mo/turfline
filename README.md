@@ -20,6 +20,8 @@ Turfline 係一隻繁體廣東話 3D 觀眾賽馬街機。每場有六匹賽駒�
 
 ## 九格快戰
 
+[三冠盃](https://penny323mo.github.io/turfline/grid.html?cup)　先對付鍾意搶角嘅飛鷹，再攻破鐵壁嘅中路防守。決賽夜王守擂，就算三段全部揀中，無連線都會輸。每場有一個戰術機會，餘 25 米前可以點另一匹換馬，或者留到第二段起雙押。雙押鎖定前可撤回，換馬即時生效。輸咗可以留關再戰，三關零敗捧盃會記一次全勝。過關及獎盃喺本機獨立儲存，未完成嘅一場唔會續跑。
+
 [一場決勝](https://penny323mo.github.io/turfline/grid.html)。你執綠圈，對手執紅叉。點一個空格開跑，睇住兩匹馬嘅走勢，揀邊匹先到 300 米牌、150 米牌或者終點。估中你搶格，對手隨即落一子。估錯或逾時，對手搶格，你有一次補位機會。有人連成一線就即刻完局。三段都未連線，估中兩段或以上就贏。
 
 第二段起有一次雙押。揀馬後、距離目標仲有 25 米以上時，點多一格，兩格就會同輸贏，雙方都冇補位。趁未鎖定可轉格或者再點橙格取消。棋盤細圈叉係當前跑勢，過牌先正式落子。快戰唔用代幣，連勝紀錄同長局分開，中途離開唔會保留未完嘅快戰。
@@ -208,7 +210,7 @@ Production 預覽預設使用本機 4174 埠。在另一個 Terminal 執行 `npm
 
 裝好 Playwright WebKit 後，用 `npm run smoke:duo` 測試 iPhone Duo 嘅十組 Safari 視窗尺寸。測試喺同一分頁切換外屏、內屏、對半分屏同雙視窗，會核對焦點馬、投注、重播同存檔。呢個係 WebKit 尺寸模擬，未涵蓋硬件摺痕同真機效能。
 
-用 `npm run smoke:meeting` 測試六場馬評員對決，`npm run smoke:tickets` 測試雙分頁同注、重買、撤回、三種注單同重播。用 `npm run smoke:grid-sprint` 以真實時鐘驗證快戰雙押、補位、決勝及連勝儲存。用 `npm run smoke:grid` 測試九格長局、新舊存檔、分頁同步同護盾。用 `npm run smoke:shutter` 玩三鏡、翻相同核對賽後練習存檔。四者可設 `TURFLINE_ENGINE=webkit`。測試使用隔離瀏覽器同虛擬代幣。
+用 `npm run smoke:meeting` 測試六場馬評員對決，`npm run smoke:tickets` 測試雙分頁同注、重買、撤回、三種注單同重播。用 `npm run smoke:grid-tour` 驗證換馬、雙押、進度恢復、再戰、捧盃及返回單場。用 `npm run smoke:grid-sprint` 以真實時鐘驗證快戰雙押、補位、決勝及連勝儲存。用 `npm run smoke:grid` 測試九格長局、新舊存檔、分頁同步同護盾。用 `npm run smoke:shutter` 玩三鏡、翻相同核對賽後練習存檔。四者可設 `TURFLINE_ENGINE=webkit`。測試使用隔離瀏覽器同虛擬代幣。
 
 使用 `npm run measure:playback` 可用 Chrome 嘅 SwiftShader 重播同一段六駒彎位。工具量度場邊、騎姿及廣角由畫布實際送到影片嘅格率。可透過 `TURFLINE_URL` 指定測試版本。
 

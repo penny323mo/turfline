@@ -1,4 +1,5 @@
-import { sprint, threats, canDouble, playCell, chooseRunner, tickSprint } from "./grid-sprint.js";
+import { sprint, threats, canDouble, canSwap, swapRunner, forecast, playCell, chooseRunner, tickSprint } from "./grid-sprint.js";
+import { tourRecord, tourKey, rivals } from "./grid-tour.js";
 import { momentum, changeLimit } from "./pursuit.js";
 import { pairLabels } from "./pursuit-bibs.js";
 import { horses } from "./data.js";
@@ -11,7 +12,23 @@ const $ = id => document.getElementById(id);
 const text = (node,v) => { if (node.textContent !== v) node.textContent = v; };
 const tag = i => String(i+1).padStart(2,"0");
 const mark = l => l.left ? l.left + " 米牌" : "終點";
-const create = () => sprint(crypto.getRandomValues(new Uint32Array(1))[0]);
+const cup = new URLSearchParams(location.search).has("cup");
+const record = cup && tourRecord({
+  getItem:key => localStorage.getItem(key),
+  setItem:(key,data) => localStorage.setItem(key,data),
+});
+const create = () => sprint(crypto.getRandomValues(new Uint32Array(1))[0],cup ? record.current.stage : undefined);
+const rival = () => rivals[match.stage];
+let settlement;
+$("circuit").firstElementChild.innerHTML = icon("trophy");
+if (cup) {
+  document.title = "三冠盃 ｜ Turfline";
+  text($("mode"),"三冠盃");
+  $("home").href = "./grid.html";
+  $("home").setAttribute("aria-label","返回九格快戰");
+  $("cup-rules").hidden = $("final-rule").hidden = false;
+  $("ladder").firstElementChild.innerHTML = icon("trophy");
+}
 const buttons = [...$("horses").children], labels = [...$("bibs").children];
 const rules = $("rules"), audio = raceAudio(() => {});
 const statsKey = "turfline.grid-sprint.v1";
@@ -44,7 +61,7 @@ const board = Array.from({length:9},(_,i) => {
 
 const state = {
   cam:"chase", time:0, speed:1, visible:true, paused:true, reducedMotion:reduced,
-  prepareDuel:true, directDuel:true, pairChase:true, light:"dusk", selected:leg().back,
+  prepareDuel:true, directDuel:true, pairChase:true, light:rival()?.light ?? "dusk", selected:leg().back,
   get oval() { return courseOval(match.race); },
   get ticketPartner() { return visibleLeg().pair.find(i => i !== this.selected); },
   onPairFrame:pairLabels((w,h) => ({left:26,right:w-26,top:76,bottom:h-64})),
@@ -82,10 +99,24 @@ async function mix() {
 function silenceRace() {
   if (audio.active) audio.step(match.race,state.selected,match.t,0,0,false,frame);
 }
+function settleCup() {
+  const save = () => record.settle(match.result.winner === 1);
+  if (!navigator.locks) {
+    settlement = save();
+    return;
+  }
+  // Serialise the read and write between tabs, including simultaneous finishes.
+  settlement = "pending";
+  navigator.locks.request(tourKey,save).catch(save).then(outcome => {
+    settlement = outcome;
+    if (!failed) draw();
+  });
+}
 function crossed() {
   state.paused = true;
   silenceRace();
-  if (match.done) {
+  if (match.done && cup) settleCup();
+  else if (match.done) {
     streak = match.result.winner === 1 ? streak+1 : 0;
     best = Math.max(best,streak);
     try {
@@ -174,9 +205,44 @@ function resultText(l) {
 function status() {
   const l = leg();
   return match.phase !== "run" ? match.phase : l.pick == null ?
-    match.t < l.close ? "open" : "miss" : canDouble(match) ? "double" : "locked";
+    match.t < l.close ? "open" : "miss" : canDouble(match) ? "double" : canSwap(match) ? "swap" : "locked";
 }
 
+function drawTour() {
+  const {stage,done,result} = match;
+  const ladder = $("ladder"), victory = result?.winner === 1;
+  const champion = victory && stage === 2;
+  const {crowns,perfect} = record.current;
+  const won = stage + Number(victory);
+  document.body.dataset.round = stage;
+  text($("opponent"),"× " + rival().name);
+  ladder.hidden = !done && !!match.last || match.phase === "run";
+  $("ticker").hidden = !ladder.hidden;
+  if (ladder.hidden) return;
+  const next = stage === 2 ? "決賽" : "第 " + (stage+1) + " 關";
+  text(ladder.querySelector("small"),crowns + " 盃  ·  " + perfect + " 全勝");
+  text(ladder.querySelector("strong"),champion ? "三冠盃冠軍" : victory ? next + " 過關" :
+    next + " · " + (done ? "再戰" : "挑戰") + rival().name);
+  for (const [i,item] of [...ladder.querySelectorAll("li")].entries()) {
+    item.dataset.rank = i < won ? "won" : i === stage ? "current" : "";
+    text(item,(i < won ? "✓ " : "") + rivals[i].name);
+  }
+  if (!done) return;
+  $("again").disabled = settlement === "pending";
+  text($("again"),settlement === "stale" ? "繼續盃賽" : champion ? "再戰一盃" :
+    victory ? "挑戰" + rivals[stage+1].name : "再戰" + rival().name);
+}
+function cupResult(won,line,last) {
+  const final = match.stage === 2;
+  const reason = line.length ? "三格連線" : final ? "無人連線 · 守擂勝" : "估中次數決勝";
+  const follow = settlement === "pending" ? "儲存中…" : settlement === "stale" ? "另一頁已更新，沿用最新進度" :
+    !record.saved ? "進度未儲存，請留喺呢頁" : !won ? "留喺本關 · 再試新配搭" :
+    final ? "三關完成 · 冠軍已記錄" : "已儲存 · 下一關對 " + rivals[match.stage+1].name;
+  prompt(reason,won ? final ? "捧盃！" : "過關！" : rival().name + "勝出",
+    line.length ? line.map(i => i+1).join(" － ") : "估中 " + match.hits + " / 3 段",
+    !won && final ? "要連線先可奪盃" : "相差 " + (last.margin < .001 ? "<0.001" : last.margin.toFixed(3)) + " 秒");
+  notice(resultText(last),follow);
+}
 function draw() {
   const { phase, last, hits, result, index } = match;
   const active = phase === "run", l = leg(), live = visibleLeg();
@@ -187,6 +253,9 @@ function draw() {
   $("horses").hidden = !active;
   $("notice").hidden = active;
   $("again").hidden = !match.done;
+  $("circuit").hidden = cup || !(match.done || phase === "plan" && !last);
+  $("station").hidden = !$("circuit").hidden;
+  if (cup) drawTour();
   const hint = drawBoard();
   for (const [i,b] of [...$("legs").children].entries()) {
     const item = match.legs[i];
@@ -203,6 +272,7 @@ function draw() {
     text($("delta"),last ? (last.margin < .001 ? "<0.001" : last.margin.toFixed(3)) + " 秒" : state.oval.name);
     if (match.done) {
       const won = result.winner === 1, line = result.line;
+      if (cup) return cupResult(won,line,last);
       prompt(line.length ? "三格連線" : "估中次數決勝",won ? "你贏咗！" : "對手勝出",
         line.length ? line.map(i => i+1).join(" － ") : "你 " + hits + "　對手 " + (3-hits),
         streak + " 連勝 · 最佳 " + best);
@@ -213,29 +283,48 @@ function draw() {
       notice(resultText(last),"輪到你落一子");
     } else {
       prompt("第 " + (index+1) + " 段 · " + mark(l),"點空格開跑",hint || "估中搶走呢格，先連三格就贏。",
-        match.doubled ? "雙押已用" : index ? "可雙押一次" : "");
+        match.doubled ? "雙押已用" : match.legs.some(item => item.changedAt != null) ? "換馬已用" :
+          cup ? index ? "換馬或雙押一次" : "可換馬一次" : index ? "可雙押一次" : "");
       if (last) notice(resultText(last),last.tactic ? "對手" + last.tactic + " · 輪到你揀目標" :
         last.extra != null ? "雙押結算 · 下一段" : "補位完成 · 輪到你揀目標");
+      else if (cup) notice(rival().tactic(match.cells),!record.saved ? "未能儲存，離開會失去進度" :
+        "換馬或第二段起雙押，每場揀一招");
       else notice("你執綠圈，對手執紅叉",streak ? "挑戰 " + (streak+1) + " 連勝" : "三段無人連線，估中兩段就贏。");
     }
     return;
   }
   for (const [i,b] of buttons.entries()) {
     const horse = horses[l.pair[i]];
-    b.disabled = previous !== "open";
+    const alternative = canSwap(match) && l.pick !== l.pair[i];
+    b.disabled = previous !== "open" && !alternative;
+    b.toggleAttribute("data-switch",alternative);
     b.setAttribute("aria-pressed",String(l.pick === l.pair[i]));
     b.style.setProperty("--silk",horse.color);
     text(b.firstElementChild,tag(l.pair[i]));
-    text(b.querySelector("strong"),horse.name);
+    text(b.querySelector("strong"),alternative ? "改揀 " + tag(l.pair[i]) + " 號" : horse.name);
   }
   const aim = "爭第 " + (l.target+1) + " 格";
   if (previous === "open") prompt(aim,"邊匹先到？","點下面馬號，估邊匹先到" + mark(l) + "。");
-  else if (previous === "miss") prompt(aim,"未揀到馬","對手搶格後，你有一次補位。");
-  else if (previous === "double") prompt("已揀 " + tag(l.pick) + " 號",l.extra == null ? "雙押一格？" : "押 " + (l.target+1) + "、" + (l.extra+1),
-    l.extra == null ? "再點一格，兩格同輸贏。" : "點橙格取消，估錯失兩格。",
-    (hint ? hint + " · " : "") + changeLimit + " 米截止");
-  else prompt(aim,tag(l.pick) + " 號",l.extra == null ? "先到就搶格" : "雙押鎖定 · 兩格同輸贏");
+  else drawChoice(l,aim,hint);
   refresh();
+}
+
+function drawChoice(l,aim,hint) {
+  const {win,lose,reply} = forecast(match);
+  const deadline = changeLimit + " 米截止";
+  const danger = win === 2 && reply != null && threats(match.cells,2).includes(reply);
+  const cost = lose === 2 ? "估錯即輸" : l.extra != null ? "估錯失兩格" : "估錯可補位";
+  const odds = win === 1 ? "估中即贏" : win === 2 ? "估中仍輸" : "估中搶格";
+  if (previous === "miss") prompt(aim,"未揀到馬",lose === 2 ? "對手搶格即贏。" : "對手搶格後，你有一次補位。");
+  else if (previous === "swap") prompt(aim,"要換馬嗎？","點另一匹換馬，之後冇雙押。",deadline);
+  else if (previous === "double") {
+    if (l.extra != null) prompt(aim,"押 " + (l.target+1) + "、" + (l.extra+1),odds + " · " + cost,"點橙格取消 · " + deadline);
+    else if (danger) prompt(aim,"單押仍輸","估中都會畀對手補 " + (reply+1) + " 連線。",
+      (hint || "加押 " + (reply+1) + " 阻截") + " · " + deadline);
+    else prompt(aim,win === 2 ? "單押仍輸" : "雙押一格？",
+      (win === 1 ? odds : "再點一格雙押") + " · " + cost,
+      (hint || (canSwap(match) ? "或點另一匹換馬" : "兩格同輸贏")) + " · " + deadline);
+  } else prompt(aim,tag(l.pick) + " 號","",danger ? "對手可補 " + (reply+1) + " 連線" : odds + " · " + cost);
 }
 
 function refresh() {
@@ -270,7 +359,9 @@ function refresh() {
   }
 }
 buttons.forEach((b,i) => b.onclick = () => {
-  if (rules.open || !chooseRunner(match,leg().pair[i])) return;
+  if (rules.open) return;
+  const horse = leg().pair[i];
+  if (!(leg().pick == null ? chooseRunner(match,horse) : swapRunner(match,horse))) return;
   if (sound) audio.cue();
   draw();
 });
@@ -281,7 +372,7 @@ function pause() {
   silenceRace();
   document.body.dataset.phase = "paused";
   const live = match.phase === "run";
-  text($("rule-title"),live ? "已暫停" : "九格快戰");
+  text($("rule-title"),live ? "已暫停" : cup ? "三冠盃" : "九格快戰");
   text($("resume"),live ? "繼續比賽" : "明白");
   rules.showModal();
   rules.scrollTop = 0;
@@ -331,7 +422,7 @@ function fail() {
 $("scene").addEventListener("webglcontextlost",fail);
 $("again").onclick = async () => {
   if (failed) return location.reload();
-  if (loading || !match.done) return;
+  if (loading || !match.done || settlement === "pending") return;
   loading = true;
   $("again").disabled = true;
   try {
@@ -339,6 +430,8 @@ $("again").onclick = async () => {
     await view.setCourse(courseOval(fresh.race));
     if (failed) return;
     match = fresh;
+    state.light = rival()?.light ?? "dusk";
+    settlement = undefined;
     state.selected = leg().back;
     manual = null;
     view.cut();
