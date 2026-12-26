@@ -187,6 +187,30 @@ test("front knees keep both sides of the folded joint in the correct order", asy
   }
 });
 
+test("both carpi and inner thighs keep their skin through recovery on either lead", async () => {
+  const bytes = await asset("horse-ayan.glb");
+  await loadAyanHorse("data:model/gltf-binary;base64," + bytes.toString("base64"));
+  const horse = makeAyanHorse(horses[0]), body = horse.group.getObjectByName("Object_11");
+  // Neighbouring vertices across the four creases in the standing Ayan mesh.
+  const seams = [[9341,15398], [868,15255], [3588,14545], [1482,12946]];
+  const point = i => body.getVertexPosition(i, new Vector3()).applyMatrix4(body.matrixWorld);
+  const span = ([a,b]) => point(a).distanceTo(point(b));
+  horse.waitAt(-1);
+  horse.group.updateMatrixWorld(true);
+  const rest = seams.map(span);
+  for (const turn of [undefined, [40,90]]) {
+    for (let frame=0; frame<72; frame++) {
+      const distance = (55 + frame/72 - strideCount(1,0)) * strideLength(1);
+      horse.seekDistance(distance, true, 1200, 0, 0, turn);
+      horse.group.updateMatrixWorld(true);
+      seams.forEach((edge,i) => {
+        const ratio = span(edge) / rest[i];
+        assert.ok(ratio > .15 && ratio < (i < 2 ? 2.7 : 2.15), "skin edge " + edge + " at " + frame + " = " + ratio);
+      });
+    }
+  }
+});
+
 test("the knees have continuous skin weights and closely spaced rings over the outside bend", async () => {
   const bytes = await asset("horse-ayan.glb");
   await loadAyanHorse("data:model/gltf-binary;base64," + bytes.toString("base64"));
@@ -889,7 +913,7 @@ test("mounted download reproduces the in-game hooves, nose and jockey when sampl
       runner.group.getObjectByName("JockeyUpperBody").morphTargetInfluences.forEach((v,i) =>
         assert.ok(Math.abs(v-jacket.morphTargetInfluences[i]) < 0.002, "Baked sleeve motion differs"));
     }
-    const points = [11901,13645,12585,14273,3998,7064,1600,10801,3716,4751,4743,8591,8579].map(i => body.getVertexPosition(i,new Vector3()).applyMatrix4(body.matrixWorld));
+    const points = [11901,13645,12585,14273,3998,7064,1600,10801,3716,4751,4743,8591,8579,9341,868,3588,1482].map(i => body.getVertexPosition(i,new Vector3()).applyMatrix4(body.matrixWorld));
     const jacket = group.getObjectByName("JockeyUpperBody"), reins = group.getObjectByName("RacingReins");
     for (const side of ["Right","Left"]) {
       const wrist = jacket.skeleton.bones.findIndex(b => b.name === "Jockey"+side+"Hand");

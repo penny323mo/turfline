@@ -233,3 +233,7 @@ infield-20261226 驗收包嘅 before-mobile 及 mobile 對照 webkit-0-pack-4、
 ## R25 · A34　直路追趕
 
 驗收批次 `home-straight-20261226`。A34a、b 對應 `before/`、`after/` 同名實景、`shots.json`、翠谷及銀灣連續錄影。A34c 對應 `matched.json`、`phone.json`、各自 metrics 及 `release/`。公開版實景另記於 `live/`，以驗收報告註明實際完成範圍。
+
+## R26 · A35　四肢
+
+驗收批次 `stride-20261226`。A35a 對應 `before/`、`after/` 嘅 stride-1.json 及 joints.txt，A35b 對應 h1-00 至 h1-35 同位賽事畫面、慢放及錄影，A35c 對應 `release/` 同公開版驗收記錄。

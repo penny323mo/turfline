@@ -19,7 +19,7 @@ export function bindShoulderSkin(body, scale, ground) {
     // Begin the blend below the elbow so the chest and upper arm share the
     // bend when the foreleg folds. Ease the inside of the chest in first.
     const medial = 1 - MathUtils.smoothstep(lateral, 0.08, 0.21);
-    const transfer = MathUtils.smoothstep(height + 0.04 * medial, 0.41, 1.13) *
+    const transfer = MathUtils.smoothstep(height + 0.04 * medial, 0.54, 1.135) *
       (1 - MathUtils.smoothstep(lateral, 0.28, 0.65));
     if (!transfer) continue;
     const weights = new Map();

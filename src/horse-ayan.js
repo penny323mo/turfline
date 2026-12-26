@@ -138,7 +138,7 @@ export function makeAyanHorse(spec, { software = false } = {}) {
   const breath = { value: 0 }, damp = { value: 0 };
   const setWet = wet => { damp.value = wet ? 1 : 0; };
   const setCoat = finishCoat(body, spec.coat, spec.number, breath, damp);
-  const bendLegs = fitLegJoints(body,SCALE);
+  const bendLegs = fitLegJoints(body, SCALE, REST_GROUND);
   fitEyes(horse.getObjectByName('Object_19'));
   horse.traverse(object => {
     if (!object.isMesh) return;

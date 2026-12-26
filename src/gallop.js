@@ -90,6 +90,32 @@ function hoofPath(u, front) {
   return { z: at(1, 3), y: at(2, 4) };
 }
 
+// Segment pitches in degrees from downward, forward positive, then hoof
+// roll. Samples run from 20% to 100% of a stride. In flight the forearm
+// leads the cannon and the hock opens before the hind hoof reaches under.
+const foreFlight = [
+  [-37,   0, -30,  10,  4], [-34, -21, -51, -20, 40],
+  [-35,   7, -70, -42, 60], [-24,  38, -72, -57, 72],
+  [-10,  61, -57, -50, 67], [  3,  79, -39, -36, 53],
+  [ 14,  82,   0, -12, 29], [ 26,  64,  37,  15,  5],
+  [ 38,  39,  32,  16,  0],
+];
+const hindFlight = [
+  [-15, -37, -27,   15], [-14, -66, -44,   40],
+  [ -8, -80, -24,   42], [  1, -83,  11,   24],
+  [ 22, -75,  36,   -5], [ 42, -54,  51,  -10],
+  [ 53, -22,  55,  -10], [ 49,  33,  43,   -4],
+  [ 40,  34,  28,    0],
+];
+
+function flightPitch(keys, u, joint) {
+  const frame = u * 10 - 2, i = Math.floor(frame), t = frame - i;
+  const a = keys[Math.max(0, i - 1)][joint], b = keys[i][joint];
+  const c = keys[i + 1][joint], d = keys[Math.min(keys.length - 1, i + 2)][joint];
+  return MathUtils.degToRad(b + 0.5 * t * ((c - a) + t *
+    (2*a - 5*b + 4*c - d + t * (3*(b - c) + d - a))));
+}
+
 const positionOf = (bone) => bone.getWorldPosition(new Vector3());
 const rotationOf = (bone) => bone.getWorldQuaternion(new Quaternion());
 const angle = (dz, dy) => Math.atan2(dz, -dy);
@@ -193,8 +219,10 @@ function bakeStride(source, scale, ground, collection, stride, walking, lead) {
     const load = u < stance ? Math.sin((Math.PI * u) / stance) ** 2 : 0;
     const roll = walking ? 0.34 * fold : (0.76 * Math.exp(-((u - 0.31) ** 2) / 0.011) - 0.3 * fold) * (1 - 0.4 * collection);
     const soleZ = leg.soleZ + path.z + noseOffset;
-    const tipY = path.y + heightOffset - (leg.toeY * Math.cos(roll) - leg.toeZ * Math.sin(roll));
-    const tipZ = soleZ + lengthOffset - (leg.toeY * Math.sin(roll) + leg.toeZ * Math.cos(roll));
+    const blend = walking ? 0 : MathUtils.smoothstep(u, 0.225, front ? 0.38 : 0.30) *
+      (1 - MathUtils.smoothstep(u, 0.905, 0.995)) * (1 - MathUtils.smoothstep(collection, 0.05, 0.85));
+    const tipY = path.y + heightOffset * (1 - blend) - (leg.toeY * Math.cos(roll) - leg.toeZ * Math.sin(roll));
+    const tipZ = soleZ + lengthOffset * (1 - blend) - (leg.toeY * Math.sin(roll) + leg.toeZ * Math.cos(roll));
     // Work up from the hoof to the knee or hock, then solve the two upper
     // segments in the sagittal plane without stretching their lengths.
     let y = tipY,
@@ -223,14 +251,18 @@ function bakeStride(source, scale, ground, collection, stride, walking, lead) {
       aim - bend * acos((b * b + d * d - a * a) / (2 * b * d)),
       ...distal,
     ];
-    angles.forEach((target, i) => rotateWorld(joints[i], segments[i].restAngle - target));
-    rotateWorld(joints.at(-1), roll);
+    // Only the planted hoof needs to follow a ground target. In mid-air
+    // a sole target alone can fold the knee almost completely inside out.
+    const keys = front ? foreFlight : hindFlight;
+    const pitch = (target, i) => blend ? MathUtils.lerp(target, flightPitch(keys, u, i), blend) : target;
+    angles.forEach((target, i) => rotateWorld(joints[i], segments[i].restAngle - pitch(target, i)));
+    rotateWorld(joints.at(-1), pitch(roll, angles.length));
     // As the leg folds, the hoof swings clear of the passing leg. The offset
     // and its velocity reach zero on both ends of the airborne interval.
     const recovery = u < stance ? 0 : (u - stance) / (1 - stance);
     const clearance = (front ? 0.033 : 0.052) * fold * (1 - 0.56 * collection) *
       (1 + 0.22 * Math.cos(Math.PI * recovery));
-    return { x: (path.x ?? leg.soleX) + Math.sign(leg.soleX) * clearance * (walking ? 0.4 : 1), y: path.y, z: soleZ };
+    return { blend, x: (path.x ?? leg.soleX) + Math.sign(leg.soleX) * clearance * (walking ? 0.4 : 1), y: path.y, z: soleZ };
   }
 
   const times = [],
@@ -309,7 +341,7 @@ function bakeStride(source, scale, ground, collection, stride, walking, lead) {
       // The weighted skin can move relative to the toe joint during flexion.
       // Fit the sole itself while the IK is being baked.
       let y = 0, z = 0;
-      for (let pass = 0; pass < 2; pass++) {
+      for (let pass = 0; pass < 2 && target.blend < 1; pass++) {
         let low = Infinity;
         for (const v of limb.soles) {
           body.getVertexPosition(v, point).applyMatrix4(body.matrixWorld);
