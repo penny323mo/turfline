@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { raceLighting, raceRain } from "../src/atmosphere.js";
 import { lightForRace } from "../src/race-light.js";
-import { treeLine } from "../src/course-detail.js";
+import { treeLine, setStandView } from "../src/course-detail.js";
 import { bayOval, raceOval, RAIL_OFFSET } from "../src/course.js";
 
 test("automatic light repeats every meet and manual views never depend on surface", () => {
@@ -125,6 +125,53 @@ test("both exercise paths stay clear of trees and light poles through the bend",
       assert.ok(p.y > -.022 && p.y < .011, "ground below the fixed rail shadow");
       assert.equal(uv.getX(i), i % 2);
       if (i >= 2) assert.ok(uv.getY(i) > uv.getY(i - 2));
+    }
+  }
+});
+
+test("the home stand has a continuous roof, seating and closed ends on both ovals", async t => {
+  const { addCourseDetail } = await import("../src/course-detail.js");
+  t.mock.method(THREE.TextureLoader.prototype, "loadAsync", async () => new THREE.Texture());
+  for (const oval of [raceOval,bayOval]) {
+    const group = new THREE.Group();
+    await addCourseDetail(group,oval,null,{value:0},{value:new THREE.Vector3()});
+    group.updateMatrixWorld();
+    const bays = group.children.filter(mesh => mesh.name === "Grandstand bay");
+    const ends = group.children.filter(mesh => mesh.name === "Grandstand end");
+    assert.equal(ends.length,2);
+    const [start,end] = ends.map(mesh => mesh.position.z);
+    assert.ok(start <= oval.near && end > 1200);
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.x = 79; // long side-on duel shot from behind the boxes
+    setStandView(camera,"duel");
+    assert.ok([...bays,...ends].every(m => !camera.layers.test(m.layers)));
+    assert.ok(camera.layers.isEnabled(0), "track and runners remain visible");
+    camera.position.x = -12;
+    setStandView(camera,"duel");
+    assert.ok([...bays,...ends].every(m => camera.layers.test(m.layers)));
+    camera.position.x = 79;
+    setStandView(camera,"chase");
+    const ray = new THREE.Raycaster();
+    ray.layers.mask = camera.layers.mask;
+    const hit = (origin,direction,targets) => {
+      ray.set(new THREE.Vector3(...origin),new THREE.Vector3(...direction));
+      const contact = ray.intersectObjects(targets,false)[0];
+      assert.ok(contact && contact.point.x < -22.7, "the structure stays behind the verge");
+      return contact;
+    };
+    for (const dir of [-1,1]) {
+      hit([-33,6,dir < 0 ? end+1 : start-1],[0,0,dir],ends);
+    }
+    const width = (end-start)/bays.length;
+    for (let i=1; i<bays.length; i++) {
+      const z = start+i*width;
+      hit([-26,25,z-.01],[0,-1,0],bays);
+      for (const y of [.4,3,5.7,7,9,11,12.5,14,16]) {
+        const left = hit([0,y,z-.01],[-1,0,0],bays);
+        const right = hit([0,y,z+.01],[-1,0,0],bays);
+        assert.ok(left.uv.distanceTo(right.uv) < .001, "no crop or colour jump at a join");
+        assert.ok(left.uv.x > .115 && left.uv.x < .885);
+      }
     }
   }
 });

@@ -229,3 +229,7 @@ Owner 驗收包 grid-20261224-b1b5133。baseline/source-b1b5133.tar.gz 保存原
 ## R24 · A33　直向近景
 
 infield-20261226 驗收包嘅 before-mobile 及 mobile 對照 webkit-0-pack-4、webkit-5-pack-4 同淨畫面。before 及 after 記錄低角度及全場時距，release 獨立保存建置、檢查及公開版收據。
+
+## R25 · A34　直路追趕
+
+驗收批次 `home-straight-20261226`。A34a、b 對應 `before/`、`after/` 同名實景、`shots.json`、翠谷及銀灣連續錄影。A34c 對應 `matched.json`、`phone.json`、各自 metrics 及 `release/`。公開版實景另記於 `live/`，以驗收報告註明實際完成範圍。

@@ -54,9 +54,9 @@ export function addSpectators(group, oval) {
     `);
   };
   const sections = [319,713,975].map(terrace);
-  for (let i=0; i<10; i++) {
+  const count = 2 + Math.floor((LENGTH - oval.near) / span);
+  for (let i=0; i<count; i++) {
     const centre=LENGTH+span*(1.5-i);
-    if (centre-span/2 < oval.near) break;
     const section = new THREE.Mesh(sections[i%sections.length], material);
     section.name = "Home straight terrace";
     section.position.z = centre;

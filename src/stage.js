@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { createLandscape } from "./landscape.js";
+import { setStandView } from "./course-detail.js";
 import { loadAyanHorse, makeAyanHorse } from "./horse-ayan.js";
 import { horses, duration, laneX } from "./data.js";
 import { raceShot, chaseRival, fieldCamera, duelCamera, sectionCamera, tracksideSide, trackingLens, gateLens, startingLens, railCameraHeight, pursuitLens, pairChase } from "./broadcast.js";
@@ -453,9 +454,9 @@ export async function startStage(canvas, state, refresh) {
         look.set(lens.x,1.25,lens.z);
         fov = lens.fov;
       } else {
-        const lens = pursuitLens(framed, state.selected, camera.aspect, z, state.reducedMotion);
+        const lens = pursuitLens(framed, state.selected, camera.aspect, z, state.reducedMotion, state.cam === "auto");
         eye.set(focus.x + lens.shoulder, lens.height, focus.z - lens.back);
-        look.set(focus.x, lens.aim, focus.z + .12);
+        look.set(focus.x, lens.aim, focus.z + lens.lead);
         fov = lens.fov;
       }
       fogDensity = .0052;
@@ -565,6 +566,7 @@ export async function startStage(canvas, state, refresh) {
     scenery.land.setLens(axis.heading, following ? speed : 0);
     // A side-on shot passes behind the near post at the photo itself.
     // Use the far post for the entire shot, including paused replay seeks.
+    setStandView(camera, shot);
     camera.layers.enable(mirrorLayer);
     camera.layers.enable(postLayer);
     if (shot === "line" || shot === "duel")

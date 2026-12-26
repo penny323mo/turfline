@@ -710,6 +710,8 @@ test("the home crowd responds to the lead battle and resets on reverse seeks and
   for (const oval of [raceOval,bayOval]) {
     const group = new Group(), update = addSpectators(group,oval);
     assert.ok(group.children.length && group.children.every(c => c.position.z-18 >= oval.near));
+    const front = Math.min(...group.children.map(c => c.position.z - 18));
+    assert.ok(front - oval.near < 36, "the crowd starts within a bay of the bend");
     const near=update(frame).clone();
     assert.ok(update({...frame,ds:[1190,1160]}).z < near.z);
     assert.equal(update({...frame,t:72}).z,0);

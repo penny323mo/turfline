@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { coursePoint, LENGTH, studioOval } from "./course.js";
+import { coursePoint, LENGTH, RAIL_OFFSET, studioOval } from "./course.js";
 
 // Bend the tree line along the same station coordinates as the rails.
 // Keep race foliage upright. A folded base shows through from behind as
@@ -21,25 +21,81 @@ export function treeLine(d, offset, height, mirror, oval, span = 52) {
   return plane;
 }
 
+// Like the near winning post, the back of the stand can sit between a
+// long broadcast lens and the field. Exclude only the building from that
+// angle. Moving the camera near plane would also slice through the ground.
+const standLayer = 3;
+export function setStandView(camera, shot) {
+  if (shot === "duel" && camera.position.x > RAIL_OFFSET) camera.layers.disable(standLayer);
+  else camera.layers.enable(standLayer);
+}
+
+// Distance from the centreline, height and source row in course-stands.webp.
+// Trace one continuous section from the apron up the raked seats, under the
+// boxes and canopy, then over the roof and down the back of the building.
+const standProfile = [
+  [23.6, -.25, 477], [23.6, 1.1, 457], [23.6, 1.84, 444],
+  [27.6, 5.1, 381], [27.6, 5.83, 367], [30.6, 8.32, 322],
+  [28.1, 8.54, 312], [28.1, 9.24, 299], [29, 9.34, 291],
+  [29, 11.8, 248], [28.6, 12, 245], [28.6, 13, 226],
+  [22.95, 15.93, 161], [22.95, 16.26, 156], [35, 14.55, 226], [35, -.25, 245],
+];
+
+export function homeStandLayout(oval) {
+  const width = 54, end = LENGTH + 90;
+  const count = Math.ceil((end - oval.near) / width);
+  return { width, end, count, start: end - count * width };
+}
+
+function addHomeStand(group, oval, material) {
+  const { width, end, count, start } = homeStandLayout(oval);
+  const positions = [], uv = [], indices = [], wall = [], wallUV = [];
+  for (const [depth, height, row] of standProfile) {
+    const n = positions.length / 3;
+    // The atlas has transparent, tapered end bays. Only repeat its opaque
+    // interior and share the exact edge positions across all tiers.
+    positions.push(-depth,height,-width/2, -depth,height,width/2);
+    uv.push(.88,1-row/1024, .12,1-row/1024);
+    if (n) indices.push(n-2,n,n-1, n-1,n,n+1);
+    wall.push(-depth,height,0);
+    wallUV.push(.28+(depth-23)/65, 1-(245-height)/1024);
+  }
+  const surface = (points, coords, faces) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(coords, 2));
+    geometry.setIndex(faces);
+    return geometry;
+  };
+  const bay = surface(positions, uv, indices);
+  for (let i = 0; i < count; i++) {
+    const section = new THREE.Mesh(bay, material);
+    section.name = "Grandstand bay";
+    section.layers.set(standLayer);
+    section.position.z = end - width * (i + .5);
+    // Match the same source column along both sides of every join.
+    if (i % 2) section.scale.z = -1;
+    group.add(section);
+  }
+  const outline = standProfile.map(([x,y]) => new THREE.Vector2(-x,y));
+  const cap = surface(wall, wallUV, THREE.ShapeUtils.triangulateShape(outline, []).flat());
+  for (const sign of [-1,1]) {
+    const side = new THREE.Mesh(cap, material);
+    side.name = "Grandstand end";
+    side.layers.set(standLayer);
+    side.position.z = sign < 0 ? start : end;
+    side.scale.z = sign;
+    group.add(side);
+  }
+}
+
 let artwork;
-// The distant seating and canopy sit on separate planes. Even on a low tracking
-// shot the rail, apron, lower rows, upper deck and tree line move at different speeds.
 export async function addCourseDetail(group, oval, ring, shutter, conditions) {
   artwork ??= new THREE.TextureLoader().loadAsync("./environment/course-stands.webp").catch(() => null);
   const map = await artwork;
   if (!map) return;
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  const geometry = new Map();
-  function sheet(top, bottom) {
-    if (geometry.has(top)) return geometry.get(top);
-    const plane = new THREE.PlaneGeometry(1, 1);
-    const uv = plane.attributes.uv;
-    for (let i = 0; i < uv.count; i++)
-      uv.setY(i, 1 - (uv.getY(i) ? top : bottom) / 1024);
-    geometry.set(top, plane);
-    return plane;
-  }
   const material = new THREE.MeshBasicMaterial({
     map, alphaTest: 0.42, toneMapped: false,
   });
@@ -76,7 +132,9 @@ export async function addCourseDetail(group, oval, ring, shutter, conditions) {
     mesh.scale.set(width, height, 1);
     parent.add(mesh);
   }
-  const foliage = sheet(575, 984);
+  const foliage = new THREE.PlaneGeometry(1, 1);
+  const uv = foliage.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, (40 + 409 * uv.getY(i)) / 1024);
   if (oval === studioOval) {
     // The straight preview ends behind the stalls. Return the tree line
     // around that end without placing any panels across the live course.
@@ -86,17 +144,10 @@ export async function addCourseDetail(group, oval, ring, shutter, conditions) {
     panel(group, foliage, -10, -38, 0, -70, -0.5, 15);
     return;
   }
-  const lower = sheet(311, 480), upper = sheet(144, 317);
-  function section(d, offset, geo, width, base, height) {
-    const pt = coursePoint(d, offset, oval);
-    // Only the faces looking onto the course are visible. A long lens can
-    // sit behind the tree line on the photographer's side.
-    panel(group, geo, -pt.x, pt.z, Math.sign(offset)*Math.PI/2 - pt.heading, width, base, height);
-  }
   for (let i = -6; i <= 30; i++) {
     const d = i * 44;
     for (const side of [-1, 1]) {
-      const home = side === 1 && d > LENGTH - 360;
+      const home = side === 1 && d > oval.near - 70;
       // Stagger overlapping crowns so they never share the same depth.
       // Put the inner backdrop beyond the first 3D trees. Otherwise
       // down-track portrait shots see individual strips almost edge-on.
@@ -112,10 +163,7 @@ export async function addCourseDetail(group, oval, ring, shutter, conditions) {
       }
     }
   }
-  for (let d = LENGTH - 310; d < LENGTH + 105; d += 75) {
-    section(d, 24, lower, 75, -0.25, 8.5);
-    section(d, 26.5, upper, 75, 8.05, 8.6);
-  }
+  addHomeStand(group, oval, material);
   if (ring) {
     for (let i = 0; i < 8; i++) {
       const a = Math.PI * i / 4;

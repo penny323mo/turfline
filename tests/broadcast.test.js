@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PerspectiveCamera, Vector3 } from "three";
-import { battleTrace, cameraShot, chaseRival, duelCamera, fieldCamera, raceShot, straightBattle, tracksideSide, trackingLens, gateLens, startingLens, railCameraHeight } from "../src/broadcast.js";
+import { battleTrace, cameraShot, chaseRival, duelCamera, fieldCamera, raceShot, straightBattle, tracksideSide, trackingLens, pursuitLens, gateLens, startingLens, railCameraHeight } from "../src/broadcast.js";
 import { linePose } from "../src/racing-line.js";
 import { newGame, start, snapshotAt, leaderTimeAt } from "../src/race.js";
 import { coursePoint, raceOval, bayOval, RAIL_OFFSET } from "../src/course.js";
@@ -344,4 +344,42 @@ test("a near-lane horse cannot appear ahead of a leader on the far rail in a dir
       }
     }
   }
+});
+
+test("the directed home arc clears the rail and frames a stride on both phone orientations", () => {
+  const horse = new Vector3(), camera = new PerspectiveCamera();
+  // Helmet, nose, extended hind/fore feet, tail and saddle in the moving frame.
+  const bounds = [[-.12,2.5,.32],[1.65,1.45,.14],[-1.42,0,.24],[1.55,0,.28],[-1.85,.78,.13],[-.45,1.5,.5]];
+  for (const aspect of [.38,.462,.5,.8,1.25,2.16]) for (const x of [-9,-6,0,9]) {
+    const field = [{x,z:0}];
+    const lens = d => pursuitLens(field,0,aspect,d,false,true);
+    assert.ok(lens(744).shoulder < lens(875).shoulder && lens(875).shoulder < -2.8);
+    assert.ok(lens(744).back < lens(875).back);
+    assert.deepEqual(pursuitLens(field,0,aspect,750,true,true),pursuitLens(field,0,aspect,870,true));
+    for (let d=744; d<=880; d+=4) {
+      const view = lens(d), eyeX = x+view.shoulder;
+      camera.aspect = aspect;
+      camera.fov = view.fov;
+      camera.updateProjectionMatrix();
+      camera.position.set(eyeX,railCameraHeight(eyeX,view.height,x),-view.back);
+      camera.lookAt(x,view.aim,view.lead);
+      camera.updateMatrixWorld();
+      for (const [z,y,width] of bounds) for (const side of [-1,1]) {
+        horse.set(x+side*width,y,z).project(camera);
+        assert.ok(Math.abs(horse.x) < .93 && Math.abs(horse.y) < .85);
+      }
+    }
+  }
+});
+
+test("the director lifts over a crossing runner and restores the same lens on a seek", () => {
+  const field = [{x:0,z:0}], view = () => pursuitLens(field,0,1.25,760,false,true);
+  const clear = view();
+  field.push({x:clear.shoulder*.62,z:-clear.back*.62});
+  assert.ok(view().height > 4);
+  field[1].z = -clear.back;
+  field[1].x = clear.shoulder;
+  assert.ok(view().height > 4);
+  field[1].z = 14;
+  assert.deepEqual(view(),clear);
 });

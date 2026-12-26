@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { runningRailShadow } from './rail-shadow.js';
 import { courseVisibility } from './course-visibility.js';
-import { addCourseDetail, exercisePath, floodlights, railFinish, turfShader } from './course-detail.js';
+import { addCourseDetail, homeStandLayout, exercisePath, floodlights, railFinish, turfShader } from './course-detail.js';
 import { addSpectators } from "./spectators.js";
 import { laneX } from './data.js';
 import { bayOval, coursePoint, LENGTH, raceOval, RAIL_OFFSET, studioOval } from './course.js';
@@ -132,13 +132,16 @@ function courseChunk(index, onRaceCourse, oval) {
   for (let z = -60; z < 60; z += 3) b.box(-22.7, 0.46, z, 0.1, 0.93, 0.1, '#d5dbc3');
   // One spectator stand and a tree avenue can be seen from the original paddock.
 
+  const stand = onRaceCourse && homeStandLayout(oval);
   const oakLocations = [];
   for (let i = 0; i < 56; i++) {
     const z = (rand() - 0.5) * CHUNK;
     let x = -(28 + rand() * 26);
     if (i % 4 === 0) x = 22 + rand() * 34;
     if (index === 0 && x < 0 && x > -35 && Math.abs(z - 10) < 23) continue;
-    if (onRaceCourse && x < 0 && x > -36 && Math.abs(index * CHUNK + z - 1193) < 26) continue;
+    // Keep the avenue behind the whole building, including both end walls.
+    const station = index * CHUNK + z;
+    if (stand && x < 0 && station >= stand.start - 6 && station <= stand.end + 6) x -= 23;
     if (!onRaceCourse && index === 2 && x < 0 && x > -35 && Math.abs(z + 37) < 23) continue;
     const h = 2.5 + rand() ** 1.3 * (onRaceCourse ? 3.5 : 6);
     if (i % 3 === 0) cypress(b, x, z, h, rand() * TAU, rand);

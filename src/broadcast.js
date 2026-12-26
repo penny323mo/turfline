@@ -58,15 +58,38 @@ export function trackingLens(d, start, oval) {
     height: 1.58 - pursuit * 0.24 - drive * 0.32 };
 }
 
-// A flying camera in the tangent frame. Only runners behind the saddle
-// can enter the sightline. Rise over them before they reach the lens.
-export function pursuitLens(field, selected, aspect, station, reduced) {
+// A flying camera in the tangent frame. Rise over intervening runners.
+export function pursuitLens(field, selected, aspect, station, reduced, directed = false) {
   const ease = value => {
     const x = Math.max(0, Math.min(1, value));
     return x*x*(3 - 2*x);
   };
   const subject = field[selected];
   const portrait = ease((1.25 - aspect) / .82);
+  if (directed && !reduced) {
+    // Leave the bend alongside the silks and drift behind the saddle before
+    // cutting to the photo side. Use distance so a seek repeats the arc.
+    const arc = ease((LENGTH - 315 - station) / 117);
+    // Keep the saddle number in view on a tall phone. Shorten the
+    // broadside end of the arc and back off on the narrowest screens.
+    const angle = .64 + (.53 - .25 * portrait) * arc;
+    const across = Math.sin(angle), along = Math.cos(angle);
+    const radius = (5.08 + .65 * portrait) * Math.max(1, .50 / aspect);
+    let lift = 0;
+    for (const other of field) {
+      if (other === subject) continue;
+      const dx = subject.x - other.x, dz = subject.z - other.z;
+      const depth = dx * across + dz * along;
+      const side = Math.abs(dx * along - dz * across);
+      // A broadside horse can cross the lens with its nose or tail even
+      // when the centre of its saddle is well clear of the sightline.
+      const between = ease((depth + .24) / 2.1) * ease((radius + 3.8 - depth) / 2.4);
+      lift = Math.max(lift, between * ease((1.94 + across * 1.15 - side) / 1.25));
+    }
+    return { back: radius * along, shoulder: -radius * across,
+      height: 1.42 + 3.2 * lift, aim: 1.16 - .12 * lift, lead: .12 - .4 * portrait,
+      fov: 46 + portrait * 22 + lift * 5 };
+  }
   const back = 5.25 + .42 * portrait;
   const move = reduced ? 0 : Math.sin(station / 43);
   const shoulder = Math.max(-RAIL_OFFSET + 1 - subject.x,
@@ -84,7 +107,7 @@ export function pursuitLens(field, selected, aspect, station, reduced) {
     lift = Math.max(lift, block * ease((1.83 - Math.abs(dx)) / 1.16), guard * .74);
   }
   return { back: back + lift * .5, shoulder, height: 1.43 + lift * 2.95,
-    aim: 1.22 - lift * .17, fov: 49 + portrait * 19 + lift * 4 };
+    aim: 1.22 - lift * .17, lead: .12, fov: 49 + portrait * 19 + lift * 4 };
 }
 
 // A race for a square needs both silhouettes throughout the call window.
